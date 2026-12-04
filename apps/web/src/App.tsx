@@ -1,21 +1,50 @@
-import { useEffect, useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { BrowserRouter, Route, Routes } from "react-router";
+import { Shell } from "./components/Shell.js";
+import { ToastProvider } from "./components/Toast.js";
+import { Skeleton } from "./components/ui.js";
+import { useMe } from "./lib/session.js";
+import { Login } from "./pages/Login.js";
+import { Now } from "./pages/Now.js";
+import { Soon } from "./pages/Soon.js";
 
-type ApiState = "checking" | "ok" | "down";
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { refetchOnWindowFocus: true, retry: 1 } },
+});
 
-// Placeholder until the Now view lands. Proves the /api proxy works end to end.
-export function App() {
-  const [api, setApi] = useState<ApiState>("checking");
-
-  useEffect(() => {
-    fetch("/api/health")
-      .then((res) => setApi(res.ok ? "ok" : "down"))
-      .catch(() => setApi("down"));
-  }, []);
-
+function Gate() {
+  const { t } = useTranslation();
+  const me = useMe();
+  if (me.isPending) {
+    return (
+      <div className="mx-auto max-w-xl p-5">
+        <Skeleton className="h-24" />
+      </div>
+    );
+  }
+  if (me.isError) return <Login />;
   return (
-    <main style={{ fontFamily: "system-ui", padding: "2rem", maxWidth: "40rem" }}>
-      <h1>Nutstash</h1>
-      <p>API: {api}</p>
-    </main>
+    <Shell>
+      <Routes>
+        <Route path="/" element={<Now />} />
+        <Route path="/inbox" element={<Soon title={t("nav.inbox")} />} />
+        <Route path="/today" element={<Soon title={t("nav.today")} />} />
+        <Route path="/projects" element={<Soon title={t("nav.projects")} />} />
+        <Route path="/settings" element={<Soon title={t("nav.settings")} />} />
+      </Routes>
+    </Shell>
+  );
+}
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <BrowserRouter>
+          <Gate />
+        </BrowserRouter>
+      </ToastProvider>
+    </QueryClientProvider>
   );
 }

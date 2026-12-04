@@ -1,11 +1,18 @@
 import { timingSafeEqual } from "node:crypto";
 import { webhookCallback, type Bot } from "grammy";
 import { Hono } from "hono";
+import { secureHeaders } from "hono/secure-headers";
 import type { BotContext } from "./bot/context.js";
+import { authRoutes } from "./http/auth.js";
+import { meRoutes } from "./http/me.js";
+import { taskRoutes } from "./http/tasks.js";
+import type { AppEnv, WebDeps } from "./http/types.js";
 
 type AppOptions = {
   /** Present in webhook mode: Telegram updates arrive over HTTP. */
   telegram?: { bot: Bot<BotContext>; webhookSecret: string };
+  /** The web panel / Mini App API. */
+  web?: WebDeps;
 };
 
 const sameSecret = (a: string, b: string) => {
@@ -15,7 +22,7 @@ const sameSecret = (a: string, b: string) => {
 };
 
 export function createApp(options: AppOptions = {}) {
-  const app = new Hono();
+  const app = new Hono<AppEnv>();
 
   // Root path for container healthchecks, /api path for checks through the proxy.
   const health = { status: "ok" } as const;
@@ -31,6 +38,24 @@ export function createApp(options: AppOptions = {}) {
         return c.json({ error: "Not found" }, 404);
       return handleUpdate(c);
     });
+  }
+
+  if (options.web) {
+    const deps = options.web;
+    const api = new Hono<AppEnv>();
+    api.use(secureHeaders());
+    api.use(async (c, next) => {
+      c.set("deps", deps);
+      await next();
+    });
+    api.route("/", authRoutes);
+    api.route("/", meRoutes);
+    api.route("/", taskRoutes);
+    api.onError((err, c) => {
+      deps.logger.error({ err, path: c.req.path }, "api request failed");
+      return c.json({ error: "Something went wrong on our side. Try again in a moment." }, 500);
+    });
+    app.route("/api", api);
   }
 
   app.notFound((c) => c.json({ error: "Not found" }, 404));

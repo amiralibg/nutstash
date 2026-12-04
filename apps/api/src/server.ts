@@ -18,21 +18,38 @@ async function start() {
   await boss.start();
   await ensureQueues(boss);
 
+  const aiProvider = createAiProvider(aiConfig(env));
   const bot = createBot(env.TELEGRAM_BOT_TOKEN, {
     db,
     logger,
     allowedTelegramIds: env.ALLOWED_TELEGRAM_IDS,
     defaultTimezone: env.DEFAULT_TIMEZONE,
     jobs: createJobQueue(boss),
-    ai: createAiProvider(aiConfig(env)),
+    ai: aiProvider,
   });
 
+  await bot.init(); // learns the bot's username for the Login Widget
+  const ai = aiConfig(env);
   const webhook = env.TELEGRAM_MODE === "webhook";
-  const app = createApp(
-    webhook && env.TELEGRAM_WEBHOOK_SECRET
-      ? { telegram: { bot, webhookSecret: env.TELEGRAM_WEBHOOK_SECRET } }
-      : {},
-  );
+  const app = createApp({
+    ...(webhook &&
+      env.TELEGRAM_WEBHOOK_SECRET && {
+        telegram: { bot, webhookSecret: env.TELEGRAM_WEBHOOK_SECRET },
+      }),
+    web: {
+      db,
+      logger,
+      botToken: env.TELEGRAM_BOT_TOKEN,
+      botUsername: bot.botInfo.username ?? "",
+      allowedTelegramIds: env.ALLOWED_TELEGRAM_IDS,
+      defaultTimezone: env.DEFAULT_TIMEZONE,
+      sessionSecret: env.SESSION_SECRET,
+      secureCookies: env.NODE_ENV === "production",
+      devLogin: env.NODE_ENV === "development",
+      aiProvider: ai.provider === "none" ? null : `${ai.provider} · ${ai.model}`,
+      ai: aiProvider,
+    },
+  });
 
   const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
     logger.info({ port: info.port }, "api listening");

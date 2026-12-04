@@ -43,6 +43,8 @@ export const envSchema = z
       .regex(/^[A-Za-z0-9_-]{32,256}$/, "Use 32+ letters, digits, _ or -")
       .optional(),
     DEFAULT_TIMEZONE: z.string().refine(isTimezone, "Not an IANA timezone").default("UTC"),
+    /** Signs web sessions. Generate with: openssl rand -hex 32 */
+    SESSION_SECRET: z.string().min(32, "Use at least 32 characters: openssl rand -hex 32"),
 
     /** none (default) | anthropic | openai (any OpenAI-compatible server). */
     AI_PROVIDER: z.enum(["none", "anthropic", "openai"]).default("none"),

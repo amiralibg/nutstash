@@ -1,0 +1,69 @@
+// Shapes exchanged between the API and the web app. The API validates with these,
+// and the web app gets its types from them.
+import { z } from "zod";
+
+export const energySchema = z.enum(["low", "med", "high"]);
+
+export const areaRefSchema = z.object({ id: z.number(), name: z.string(), emoji: z.string() });
+export const projectRefSchema = z.object({ id: z.number(), name: z.string() });
+
+export const taskSchema = z.object({
+  id: z.number(),
+  title: z.string(),
+  rawText: z.string(),
+  status: z.enum(["inbox", "next", "doing", "done", "dropped"]),
+  firstStep: z.string().nullable(),
+  estimateMin: z.number().nullable(),
+  energy: energySchema.nullable(),
+  dueAt: z.string().nullable(),
+  dueKind: z.enum(["soft", "deadline"]).nullable(),
+  skipCount: z.number(),
+  confirmed: z.boolean(),
+  tags: z.array(z.string()),
+  source: z.string(),
+  sourceUrl: z.string().nullable(),
+  sourceFrom: z.string().nullable(),
+  aiSuggested: z.boolean(),
+  createdAt: z.string(),
+  area: areaRefSchema.nullable(),
+  project: projectRefSchema.nullable(),
+  parent: z.object({ id: z.number(), title: z.string() }).nullable(),
+});
+export type Task = z.infer<typeof taskSchema>;
+
+export const nowSchema = z.object({
+  task: taskSchema.nullable(),
+  reasons: z.array(z.string()),
+  plannedLeft: z.number(),
+  energy: energySchema.nullable(),
+});
+export type NowResponse = z.infer<typeof nowSchema>;
+
+export const meSchema = z.object({
+  id: z.number(),
+  telegramId: z.number(),
+  firstName: z.string(),
+  timezone: z.string(),
+  timezoneConfirmed: z.boolean(),
+  language: z.string(),
+  morningAt: z.string(),
+  eveningAt: z.string(),
+  quietStart: z.string(),
+  quietEnd: z.string(),
+  dailyPicks: z.number(),
+  aiEnabled: z.boolean(),
+  /** e.g. "anthropic · claude-haiku-5-5", or null when the server has AI off. */
+  aiProvider: z.string().nullable(),
+});
+export type Me = z.infer<typeof meSchema>;
+
+export const configSchema = z.object({
+  botUsername: z.string(),
+  devLogin: z.boolean(),
+});
+export type PublicConfig = z.infer<typeof configSchema>;
+
+export const snoozeOptionSchema = z.enum(["1h", "tonight", "tomorrow", "week"]);
+export type SnoozeOption = z.infer<typeof snoozeOptionSchema>;
+
+export const doneSchema = z.object({ task: taskSchema, parentDone: z.boolean() });
