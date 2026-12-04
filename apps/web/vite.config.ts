@@ -10,5 +10,5 @@ export default defineConfig({
     allowedHosts: true,
     proxy: { "/api": process.env.API_URL ?? "http://localhost:8000" },
   },
-  test: { environment: "jsdom" },
+  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
 });
