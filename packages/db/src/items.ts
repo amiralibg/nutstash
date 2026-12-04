@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { Db } from "./client.js";
 import { areas, items, projects, type SourceRef } from "./schema.js";
 
@@ -137,4 +137,15 @@ export async function getProject(
     .from(projects)
     .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
   return project;
+}
+
+/** Items by id for one user, in the order of the ids given. */
+export async function listItemsByIds(db: Db, userId: number, ids: number[]): Promise<Item[]> {
+  if (ids.length === 0) return [];
+  const rows = await db
+    .select()
+    .from(items)
+    .where(and(eq(items.userId, userId), inArray(items.id, ids)));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
 }

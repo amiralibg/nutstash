@@ -18,11 +18,15 @@ export const yesterday = (user: { timezone: string }, now: Date) =>
 
 export type Pick = { item: Item; reasons: Reason[]; score: number };
 
-/** Rank every open task for the user, best first. */
+/**
+ * Rank every open task for the user, best first.
+ * When re-planning, today's current picks must not vote for themselves: ignorePlan.
+ */
 export async function rankTasks(
   db: Db,
   user: UserClock,
   now: Date,
+  options: { ignorePlan?: boolean } = {},
 ): Promise<Array<Scored & { item: Item }>> {
   const [candidates, plan, previous] = await Promise.all([
     listCandidates(db, user.id, now),
@@ -35,7 +39,7 @@ export async function rankTasks(
     {
       now,
       energy: (plan?.energy ?? undefined) as Energy | undefined,
-      planned: new Set(plan?.itemIds ?? []),
+      planned: new Set(options.ignorePlan ? [] : (plan?.itemIds ?? [])),
       rolledOver: new Set(previous?.itemIds ?? []),
     },
   );

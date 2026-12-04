@@ -1,6 +1,6 @@
 {
   "start.welcome": "Hi {name}! I'm your Nutstash. 🐿\n\nSend me anything that's in your head: a task, an idea, a link. I'll keep it so you don't have to.\n\nForward messages to me too. Nothing needs a form or a category.",
-  "help": "Send any message and I'll save it. Forwards work too.\n\nOptional hints, all removed from the title:\n#work  area\n+billing  project (created if new)\n~30m  estimate\n!low / !high  energy\ntomorrow 5pm, next friday…  dates\nby friday, !due  a real deadline\n\n/now: One task to do now (try /now low)\n/start: Welcome message\n/help: This message",
+  "help": "Send any message and I'll save it. Forwards work too.\n\nOptional hints, all removed from the title:\n#work  area\n+billing  project (created if new)\n~30m  estimate\n!low / !high  energy\ntomorrow 5pm, next friday…  dates\nby friday, !due  a real deadline\n\n/now: One task to do now (try /now low)\n/today: Your tasks for today\n/plan: Pick today's tasks again\n/start: Welcome message\n/help: This message",
   "notAllowed": "Sorry, this Nutstash belongs to someone else. You can host your own: it's open source.",
   "capture.saved": "📥 Got it: <b>{title}</b>",
   "capture.area": "{emoji} {area}",
@@ -77,5 +77,22 @@
   "commands.now": "One task to do now",
   "split.suggested": "✂️ Here's one way to break down <b>{title}</b>:\n\n{steps}\n\nUse these, or send your own steps, one per line.",
   "btn.useSteps": "✅ Use these",
-  "btn.ownSteps": "✏️ My own steps"
+  "btn.ownSteps": "✏️ My own steps",
+  "plan.headerToday": "📋 <b>Today</b>",
+  "plan.headerPlan": "Here's a plan for today. Swap anything that doesn't feel right:",
+  "plan.headerMorning": "☀️ Good morning, {name}. Here are your {count} things for today:",
+  "plan.empty": "Nothing planned, and nothing waiting. 🌿 Send me anything that's on your mind.",
+  "plan.line": "{n}. {title}",
+  "plan.lineDone": "✅ <s>{title}</s>",
+  "plan.allDone": "🎉 All done for today. Anything more is a bonus.",
+  "plan.energy": "How's your energy?",
+  "btn.swap": "🔄 {n}",
+  "btn.open": "▶️ {n}",
+  "btn.replan": "🔄 Re-plan",
+  "btn.go": "👍 Let's go",
+  "btn.energyLow": "🪫 Low",
+  "btn.energyMed": "🔋 Okay",
+  "btn.energyHigh": "⚡ High",
+  "commands.today": "Your tasks for today",
+  "commands.plan": "Pick today's tasks again"
 }

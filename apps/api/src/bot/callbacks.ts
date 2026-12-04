@@ -52,3 +52,20 @@ export const nowPattern = {
   useSteps: /^nsu:(\d+)$/,
   ownSteps: /^nso:(\d+)$/,
 } as const;
+
+// Day plan ("/today", "/plan", morning brief) actions.
+export const planCb = {
+  swap: (id: number) => `ps:${id}`,
+  open: (id: number) => `po:${id}`,
+  energy: (level: "low" | "med" | "high") => `pe:${level}`,
+  go: () => "pg",
+  replan: () => "pr",
+} as const;
+
+export const planPattern = {
+  swap: /^ps:(\d+)$/,
+  open: /^po:(\d+)$/,
+  energy: /^pe:(low|med|high)$/,
+  go: /^pg$/,
+  replan: /^pr$/,
+} as const;
