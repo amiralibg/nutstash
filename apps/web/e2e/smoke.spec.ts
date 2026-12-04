@@ -144,10 +144,14 @@ test("focus rings show for the keyboard only, and fields never get one", async (
       .first()
       .evaluate((el) => getComputedStyle(el).outlineStyle);
 
-  await page.locator("#picks").click();
+  const picks = page.getByRole("combobox", { name: "Tasks per day" });
+  await expect(picks).toHaveText("3");
+  await picks.click();
   expect(await outline("#picks")).toBe("none");
-  await expect(page.locator("#picks")).toHaveJSProperty("value", "3");
-  expect(await page.locator("#picks option").count()).toBe(10);
+  await expect(page.getByRole("option")).toHaveCount(10);
+  const patch = page.waitForRequest((req) => req.method() === "PATCH");
+  await page.getByRole("option", { name: "5" }).click();
+  expect((await patch).postDataJSON()).toEqual({ dailyPicks: 5 });
 
   await page.locator("#morningAt").focus();
   await page.keyboard.press("Tab");

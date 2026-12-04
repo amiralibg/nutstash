@@ -2,6 +2,7 @@ import type { Project, ProjectsResponse } from "@nutstash/shared";
 import clsx from "clsx";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { Select } from "../components/Select.js";
 import { Button, Chip, Pill, Skeleton } from "../components/ui.js";
 import { api } from "../lib/api.js";
 import { useProjects, useProjectsMutation } from "../lib/projects.js";
@@ -93,18 +94,12 @@ function AddProject({ data }: { data: ProjectsResponse }) {
       <label htmlFor="project-area" className="sr-only">
         {t("projects.area")}
       </label>
-      <select
+      <Select
         id="project-area"
-        value={areaId}
-        onChange={(e) => setAreaId(Number(e.target.value))}
-        className="self-center"
-      >
-        {choices.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.emoji} {a.name}
-          </option>
-        ))}
-      </select>
+        value={String(areaId ?? "")}
+        options={choices.map((a) => ({ value: String(a.id), label: `${a.emoji} ${a.name}` }))}
+        onChange={(v) => setAreaId(Number(v))}
+      />
       <Button type="submit" disabled={create.isPending}>
         {t("projects.create")}
       </Button>

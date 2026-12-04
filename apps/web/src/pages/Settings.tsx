@@ -4,6 +4,7 @@ import { MAX_DAILY_PICKS } from "@nutstash/shared/limits";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Select } from "../components/Select.js";
 import { useToast } from "../components/Toast.js";
 import { Button, Skeleton } from "../components/ui.js";
 import { api } from "../lib/api.js";
@@ -13,7 +14,14 @@ import { useMe } from "../lib/session.js";
 import { telegram } from "../lib/telegram.js";
 
 // Intl leaves out plain UTC, which is the server default.
-const ZONES = ["UTC", ...Intl.supportedValuesOf("timeZone")];
+const ZONES = ["UTC", ...Intl.supportedValuesOf("timeZone")].map((z) => ({
+  value: z,
+  label: z.replace(/_/g, " "),
+}));
+const PICKS = Array.from({ length: MAX_DAILY_PICKS }, (_, i) => ({
+  value: String(i + 1),
+  label: String(i + 1),
+}));
 
 function Section({ title, children, note }: { title: string; children: ReactNode; note?: string }) {
   return (
@@ -85,32 +93,26 @@ export function Settings() {
         {time("quietStart", t("settings.quietStart"))}
         {time("quietEnd", t("settings.quietEnd"))}
         <Field label={t("settings.picks")} htmlFor="picks">
-          <select
+          <Select
             id="picks"
-            value={me.dailyPicks}
-            onChange={(e) => set({ dailyPicks: Number(e.target.value) })}
-          >
-            {Array.from({ length: MAX_DAILY_PICKS }, (_, i) => i + 1).map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
+            variant="inline"
+            value={String(me.dailyPicks)}
+            options={PICKS}
+            onChange={(v) => set({ dailyPicks: Number(v) })}
+          />
         </Field>
       </Section>
 
       <Section title={t("settings.where")}>
         <Field label={t("settings.timezone")} htmlFor="tz">
-          <select
+          <Select
             id="tz"
+            variant="inline"
             value={me.timezone}
-            onChange={(e) => set({ timezone: e.target.value })}
-            className="max-w-[55%]"
-          >
-            {ZONES.map((z) => (
-              <option key={z} value={z}>
-                {z.replace(/_/g, " ")}
-              </option>
-            ))}
-          </select>
+            options={ZONES}
+            onChange={(v) => set({ timezone: v })}
+            className="max-w-[60%]"
+          />
         </Field>
         {device !== me.timezone && (
           <div className="px-4 py-2">
