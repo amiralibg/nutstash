@@ -10,6 +10,7 @@ import {
   type Item,
 } from "@nutstash/db";
 import { Composer } from "grammy";
+import { learnFromCorrection, triageText } from "../../services/triage.js";
 import { cbPattern } from "../callbacks.js";
 import { attachmentLabel, forwardSourceRef, originName } from "../forward.js";
 import type { BotContext } from "../context.js";
@@ -37,7 +38,7 @@ async function viewOf(ctx: BotContext, item: Item): Promise<ItemView> {
     item.areaId ? getArea(db, ctx.user.id, item.areaId) : undefined,
     item.projectId ? getProject(db, ctx.user.id, item.projectId) : undefined,
   ]);
-  return { item, area, project };
+  return { item, area, project, timezone: ctx.user.timezone, now: now(ctx) };
 }
 
 async function showCapture(ctx: BotContext, item: Item) {
@@ -73,8 +74,10 @@ capture.on("message", async (ctx, next) => {
   }
   if (!rawText) return next(); // service messages and the like
 
+  const fields = await triageText(ctx.deps.db, ctx.user, rawText, now(ctx));
   const item = await captureItem(ctx.deps.db, ctx.user.id, {
     rawText,
+    fields,
     source: origin ? "forward" : "telegram",
     sourceRef: origin
       ? forwardSourceRef(message, origin)
@@ -108,11 +111,13 @@ capture.callbackQuery(cbPattern.setArea, async (ctx) => {
   const project = item.projectId
     ? await getProject(ctx.deps.db, ctx.user.id, item.projectId)
     : undefined;
+  const projectId = project?.areaId === area.id ? project.id : null;
   const updated = await updateItem(ctx.deps.db, ctx.user.id, item.id, {
     areaId: area.id,
-    projectId: project?.areaId === area.id ? project.id : null,
+    projectId,
     confirmed: true,
   });
+  await learnFromCorrection(ctx.deps.db, ctx.user.id, item.title, area.id, projectId);
   if (updated) await showCapture(ctx, updated);
   await ctx.answerCallbackQuery();
 });
@@ -140,6 +145,15 @@ capture.callbackQuery(cbPattern.setProject, async (ctx) => {
     ...(project && { areaId: project.areaId }),
     confirmed: true,
   });
+  if (updated?.areaId) {
+    await learnFromCorrection(
+      ctx.deps.db,
+      ctx.user.id,
+      item.title,
+      updated.areaId,
+      updated.projectId,
+    );
+  }
   if (updated) await showCapture(ctx, updated);
   await ctx.answerCallbackQuery();
 });

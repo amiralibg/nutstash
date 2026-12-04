@@ -14,6 +14,7 @@ import {
   text,
   time,
   timestamp,
+  unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
@@ -224,3 +225,23 @@ export const wins = pgTable("wins", {
   text: text().notNull(),
   createdAt: createdAt(),
 });
+
+/**
+ * Word counts learned from the user's own corrections, used to guess
+ * area and project without AI. One row per word and destination.
+ */
+export const triageWords = pgTable(
+  "triage_words",
+  {
+    userId: userId(),
+    word: text().notNull(),
+    areaId: integer()
+      .notNull()
+      .references(() => areas.id, { onDelete: "cascade" }),
+    projectId: integer().references(() => projects.id, { onDelete: "cascade" }),
+    count: integer().notNull().default(1),
+  },
+  (t) => [
+    unique("triage_words_key").on(t.userId, t.word, t.areaId, t.projectId).nullsNotDistinct(),
+  ],
+);

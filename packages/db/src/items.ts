@@ -10,6 +10,21 @@ export type CaptureInput = {
   rawText: string;
   source: Item["source"];
   sourceRef?: SourceRef;
+  /** Triage results known at capture time. Area defaults to Inbox. */
+  fields?: Partial<
+    Pick<
+      Item,
+      | "title"
+      | "areaId"
+      | "projectId"
+      | "estimateMin"
+      | "energy"
+      | "dueAt"
+      | "dueKind"
+      | "tags"
+      | "confirmed"
+    >
+  >;
 };
 
 const TITLE_MAX = 200;
@@ -25,16 +40,17 @@ export function titleFrom(rawText: string): string {
 }
 
 export async function captureItem(db: Db, userId: number, input: CaptureInput): Promise<Item> {
-  const inbox = await findArea(db, userId, "Inbox");
+  const areaId = input.fields?.areaId ?? (await findArea(db, userId, "Inbox"))?.id ?? null;
   const [item] = await db
     .insert(items)
     .values({
       userId,
       rawText: input.rawText,
-      title: titleFrom(input.rawText),
       source: input.source,
       sourceRef: input.sourceRef ?? null,
-      areaId: inbox?.id ?? null,
+      ...input.fields,
+      title: titleFrom(input.fields?.title || input.rawText),
+      areaId,
     })
     .returning();
   if (!item) throw new Error("Insert returned no item");
