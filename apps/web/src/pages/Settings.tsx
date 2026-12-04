@@ -1,12 +1,14 @@
 import type { Me, ProjectsResponse } from "@nutstash/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../components/Toast.js";
 import { Button, Skeleton } from "../components/ui.js";
 import { api } from "../lib/api.js";
 import { useProjects, useProjectsMutation, useSaveSettings } from "../lib/projects.js";
+import { canFullscreen, fullscreenPref, homeScreenStatus, setFullscreen } from "../lib/miniapp.js";
 import { useMe } from "../lib/session.js";
+import { telegram } from "../lib/telegram.js";
 
 // Intl leaves out plain UTC, which is the server default.
 const ZONES = ["UTC", ...Intl.supportedValuesOf("timeZone")];
@@ -136,6 +138,8 @@ export function Settings() {
         </div>
       </Section>
 
+      <TelegramSection />
+
       <Areas />
 
       <Section title={t("settings.data")}>
@@ -234,6 +238,50 @@ function Areas() {
         />
         <Button type="submit">{t("settings.save")}</Button>
       </form>
+    </Section>
+  );
+}
+
+function TelegramSection() {
+  const { t } = useTranslation();
+  const [fullscreen, setFull] = useState(false);
+  const [home, setHome] = useState<"unsupported" | "unknown" | "added" | "missed">("unsupported");
+  useEffect(() => {
+    void fullscreenPref().then(setFull);
+    void homeScreenStatus().then(setHome);
+  }, []);
+  if (!telegram()) return null;
+  return (
+    <Section title={t("settings.telegram")}>
+      {canFullscreen() && (
+        <Field label={t("settings.fullscreen")} htmlFor="fullscreen">
+          <input
+            id="fullscreen"
+            type="checkbox"
+            role="switch"
+            checked={fullscreen}
+            onChange={(e) => {
+              setFull(e.target.checked);
+              setFullscreen(e.target.checked);
+            }}
+            className="size-5 accent-[var(--done)]"
+          />
+        </Field>
+      )}
+      {home !== "unsupported" && home !== "added" && (
+        <button
+          type="button"
+          onClick={() => telegram()?.addToHomeScreen?.()}
+          className="flex min-h-13 w-full items-center px-4 text-start text-body"
+        >
+          {t("settings.homeScreen")}
+        </button>
+      )}
+      {home === "added" && (
+        <div className="flex min-h-13 items-center px-4 text-body text-ink-2">
+          {t("settings.homeScreenAdded")}
+        </div>
+      )}
     </Section>
   );
 }

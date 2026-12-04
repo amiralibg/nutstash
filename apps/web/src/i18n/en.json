@@ -164,7 +164,11 @@
     "export": "Export everything (JSON)",
     "signOut": "Sign out",
     "saved": "Saved",
-    "save": "Save"
+    "save": "Save",
+    "telegram": "Telegram",
+    "fullscreen": "Full screen",
+    "homeScreen": "Add Nutstash to your home screen",
+    "homeScreenAdded": "On your home screen ✓"
   },
   "crash": {
     "body": "This screen hit a snag. Your data is safe.",

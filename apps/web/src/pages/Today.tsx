@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { Button, Pill, Skeleton } from "../components/ui.js";
 import { formatDue, formatMinutes, formatToday } from "../lib/format.js";
 import { useToday, useTodayAction } from "../lib/inbox.js";
+import { useMainButton } from "../lib/miniapp.js";
 import { useMe } from "../lib/session.js";
 
 const ENERGY = ["low", "med", "high"] as const;
@@ -17,6 +18,11 @@ export function Today() {
   const picks = today.data?.picks ?? [];
   const done = picks.filter((p) => p.status === "done").length;
   const nextIndex = picks.findIndex((p) => p.status !== "done");
+  const native = useMainButton(
+    nextIndex === -1
+      ? null
+      : { text: t("today.start", { n: nextIndex + 1 }), onClick: () => void navigate("/") },
+  );
 
   return (
     <>
@@ -103,7 +109,7 @@ export function Today() {
       )}
 
       <div className="flex-1" />
-      {nextIndex !== -1 && (
+      {nextIndex !== -1 && !native && (
         <Button variant="primary" className="mt-8 w-full" onClick={() => void navigate("/")}>
           {t("today.start", { n: nextIndex + 1 })}
         </Button>
