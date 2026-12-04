@@ -12,7 +12,7 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 - [x] 6. Triage: AI provider interface (Anthropic, OpenAI-compatible, none) as a pg-boss job
 - [x] 7. `/now` with scoring and Done / Skip / Too big / Snooze buttons
 - [x] 8. `/today` and `/plan`
-- [ ] 9. Worker: morning brief and evening shutdown on each user's schedule
+- [x] 9. Worker: morning brief and evening shutdown on each user's schedule
 - [ ] 10. Web: Telegram login (widget and `initData`), session cookie, Now view
 - [ ] 11. Web: Inbox triage with keyboard shortcuts
 - [ ] 12. Web: Projects and Settings

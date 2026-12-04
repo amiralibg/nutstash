@@ -3,7 +3,9 @@ import { Bot, type BotConfig } from "grammy";
 import type { BotContext, BotDeps } from "./context.js";
 import { capture } from "./handlers/capture.js";
 import { commands } from "./handlers/commands.js";
+import { evening } from "./handlers/evening.js";
 import { now } from "./handlers/now.js";
+import { timezone } from "./handlers/timezone.js";
 import { pending } from "./handlers/pending.js";
 import { todayHandlers } from "./handlers/today.js";
 import { t } from "./i18n/index.js";
@@ -34,8 +36,10 @@ export function createBot(token: string, deps: BotDeps, config?: BotConfig<BotCo
       await next();
     })
     .use(commands)
+    .use(timezone)
     .use(now)
     .use(todayHandlers)
+    .use(evening)
     .use(pending)
     .use(capture);
 

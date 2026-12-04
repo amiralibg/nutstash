@@ -61,7 +61,8 @@ export const users = pgTable("users", {
 export type PendingAction =
   | { kind: "split"; itemId: number; expiresAt: string; suggested?: string[] }
   | { kind: "firstStep"; itemId: number; expiresAt: string }
-  | { kind: "shutdown"; expiresAt: string };
+  | { kind: "shutdown"; expiresAt: string }
+  | { kind: "timezone"; expiresAt: string };
 
 export const areas = pgTable(
   "areas",
