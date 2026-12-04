@@ -17,6 +17,23 @@ services:
       timeout: 5s
       retries: 5
 
+  # Applies database migrations, then exits. api and worker start after it succeeds.
+  migrate:
+    image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/nutstash}/nutstash-api:${NUTSTASH_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: docker/node.Dockerfile
+      args:
+        APP: api
+    command: ["node", "dist/migrate.mjs"]
+    restart: "no"
+    env_file: .env
+    environment:
+      DATABASE_URL: &database-url postgres://${POSTGRES_USER:-nutstash}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nutstash}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/nutstash}/nutstash-api:${NUTSTASH_VERSION:-latest}
     build:
@@ -26,9 +43,11 @@ services:
         APP: api
     restart: unless-stopped
     env_file: .env
+    environment:
+      DATABASE_URL: *database-url
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health"]
       interval: 15s

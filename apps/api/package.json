@@ -11,11 +11,14 @@
   },
   "dependencies": {
     "@hono/node-server": "catalog:",
+    "drizzle-orm": "catalog:",
     "hono": "catalog:",
+    "pg": "catalog:",
     "pino": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@nutstash/db": "workspace:*",
     "@nutstash/shared": "workspace:*",
     "@types/node": "catalog:",
     "pino-pretty": "catalog:",
