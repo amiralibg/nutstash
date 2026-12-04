@@ -5,6 +5,7 @@ import { capture } from "./handlers/capture.js";
 import { commands } from "./handlers/commands.js";
 import { now } from "./handlers/now.js";
 import { pending } from "./handlers/pending.js";
+import { todayHandlers } from "./handlers/today.js";
 import { t } from "./i18n/index.js";
 
 export function createBot(token: string, deps: BotDeps, config?: BotConfig<BotContext>) {
@@ -34,6 +35,7 @@ export function createBot(token: string, deps: BotDeps, config?: BotConfig<BotCo
     })
     .use(commands)
     .use(now)
+    .use(todayHandlers)
     .use(pending)
     .use(capture);
 

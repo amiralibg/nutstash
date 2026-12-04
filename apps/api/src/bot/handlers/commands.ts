@@ -11,5 +11,7 @@ commands.command("help", (ctx) => ctx.reply(t("help")));
 export const COMMAND_MENU = [
   { command: "start", description: t("commands.start") },
   { command: "now", description: t("commands.now") },
+  { command: "today", description: t("commands.today") },
+  { command: "plan", description: t("commands.plan") },
   { command: "help", description: t("commands.help") },
 ];
