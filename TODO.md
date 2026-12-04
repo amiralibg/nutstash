@@ -6,7 +6,7 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 
 - [x] 1. Monorepo scaffold, Hono API with `/health`, Docker Compose skeleton
 - [x] 2. DB schema, Drizzle migrations, `migrate` service, area seed
-- [ ] 3. Bot: text capture → item saved → confirmation with area/project buttons and Undo
+- [x] 3. Bot: text capture → item saved → confirmation with area/project buttons and Undo
 - [ ] 4. Bot: forwarded messages with a link back to the source
 - [ ] 5. Triage: capture hints, chrono-node dates, keyword rules and correction learning
 - [ ] 6. Triage: AI provider interface (Anthropic, OpenAI-compatible, none) as a pg-boss job
@@ -24,6 +24,7 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Later
 
+- Remove the capture Undo button automatically after 60 s (needs the worker; for now a late press explains and drops the button)
 - Phase 2 tables when their features land: focus_sessions, api_tokens
 
 - Per-user AI keys stored encrypted (`ENCRYPTION_KEY`)

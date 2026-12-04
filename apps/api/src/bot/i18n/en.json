@@ -1,0 +1,23 @@
+{
+  "start.welcome": "Hi {name}! I'm your Nutstash. 🐿\n\nSend me anything that's in your head: a task, an idea, a link. I'll keep it so you don't have to.\n\nForward messages to me too. Nothing needs a form or a category.",
+  "help": "Send any message and I'll save it.\n\n/start: Welcome message\n/help: This message",
+  "notAllowed": "Sorry, this Nutstash belongs to someone else. You can host your own: it's open source.",
+  "capture.saved": "📥 Got it: <b>{title}</b>",
+  "capture.area": "{emoji} {area}",
+  "capture.project": "📁 {project}",
+  "capture.undone": "↩️ Removed.",
+  "capture.undoExpired": "Too late to undo here. You can drop it from the item later.",
+  "btn.area": "{emoji} {area} ▾",
+  "btn.project": "📁 {project} ▾",
+  "btn.noProject": "📁 Project ▾",
+  "btn.undo": "↩️ Undo",
+  "btn.back": "‹ Back",
+  "btn.none": "No project",
+  "menu.pickArea": "Which area?",
+  "menu.pickProject": "Which project?",
+  "menu.noProjects": "No projects yet. You can add some in the web panel.",
+  "error.itemGone": "That item isn't there anymore.",
+  "error.generic": "Something went wrong on my side. Your message is safe; try again in a moment.",
+  "commands.start": "Welcome and setup",
+  "commands.help": "How to use Nutstash"
+}

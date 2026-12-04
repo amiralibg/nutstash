@@ -1,0 +1,144 @@
+import {
+  captureItem,
+  deleteItem,
+  getArea,
+  getItem,
+  getProject,
+  listAreas,
+  listOpenProjects,
+  updateItem,
+  type Item,
+} from "@nutstash/db";
+import { Composer } from "grammy";
+import { cbPattern } from "../callbacks.js";
+import type { BotContext } from "../context.js";
+import { t } from "../i18n/index.js";
+import {
+  areaMenu,
+  captureKeyboard,
+  captureText,
+  projectMenu,
+  UNDO_WINDOW_MS,
+  type ItemView,
+} from "../keyboards.js";
+
+export const capture = new Composer<BotContext>();
+
+const now = (ctx: BotContext) => ctx.deps.now?.() ?? new Date();
+const canUndo = (ctx: BotContext, item: Item) =>
+  now(ctx).getTime() - item.createdAt.getTime() < UNDO_WINDOW_MS;
+
+async function viewOf(ctx: BotContext, item: Item): Promise<ItemView> {
+  const { db } = ctx.deps;
+  const [area, project] = await Promise.all([
+    item.areaId ? getArea(db, ctx.user.id, item.areaId) : undefined,
+    item.projectId ? getProject(db, ctx.user.id, item.projectId) : undefined,
+  ]);
+  return { item, area, project };
+}
+
+async function showCapture(ctx: BotContext, item: Item) {
+  const view = await viewOf(ctx, item);
+  await ctx.editMessageText(captureText(view), {
+    parse_mode: "HTML",
+    reply_markup: captureKeyboard(view, { showUndo: canUndo(ctx, item) }),
+  });
+}
+
+/** Loads the item named in the callback data, or tells the user it is gone. */
+async function itemFromMatch(ctx: BotContext): Promise<Item | undefined> {
+  const id = Number(ctx.match?.[1]);
+  const item = await getItem(ctx.deps.db, ctx.user.id, id);
+  if (!item) await ctx.answerCallbackQuery({ text: t("error.itemGone") });
+  return item;
+}
+
+// Any plain text that is not a command becomes an item.
+capture.on("message:text", async (ctx, next) => {
+  if (ctx.message.text.startsWith("/")) return next();
+  const item = await captureItem(ctx.deps.db, ctx.user.id, {
+    rawText: ctx.message.text,
+    source: "telegram",
+    sourceRef: { chatId: ctx.chat.id, messageId: ctx.message.message_id },
+  });
+  const view = await viewOf(ctx, item);
+  const reply = await ctx.reply(captureText(view), {
+    parse_mode: "HTML",
+    reply_markup: captureKeyboard(view, { showUndo: true }),
+    reply_parameters: { message_id: ctx.message.message_id, allow_sending_without_reply: true },
+  });
+  await updateItem(ctx.deps.db, ctx.user.id, item.id, { botMessageId: reply.message_id });
+});
+
+capture.callbackQuery(cbPattern.areaMenu, async (ctx) => {
+  const item = await itemFromMatch(ctx);
+  if (!item) return;
+  const areas = await listAreas(ctx.deps.db, ctx.user.id);
+  await ctx.editMessageReplyMarkup({ reply_markup: areaMenu(item.id, areas) });
+  await ctx.answerCallbackQuery({ text: t("menu.pickArea") });
+});
+
+capture.callbackQuery(cbPattern.setArea, async (ctx) => {
+  const item = await itemFromMatch(ctx);
+  if (!item) return;
+  const area = await getArea(ctx.deps.db, ctx.user.id, Number(ctx.match[2]));
+  if (!area) return ctx.answerCallbackQuery({ text: t("error.itemGone") });
+
+  // A project from another area no longer fits.
+  const project = item.projectId
+    ? await getProject(ctx.deps.db, ctx.user.id, item.projectId)
+    : undefined;
+  const updated = await updateItem(ctx.deps.db, ctx.user.id, item.id, {
+    areaId: area.id,
+    projectId: project?.areaId === area.id ? project.id : null,
+    confirmed: true,
+  });
+  if (updated) await showCapture(ctx, updated);
+  await ctx.answerCallbackQuery();
+});
+
+capture.callbackQuery(cbPattern.projectMenu, async (ctx) => {
+  const item = await itemFromMatch(ctx);
+  if (!item) return;
+  const projects = await listOpenProjects(ctx.deps.db, ctx.user.id);
+  await ctx.editMessageReplyMarkup({ reply_markup: projectMenu(item.id, projects) });
+  await ctx.answerCallbackQuery({
+    text: projects.length > 0 ? t("menu.pickProject") : t("menu.noProjects"),
+  });
+});
+
+capture.callbackQuery(cbPattern.setProject, async (ctx) => {
+  const item = await itemFromMatch(ctx);
+  if (!item) return;
+  const projectId = Number(ctx.match[2]);
+  const project = projectId ? await getProject(ctx.deps.db, ctx.user.id, projectId) : undefined;
+  if (projectId && !project) return ctx.answerCallbackQuery({ text: t("error.itemGone") });
+
+  // Picking a project also moves the item to that project's area.
+  const updated = await updateItem(ctx.deps.db, ctx.user.id, item.id, {
+    projectId: project?.id ?? null,
+    ...(project && { areaId: project.areaId }),
+    confirmed: true,
+  });
+  if (updated) await showCapture(ctx, updated);
+  await ctx.answerCallbackQuery();
+});
+
+capture.callbackQuery(cbPattern.back, async (ctx) => {
+  const item = await itemFromMatch(ctx);
+  if (!item) return;
+  await showCapture(ctx, item);
+  await ctx.answerCallbackQuery();
+});
+
+capture.callbackQuery(cbPattern.undo, async (ctx) => {
+  const item = await itemFromMatch(ctx);
+  if (!item) return;
+  if (!canUndo(ctx, item)) {
+    await showCapture(ctx, item); // drops the stale Undo button
+    return ctx.answerCallbackQuery({ text: t("capture.undoExpired") });
+  }
+  await deleteItem(ctx.deps.db, ctx.user.id, item.id);
+  await ctx.editMessageText(t("capture.undone"));
+  await ctx.answerCallbackQuery();
+});

@@ -2,10 +2,46 @@ import { EnvError } from "@nutstash/shared";
 import { describe, expect, it } from "vitest";
 import { loadEnv } from "./env.js";
 
+const base = {
+  DATABASE_URL: "postgres://u:p@postgres:5432/db",
+  TELEGRAM_BOT_TOKEN: "123456:ABC-def_ghi",
+  ALLOWED_TELEGRAM_IDS: "111, 222",
+  NODE_ENV: "development",
+};
+
+const webhook = {
+  ...base,
+  NODE_ENV: "production",
+  PUBLIC_URL: "https://ns.example.com",
+  TELEGRAM_WEBHOOK_SECRET: "a".repeat(32),
+};
+
 describe("api env", () => {
+  it("parses a valid development config", () => {
+    const env = loadEnv(base);
+    expect(env.ALLOWED_TELEGRAM_IDS).toEqual([111, 222]);
+    expect(env.TELEGRAM_MODE).toBe("polling");
+    expect(env.DEFAULT_TIMEZONE).toBe("UTC");
+  });
+
   it("requires a postgres DATABASE_URL", () => {
-    expect(() => loadEnv({})).toThrow(EnvError);
-    expect(() => loadEnv({ DATABASE_URL: "mysql://x@y/z" })).toThrow(/DATABASE_URL/);
-    expect(loadEnv({ DATABASE_URL: "postgres://u:p@postgres:5432/db" }).PORT).toBe(8000);
+    expect(() => loadEnv({ ...base, DATABASE_URL: "mysql://x@y/z" })).toThrow(/DATABASE_URL/);
+  });
+
+  it("refuses to start without allowed Telegram IDs", () => {
+    expect(() => loadEnv({ ...base, ALLOWED_TELEGRAM_IDS: "" })).toThrow(/ALLOWED_TELEGRAM_IDS/);
+    expect(() => loadEnv({ ...base, ALLOWED_TELEGRAM_IDS: "abc" })).toThrow(EnvError);
+  });
+
+  it("requires PUBLIC_URL and a webhook secret in production", () => {
+    const { PUBLIC_URL: _url, TELEGRAM_WEBHOOK_SECRET: _secret, ...bare } = webhook;
+    expect(() => loadEnv(bare)).toThrow(/PUBLIC_URL[\s\S]*TELEGRAM_WEBHOOK_SECRET/);
+    expect(loadEnv(webhook).TELEGRAM_MODE).toBe("webhook");
+  });
+
+  it("rejects an unknown timezone", () => {
+    expect(() => loadEnv({ ...base, DEFAULT_TIMEZONE: "Mars/Olympus" })).toThrow(
+      /DEFAULT_TIMEZONE/,
+    );
   });
 });

@@ -1,0 +1,124 @@
+import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import type { Db } from "./client.js";
+import { areas, items, projects, type SourceRef } from "./schema.js";
+
+export type Item = typeof items.$inferSelect;
+export type Area = typeof areas.$inferSelect;
+export type Project = typeof projects.$inferSelect;
+
+export type CaptureInput = {
+  rawText: string;
+  source: Item["source"];
+  sourceRef?: SourceRef;
+};
+
+const TITLE_MAX = 200;
+
+/** First non-empty line, trimmed to a readable length. Triage may replace it later. */
+export function titleFrom(rawText: string): string {
+  const line = rawText
+    .split("\n")
+    .map((l) => l.trim())
+    .find((l) => l.length > 0);
+  if (!line) return "(empty)";
+  return line.length > TITLE_MAX ? `${line.slice(0, TITLE_MAX - 1)}…` : line;
+}
+
+export async function captureItem(db: Db, userId: number, input: CaptureInput): Promise<Item> {
+  const inbox = await findArea(db, userId, "Inbox");
+  const [item] = await db
+    .insert(items)
+    .values({
+      userId,
+      rawText: input.rawText,
+      title: titleFrom(input.rawText),
+      source: input.source,
+      sourceRef: input.sourceRef ?? null,
+      areaId: inbox?.id ?? null,
+    })
+    .returning();
+  if (!item) throw new Error("Insert returned no item");
+  return item;
+}
+
+/** Every item query is scoped by user: a forged id from another user finds nothing. */
+export async function getItem(db: Db, userId: number, itemId: number): Promise<Item | undefined> {
+  const [item] = await db
+    .select()
+    .from(items)
+    .where(and(eq(items.id, itemId), eq(items.userId, userId)));
+  return item;
+}
+
+export async function updateItem(
+  db: Db,
+  userId: number,
+  itemId: number,
+  patch: Partial<Pick<Item, "areaId" | "projectId" | "confirmed" | "botMessageId">>,
+): Promise<Item | undefined> {
+  const [item] = await db
+    .update(items)
+    .set(patch)
+    .where(and(eq(items.id, itemId), eq(items.userId, userId)))
+    .returning();
+  return item;
+}
+
+export async function deleteItem(db: Db, userId: number, itemId: number): Promise<boolean> {
+  const deleted = await db
+    .delete(items)
+    .where(and(eq(items.id, itemId), eq(items.userId, userId)))
+    .returning({ id: items.id });
+  return deleted.length > 0;
+}
+
+export async function listAreas(db: Db, userId: number): Promise<Area[]> {
+  return db
+    .select()
+    .from(areas)
+    .where(and(eq(areas.userId, userId), isNull(areas.archivedAt)))
+    .orderBy(asc(areas.sort), asc(areas.id));
+}
+
+export async function findArea(db: Db, userId: number, name: string): Promise<Area | undefined> {
+  const [area] = await db
+    .select()
+    .from(areas)
+    .where(and(eq(areas.userId, userId), eq(areas.name, name)));
+  return area;
+}
+
+export async function getArea(db: Db, userId: number, areaId: number): Promise<Area | undefined> {
+  const [area] = await db
+    .select()
+    .from(areas)
+    .where(and(eq(areas.id, areaId), eq(areas.userId, userId)));
+  return area;
+}
+
+/** Projects that are not finished, optionally limited to one area. */
+export async function listOpenProjects(
+  db: Db,
+  userId: number,
+  areaId?: number,
+): Promise<Project[]> {
+  const conditions = [eq(projects.userId, userId), ne(projects.status, "done")];
+  if (areaId !== undefined) conditions.push(eq(projects.areaId, areaId));
+  return db
+    .select()
+    .from(projects)
+    .where(and(...conditions))
+    .orderBy(asc(projects.name));
+}
+
+export async function getProject(
+  db: Db,
+  userId: number,
+  projectId: number,
+): Promise<Project | undefined> {
+  const [project] = await db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
+  return project;
+}

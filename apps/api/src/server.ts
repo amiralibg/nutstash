@@ -1,13 +1,15 @@
 import { serve } from "@hono/node-server";
+import { createDb } from "@nutstash/db";
 import { EnvError } from "@nutstash/shared";
 import pino from "pino";
 import { createApp } from "./app.js";
-import { loadEnv } from "./env.js";
+import { createBot } from "./bot/bot.js";
+import { startPollingMode, startWebhookMode } from "./bot/setup.js";
+import { loadEnv, type Env } from "./env.js";
 
-function start() {
-  let env;
+function readEnv(): Env {
   try {
-    env = loadEnv();
+    return loadEnv();
   } catch (error) {
     if (error instanceof EnvError) {
       console.error(error.message);
@@ -15,22 +17,53 @@ function start() {
     }
     throw error;
   }
+}
 
+async function start() {
+  const env = readEnv();
   const logger = pino({
     level: env.LOG_LEVEL,
     ...(env.NODE_ENV === "development" && { transport: { target: "pino-pretty" } }),
   });
 
-  const server = serve({ fetch: createApp().fetch, port: env.PORT }, (info) => {
+  const { db, pool } = createDb(env.DATABASE_URL);
+  const bot = createBot(env.TELEGRAM_BOT_TOKEN, {
+    db,
+    logger,
+    allowedTelegramIds: env.ALLOWED_TELEGRAM_IDS,
+    defaultTimezone: env.DEFAULT_TIMEZONE,
+  });
+
+  const webhook = env.TELEGRAM_MODE === "webhook";
+  const app = createApp(
+    webhook && env.TELEGRAM_WEBHOOK_SECRET
+      ? { telegram: { bot, webhookSecret: env.TELEGRAM_WEBHOOK_SECRET } }
+      : {},
+  );
+
+  const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
     logger.info({ port: info.port }, "api listening");
   });
 
-  const shutdown = (signal: string) => {
-    logger.info({ signal }, "shutting down");
-    server.close(() => process.exit(0));
+  const setup = {
+    publicUrl: env.PUBLIC_URL,
+    webhookSecret: env.TELEGRAM_WEBHOOK_SECRET,
+    logger,
   };
-  process.on("SIGTERM", () => shutdown("SIGTERM"));
-  process.on("SIGINT", () => shutdown("SIGINT"));
+  await (webhook ? startWebhookMode(bot, setup) : startPollingMode(bot, setup));
+
+  const shutdown = async (signal: string) => {
+    logger.info({ signal }, "shutting down");
+    if (!webhook) await bot.stop();
+    server.close();
+    await pool.end();
+    process.exit(0);
+  };
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+  process.on("SIGINT", () => void shutdown("SIGINT"));
 }
 
-start();
+start().catch((error: unknown) => {
+  console.error("Failed to start:", error);
+  process.exit(1);
+});
