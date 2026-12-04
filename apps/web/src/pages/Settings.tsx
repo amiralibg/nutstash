@@ -89,7 +89,6 @@ export function Settings() {
             id="picks"
             value={me.dailyPicks}
             onChange={(e) => set({ dailyPicks: Number(e.target.value) })}
-            className={inputClass}
           >
             {Array.from({ length: MAX_DAILY_PICKS }, (_, i) => i + 1).map((n) => (
               <option key={n}>{n}</option>
@@ -104,7 +103,7 @@ export function Settings() {
             id="tz"
             value={me.timezone}
             onChange={(e) => set({ timezone: e.target.value })}
-            className={`${inputClass} max-w-[55%]`}
+            className="max-w-[55%]"
           >
             {ZONES.map((z) => (
               <option key={z} value={z}>

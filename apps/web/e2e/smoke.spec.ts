@@ -129,3 +129,36 @@ test("bottom navigation reaches every screen", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   }
 });
+
+test("focus rings show for the keyboard only, and fields never get one", async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/api/projects", (route) =>
+    route.fulfill({
+      json: { projects: [], areas: [{ id: 2, name: "Work", emoji: "💼", keywords: [] }] },
+    }),
+  );
+  await page.goto("/settings");
+  const outline = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) => getComputedStyle(el).outlineStyle);
+
+  await page.locator("#picks").click();
+  expect(await outline("#picks")).toBe("none");
+  await expect(page.locator("#picks")).toHaveJSProperty("value", "3");
+  expect(await page.locator("#picks option").count()).toBe(10);
+
+  await page.locator("#morningAt").focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  expect(await outline("#morningAt")).toBe("none");
+
+  const save = page.getByRole("button", { name: "Save" });
+  await save.click();
+  expect(await save.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("none");
+  await page.locator("#new-area").focus();
+  await page.keyboard.press("Tab");
+  await expect(save).toBeFocused();
+  expect(await save.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+});

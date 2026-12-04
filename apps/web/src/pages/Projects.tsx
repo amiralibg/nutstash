@@ -97,7 +97,7 @@ function AddProject({ data }: { data: ProjectsResponse }) {
         id="project-area"
         value={areaId}
         onChange={(e) => setAreaId(Number(e.target.value))}
-        className="min-h-11 rounded-card border border-line bg-surface px-2 text-ui"
+        className="self-center"
       >
         {choices.map((a) => (
           <option key={a.id} value={a.id}>
