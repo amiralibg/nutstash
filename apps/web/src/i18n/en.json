@@ -1,0 +1,85 @@
+{
+  "nav": {
+    "now": "Now",
+    "inbox": "Inbox",
+    "today": "Today",
+    "projects": "Projects",
+    "settings": "Settings"
+  },
+  "skip": "Skip to content",
+  "login": {
+    "title": "Your second brain, on Telegram",
+    "body": "Sign in with the Telegram account you use with the bot.",
+    "dev": "Continue as developer",
+    "devNote": "Development mode: signs in as the first allowed user.",
+    "failed": "Telegram couldn't confirm that login. Try again.",
+    "widgetMissing": "The Telegram login button didn't load. Check that this domain is set for the bot in @BotFather (/setdomain)."
+  },
+  "energy": {
+    "label": "{{level}} energy",
+    "low": "🪫 Low",
+    "med": "🔋 Okay",
+    "high": "⚡ High",
+    "unset": "Set energy",
+    "ask": "How's your energy?"
+  },
+  "now": {
+    "firstStep": "First step",
+    "addFirstStep": "Add a first step",
+    "firstStepPlaceholder": "e.g. Open the doc and write the title",
+    "save": "Save",
+    "cancel": "Cancel",
+    "partOf": "part of {{title}}",
+    "done": "Done",
+    "skip": "Skip",
+    "tooBig": "Too big",
+    "snooze": "Snooze",
+    "letGo": "Let it go",
+    "notThisWeek": "Not this week",
+    "plannedLeft_zero": "Nothing else planned today",
+    "plannedLeft_one": "1 more planned today",
+    "plannedLeft_other": "{{count}} more planned today",
+    "emptyTitle": "Nothing waiting right now",
+    "emptyBody": "Send the bot anything that's on your mind. It'll show up here when it's time.",
+    "openBot": "Open the bot",
+    "error": "Couldn't load your next task.",
+    "retry": "Try again",
+    "overdue": "The deadline passed. Do it, move it, or let it go: all fine.",
+    "snoozeOptions": {
+      "1h": "1 hour",
+      "tonight": "Tonight",
+      "tomorrow": "Tomorrow morning",
+      "week": "Next week"
+    },
+    "snoozed": "Snoozed until {{when}}",
+    "dropped": "Let go. One less thing to hold.",
+    "praise": [
+      "Nice.",
+      "Done. One less thing.",
+      "Off your plate.",
+      "Done! Small wins count.",
+      "That's done. Well played."
+    ]
+  },
+  "split": {
+    "title": "Make it smaller",
+    "body": "What are the tiny steps? One per line.",
+    "placeholder": "Open the doc\nWrite the title\nList three points",
+    "suggest": "Suggest steps",
+    "suggesting": "Thinking…",
+    "save": "Split into steps",
+    "cancel": "Cancel"
+  },
+  "reason": {
+    "overdueDeadline": "Deadline passed",
+    "dueSoon": "Due soon",
+    "dueToday": "For today",
+    "planned": "In today's plan",
+    "rolledOver": "Carried over from yesterday",
+    "started": "You already started this",
+    "energyMatch": "Fits your energy",
+    "waiting": "Been waiting a while",
+    "fresh": "Next in line"
+  },
+  "soon": "This screen arrives in the next step."
+}

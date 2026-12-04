@@ -7,6 +7,7 @@ const base = {
   TELEGRAM_BOT_TOKEN: "123456:ABC-def_ghi",
   ALLOWED_TELEGRAM_IDS: "111, 222",
   NODE_ENV: "development",
+  SESSION_SECRET: "s".repeat(32),
 };
 
 const webhook = {

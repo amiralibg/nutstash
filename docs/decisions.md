@@ -41,7 +41,7 @@ Morning brief 09:00, evening shutdown 21:30, quiet hours 23:00 to 08:00, 3 picks
 
 ## Tech
 
-- **API framework:** Hono on Node (`@hono/node-server`) with `@hono/zod-openapi`. Typed client for the web app.
+- **API framework:** Hono on Node (`@hono/node-server`). Request and response shapes are zod schemas in `packages/shared/src/api.ts`, shared with the web app. (`@hono/zod-openapi` docs were dropped for Phase 1: plain routes were simpler; an OpenAPI page is a "Later" item.)
 - **Runtime:** Node 26 (current active LTS), pnpm, TypeScript 6 (strict; typescript-eslint does not support TS 7 yet).
 - **Routing:** one domain. The `web` container's nginx serves the SPA and proxies `/api/*` to the API. Required anyway: Telegram locks Mini App methods to the original domain (Bot API 10.2).
 - **Web session:** httpOnly, SameSite=Lax cookie with a JWT, issued after a valid Login Widget payload or Mini App `initData`. Bearer tokens only for the Phase 2 CLI.

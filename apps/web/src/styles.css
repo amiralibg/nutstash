@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+/* Dark mode follows data-theme on <html>: Telegram's colour scheme in the Mini App,
+   the system setting in a browser. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Palette. Warm canvas, one amber accent for the single primary action per screen,
+   muted green only for "done". Never red. Hairlines instead of shadows. */
+:root {
+  --canvas: #f7f3ec;
+  --surface: #fffcf7;
+  --ink: #26221c;
+  --ink-2: rgb(38 34 28 / 0.66);
+  --ink-3: rgb(38 34 28 / 0.46);
+  --line: rgb(38 34 28 / 0.1);
+  --tint: rgb(38 34 28 / 0.045);
+  --accent: #eba443;
+  --on-accent: #2b1d06;
+  --accent-soft: rgb(235 164 67 / 0.16);
+  --done: #5f8a63;
+  --done-soft: rgb(95 138 99 / 0.14);
+  --focus: #b4741c;
+}
+[data-theme="dark"] {
+  --canvas: #16171b;
+  --surface: #1e1f24;
+  --ink: #eceae6;
+  --ink-2: rgb(236 234 230 / 0.68);
+  --ink-3: rgb(236 234 230 / 0.46);
+  --line: rgb(236 234 230 / 0.1);
+  --tint: rgb(236 234 230 / 0.05);
+  --accent: #e9ac58;
+  --on-accent: #241803;
+  --accent-soft: rgb(233 172 88 / 0.16);
+  --done: #84b088;
+  --done-soft: rgb(132 176 136 / 0.14);
+  --focus: #f3c47f;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-tint: var(--tint);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-done: var(--done);
+  --color-done-soft: var(--done-soft);
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Radius vocabulary: card/button and pill. Nothing else. */
+  --radius-card: 14px;
+  --radius-pill: 999px;
+
+  /* Type scale. */
+  --text-display: 2.125rem;
+  --text-display--line-height: 1.08;
+  --text-display--letter-spacing: -0.025em;
+  --text-title: 1.625rem;
+  --text-title--line-height: 1.1;
+  --text-title--letter-spacing: -0.02em;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-ui: 0.875rem;
+  --text-caption: 0.8125rem;
+  --text-micro: 0.75rem;
+}
+
+@layer base {
+  html {
+    background: var(--canvas);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply font-sans;
+    min-height: 100dvh;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+}
+
+/* Respect safe areas inside Telegram (notches, Telegram's own header in fullscreen). */
+.safe-top {
+  padding-top: max(
+    var(--tg-content-safe-area-inset-top, 0px) + var(--tg-safe-area-inset-top, 0px),
+    16px
+  );
+}
+.safe-bottom {
+  padding-bottom: max(var(--tg-safe-area-inset-bottom, 0px), env(safe-area-inset-bottom), 12px);
+}

@@ -13,7 +13,7 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 - [x] 7. `/now` with scoring and Done / Skip / Too big / Snooze buttons
 - [x] 8. `/today` and `/plan`
 - [x] 9. Worker: morning brief and evening shutdown on each user's schedule
-- [ ] 10. Web: Telegram login (widget and `initData`), session cookie, Now view
+- [x] 10. Web: Telegram login (widget and `initData`), session cookie, Now view
 - [ ] 11. Web: Inbox triage with keyboard shortcuts
 - [ ] 12. Web: Projects and Settings
 - [ ] 13. Mini App polish: theme, safe areas, buttons, haptics, fullscreen, home-screen shortcut
@@ -24,6 +24,7 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Later
 
+- OpenAPI docs page for the REST API (for the CLI and contributors)
 - Phase 2 tables when their features land: focus_sessions, api_tokens
 
 - Per-user AI keys stored encrypted (`ENCRYPTION_KEY`)
