@@ -19,5 +19,9 @@
   "error.itemGone": "That item isn't there anymore.",
   "error.generic": "Something went wrong on my side. Your message is safe; try again in a moment.",
   "commands.start": "Welcome and setup",
-  "commands.help": "How to use Nutstash"
+  "commands.help": "How to use Nutstash",
+  "capture.from": "↪️ From {from}",
+  "capture.fromLink": "↪️ From <a href=\"{url}\">{from}</a>",
+  "capture.attachment": "{label} from {from}",
+  "capture.attachmentOwn": "A {label} (no caption)"
 }

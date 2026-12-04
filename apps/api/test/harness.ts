@@ -77,6 +77,19 @@ export function createTestBot(options: { allowed?: number[]; now?: () => Date } 
         },
       } as Update),
 
+    /** Send any message shape, e.g. a forward or a photo with a caption. */
+    sendMessage: (userId: number, fields: Record<string, unknown>) =>
+      bot.handleUpdate({
+        update_id: updateId++,
+        message: {
+          message_id: messageId++,
+          date: Math.floor(Date.now() / 1000),
+          chat: chat(userId),
+          from: from(userId),
+          ...fields,
+        },
+      } as Update),
+
     press: (userId: number, data: string, onMessageId = 1) =>
       bot.handleUpdate({
         update_id: updateId++,

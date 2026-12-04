@@ -12,13 +12,24 @@ export const escapeHtml = (value: string) =>
  * Translate a key. Values are HTML-escaped, so user text can't inject markup.
  * Falls back to English for missing languages or keys.
  */
-export function t(
+function render(
   key: MessageKey,
-  vars: Record<string, string | number> = {},
-  language = "en",
+  vars: Record<string, string | number>,
+  language: string,
+  encode: (value: string) => string,
 ): string {
   const template = locales[language]?.[key] ?? en[key];
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    name in vars ? escapeHtml(String(vars[name])) : match,
+    name in vars ? encode(String(vars[name])) : match,
   );
 }
+
+export const t = (key: MessageKey, vars: Record<string, string | number> = {}, language = "en") =>
+  render(key, vars, language, escapeHtml);
+
+/** Same as t, without HTML escaping: for text that is stored, not sent. */
+export const tPlain = (
+  key: MessageKey,
+  vars: Record<string, string | number> = {},
+  language = "en",
+) => render(key, vars, language, (value) => value);
