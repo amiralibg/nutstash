@@ -246,7 +246,7 @@ function FirstStep({ task }: { task: Task }) {
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={t("now.firstStepPlaceholder")}
-          className="mt-1 w-full bg-transparent text-body outline-none"
+          className="mt-1 w-full bg-transparent text-body"
         />
         <div className="mt-3 flex gap-2">
           <Button type="submit">{t("now.save")}</Button>
