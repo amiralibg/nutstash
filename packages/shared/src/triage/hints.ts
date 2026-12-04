@@ -25,7 +25,8 @@ const DUE_FLAG = /(^|\s)!due(?=\s|$)/giu;
 /** Words just before a date that turn it into a deadline. */
 const DEADLINE_WORDS = /\b(by|due|deadline|before|until|no later than)\s*:?\s*$/i;
 /** Joining words left dangling once a date is removed from the title. */
-const DANGLING = /\s+(by|due|deadline|before|until|on|at|in|for|from|no later than)\s*:?\s*$/i;
+const DANGLING =
+  /\s+(by|due|deadline|before|until|on|at|in|for|from|no later than)(\s+(the|this|that))?\s*:?\s*$/i;
 
 const tidy = (s: string) => s.replace(/\s{2,}/g, " ").trim();
 

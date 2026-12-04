@@ -19,12 +19,13 @@ async function start() {
   await ensureQueues(boss);
 
   const aiProvider = createAiProvider(aiConfig(env));
+  const jobs = createJobQueue(boss);
   const bot = createBot(env.TELEGRAM_BOT_TOKEN, {
     db,
     logger,
     allowedTelegramIds: env.ALLOWED_TELEGRAM_IDS,
     defaultTimezone: env.DEFAULT_TIMEZONE,
-    jobs: createJobQueue(boss),
+    jobs,
     ai: aiProvider,
   });
 
@@ -48,6 +49,7 @@ async function start() {
       devLogin: env.NODE_ENV === "development",
       aiProvider: ai.provider === "none" ? null : `${ai.provider} · ${ai.model}`,
       ai: aiProvider,
+      jobs,
     },
   });
 

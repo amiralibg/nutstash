@@ -16,11 +16,13 @@ const t = createTestBot({
 afterAll(() => t.close());
 
 const sendMessage = vi.fn(async () => ({}));
+let myUserId = 0;
 const deps = () => ({
   db: t.db,
   logger: pino({ level: "silent" }),
   telegram: { sendMessage } as never,
   now: () => clock,
+  onlyUserIds: [myUserId],
 });
 
 let me = BASE;
@@ -28,8 +30,6 @@ beforeEach(async () => {
   me++;
   t.clear();
   sendMessage.mockClear();
-  // Other test users share the DB: move them out of the way.
-  await t.db.update(users).set({ morningAt: "03:00", eveningAt: "03:30" });
   clock = new Date("2026-12-04T09:01:00Z");
 });
 
@@ -68,8 +68,10 @@ describe("morning brief", () => {
     await t.sendText(me, "b");
     await setSchedule({ morningAt: "09:00", eveningAt: "21:30" });
 
+    myUserId = (await user()).id;
     await runRitualsTick(deps());
     clock = new Date("2026-12-04T09:02:00Z");
+    myUserId = (await user()).id;
     await runRitualsTick(deps());
 
     const sent = sentTo(me);
@@ -81,6 +83,7 @@ describe("morning brief", () => {
   it("stays quiet when there is nothing to plan", async () => {
     await t.sendText(me, "/help");
     await setSchedule({ morningAt: "09:00" });
+    myUserId = (await user()).id;
     await runRitualsTick(deps());
     expect(sentTo(me)).toEqual([]);
   });
@@ -89,6 +92,7 @@ describe("morning brief", () => {
     await t.sendText(me, "a");
     await setSchedule({ morningAt: "09:00" });
     clock = new Date("2026-12-04T14:00:00Z");
+    myUserId = (await user()).id;
     await runRitualsTick(deps());
     expect(sentTo(me)).toEqual([]);
   });
@@ -97,6 +101,7 @@ describe("morning brief", () => {
     await t.sendText(me, "a");
     await setSchedule({ morningAt: "07:00", quietEnd: "08:00" });
     clock = new Date("2026-12-04T07:05:00Z");
+    myUserId = (await user()).id;
     await runRitualsTick(deps());
     expect(sentTo(me)).toEqual([]);
   });
@@ -113,6 +118,7 @@ describe("evening shutdown", () => {
     await setSchedule({ eveningAt: "21:30" });
     clock = new Date("2026-12-04T21:31:00Z");
 
+    myUserId = (await user()).id;
     await runRitualsTick(deps());
     const [text] = sentTo(me);
     expect(text).toContain("Today you finished");

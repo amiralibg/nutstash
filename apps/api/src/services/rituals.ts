@@ -1,6 +1,6 @@
 import { items, ritualLogs, setPendingAction, users, type Db } from "@nutstash/db";
 import { localDate, zonedTime } from "@nutstash/shared";
-import { and, eq, gte } from "drizzle-orm";
+import { and, eq, gte, inArray } from "drizzle-orm";
 import { InlineKeyboard, type Api } from "grammy";
 import type { Logger } from "pino";
 import { eveningCb } from "../bot/callbacks.js";
@@ -110,12 +110,17 @@ export type RitualDeps = {
   logger: Logger;
   telegram: Pick<Api, "sendMessage">;
   now?: () => Date;
+  /** Limit the tick to these users (tests share one database). */
+  onlyUserIds?: number[];
 };
 
 /** Runs every minute in the worker. Each ritual goes out at most once per local day. */
 export async function runRitualsTick(deps: RitualDeps) {
   const now = deps.now?.() ?? new Date();
-  const all = await deps.db.select().from(users);
+  const all = await deps.db
+    .select()
+    .from(users)
+    .where(deps.onlyUserIds ? inArray(users.id, deps.onlyUserIds) : undefined);
   for (const user of all) {
     const kind = dueRitual(user, now);
     if (!kind) continue;
