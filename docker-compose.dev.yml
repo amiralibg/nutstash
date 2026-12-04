@@ -13,7 +13,8 @@ services:
       POSTGRES_PASSWORD: nutstash
       POSTGRES_DB: nutstash
     ports:
-      - "5432:5432"
+      # Not 5432, so it does not collide with a Postgres installed on the host.
+      - "127.0.0.1:${DEV_POSTGRES_PORT:-54329}:5432"
     volumes:
       - postgres-dev-data:/var/lib/postgresql
     healthcheck:
