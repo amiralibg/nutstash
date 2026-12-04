@@ -5,12 +5,14 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
 import { trackInputMode } from "./lib/input-mode.js";
+import { markClient } from "./lib/layout.js";
 import { restoreFullscreen } from "./lib/miniapp.js";
 import { applyTheme } from "./lib/theme.js";
 import { telegram } from "./lib/telegram.js";
 
 applyTheme();
 trackInputMode();
+markClient();
 const tg = telegram();
 tg?.ready();
 tg?.expand();

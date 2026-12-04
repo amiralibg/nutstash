@@ -28,7 +28,7 @@ export function Now() {
 
   return (
     <>
-      <header className="flex items-center justify-between pt-2 text-ui text-ink-2">
+      <header className="flex items-center justify-between pt-2 text-ui text-ink-2 desk:pt-6">
         <span>{formatToday(me.timezone)}</span>
         <EnergyPicker current={now.data?.energy ?? null} />
       </header>
@@ -110,13 +110,16 @@ function TaskCard({ data, task }: { data: NowResponse; task: Task }) {
   );
 
   return (
-    <article className="flex flex-1 flex-col pb-4" aria-labelledby="task-title">
+    <article
+      className="flex flex-1 flex-col pb-4 desk:mx-auto desk:my-auto desk:w-full desk:max-w-[40rem] desk:flex-none desk:pb-16"
+      aria-labelledby="task-title"
+    >
       <div className="mt-7">
         {reason && (
           <Pill tone="accent">{overdue ? t("reason.overdueDeadline") : t(`reason.${reason}`)}</Pill>
         )}
       </div>
-      <h2 id="task-title" className="mt-3.5 text-display font-semibold">
+      <h2 id="task-title" className="mt-3.5 text-display font-semibold desk:mt-4 desk:text-hero">
         {task.title}
       </h2>
       {task.parent && (
@@ -151,64 +154,76 @@ function TaskCard({ data, task }: { data: NowResponse; task: Task }) {
         )}
       </div>
 
-      <div className="flex-1" />
+      <div className="flex-1 desk:hidden" />
 
-      {!native && (
-        <Button variant="primary" className="mt-8 w-full" onClick={markDone} disabled={busy}>
-          {t("now.done")}
-        </Button>
-      )}
-      {snoozing ? (
-        <div role="group" aria-label={t("now.snooze")} className="mt-2.5 grid grid-cols-2 gap-2">
-          {SNOOZE.map((option) => (
+      {/* Phone: Done full width, the rest in a grid under it. Desktop: one row. */}
+      <div className="desk:mt-8 desk:flex desk:flex-wrap desk:items-center desk:gap-2">
+        {!native && (
+          <Button
+            variant="primary"
+            className="mt-8 w-full desk:mt-0 desk:w-auto desk:min-w-44"
+            onClick={markDone}
+            disabled={busy}
+          >
+            {t("now.done")}
+          </Button>
+        )}
+        {snoozing ? (
+          <div
+            role="group"
+            aria-label={t("now.snooze")}
+            className="mt-2.5 grid grid-cols-2 gap-2 desk:mt-0 desk:flex"
+          >
+            {SNOOZE.map((option) => (
+              <Button
+                key={option}
+                disabled={busy}
+                onClick={() =>
+                  snooze.mutate(
+                    { id: task.id, option },
+                    {
+                      onSuccess: (r) =>
+                        toast(
+                          `💤 ${t("now.snoozed", { when: formatDue(r.snoozedUntil, me.timezone) })}`,
+                        ),
+                    },
+                  )
+                }
+              >
+                {t(`now.snoozeOptions.${option}`)}
+              </Button>
+            ))}
+          </div>
+        ) : task.skipCount >= 3 ? (
+          <div className="mt-2.5 grid grid-cols-3 gap-2 desk:mt-0 desk:flex">
+            <Button onClick={() => setSplitting(true)}>{t("now.tooBig")}</Button>
+            <Button onClick={() => snooze.mutate({ id: task.id, option: "week" })}>
+              {t("now.notThisWeek")}
+            </Button>
             <Button
-              key={option}
-              disabled={busy}
               onClick={() =>
-                snooze.mutate(
-                  { id: task.id, option },
-                  {
-                    onSuccess: (r) =>
-                      toast(
-                        `💤 ${t("now.snoozed", { when: formatDue(r.snoozedUntil, me.timezone) })}`,
-                      ),
-                  },
-                )
+                drop.mutate(task.id, { onSuccess: () => toast(`🗑 ${t("now.dropped")}`) })
               }
             >
-              {t(`now.snoozeOptions.${option}`)}
+              {t("now.letGo")}
             </Button>
-          ))}
-        </div>
-      ) : task.skipCount >= 3 ? (
-        <div className="mt-2.5 grid grid-cols-3 gap-2">
-          <Button onClick={() => setSplitting(true)}>{t("now.tooBig")}</Button>
-          <Button onClick={() => snooze.mutate({ id: task.id, option: "week" })}>
-            {t("now.notThisWeek")}
-          </Button>
-          <Button
-            onClick={() =>
-              drop.mutate(task.id, { onSuccess: () => toast(`🗑 ${t("now.dropped")}`) })
-            }
-          >
+          </div>
+        ) : (
+          <div className="mt-2.5 grid grid-cols-3 gap-2 desk:mt-0 desk:flex">
+            <Button disabled={busy} onClick={() => skip.mutate(task.id)}>
+              {t("now.skip")}
+            </Button>
+            <Button onClick={() => setSplitting(true)}>{t("now.tooBig")}</Button>
+            <Button onClick={() => setSnoozing(true)}>{t("now.snooze")}</Button>
+          </div>
+        )}
+        {overdue && (
+          <Button variant="quiet" className="mt-1 desk:mt-0" onClick={() => drop.mutate(task.id)}>
             {t("now.letGo")}
           </Button>
-        </div>
-      ) : (
-        <div className="mt-2.5 grid grid-cols-3 gap-2">
-          <Button disabled={busy} onClick={() => skip.mutate(task.id)}>
-            {t("now.skip")}
-          </Button>
-          <Button onClick={() => setSplitting(true)}>{t("now.tooBig")}</Button>
-          <Button onClick={() => setSnoozing(true)}>{t("now.snooze")}</Button>
-        </div>
-      )}
-      {overdue && (
-        <Button variant="quiet" className="mt-1" onClick={() => drop.mutate(task.id)}>
-          {t("now.letGo")}
-        </Button>
-      )}
-      <p className="mt-3.5 text-center text-caption text-ink-3">
+        )}
+      </div>
+      <p className="mt-3.5 text-center text-caption text-ink-3 desk:mt-5 desk:text-start">
         {t("now.plannedLeft", { count: data.plannedLeft })}
       </p>
       {splitting && (
@@ -281,7 +296,7 @@ function FirstStep({ task }: { task: Task }) {
 function Empty() {
   const { t } = useTranslation();
   return (
-    <div className="my-auto flex flex-col items-start gap-3 py-16">
+    <div className="my-auto flex flex-col items-start gap-3 py-16 desk:mx-auto desk:w-full desk:max-w-[40rem]">
       <div aria-hidden className="text-4xl">
         🌿
       </div>
@@ -293,7 +308,10 @@ function Empty() {
 
 function NowSkeleton() {
   return (
-    <div className="mt-7 flex flex-col gap-4" aria-busy>
+    <div
+      className="mt-7 flex flex-col gap-4 desk:mx-auto desk:my-auto desk:w-full desk:max-w-[40rem]"
+      aria-busy
+    >
       <Skeleton className="h-7 w-28" />
       <Skeleton className="h-20 w-full" />
       <Skeleton className="h-16 w-full" />

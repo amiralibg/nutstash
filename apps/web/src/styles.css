@@ -4,6 +4,16 @@
    the system setting in a browser. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* Desktop layout: a wide screen in a browser. The Mini App keeps the phone layout even in
+   Telegram Desktop (data-client is set in lib/layout.ts). Matches useDesktop(). */
+@custom-variant desk {
+  @media (width >= 64rem) {
+    &:where([data-client="web"] *) {
+      @slot;
+    }
+  }
+}
+
 /* Palette. Warm canvas, one amber accent for the single primary action per screen,
    muted green only for "done". Never red. Hairlines instead of shadows. */
 :root {
@@ -65,6 +75,9 @@
   --radius-pill: 999px;
 
   /* Type scale. */
+  --text-hero: 2.75rem;
+  --text-hero--line-height: 1.06;
+  --text-hero--letter-spacing: -0.028em;
   --text-display: 2.125rem;
   --text-display--line-height: 1.08;
   --text-display--letter-spacing: -0.025em;
