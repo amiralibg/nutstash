@@ -36,10 +36,22 @@ export const triageSuggestionSchema = z.object({
 
 export type TriageSuggestion = z.infer<typeof triageSuggestionSchema>;
 
+/** For "✂️ Too big": the task, plus the user's first step if they wrote one. */
+export type SplitInput = { title: string; firstStep: string | null };
+
+export const splitSuggestionSchema = z.object({
+  steps: z
+    .array(z.string())
+    .describe("3 to 5 small, concrete steps in order, each doable in one sitting"),
+});
+
+export type SplitSuggestion = z.infer<typeof splitSuggestionSchema>;
+
 export interface AiProvider {
   readonly name: string;
   readonly model: string;
   triage(input: TriageInput, signal?: AbortSignal): Promise<TriageSuggestion>;
+  split(input: SplitInput, signal?: AbortSignal): Promise<SplitSuggestion>;
 }
 
 export class AiError extends Error {

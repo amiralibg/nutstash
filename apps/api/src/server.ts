@@ -1,8 +1,10 @@
 import { serve } from "@hono/node-server";
+import { createAiProvider } from "@nutstash/ai";
 import { createDb } from "@nutstash/db";
 import { createApp } from "./app.js";
 import { createBot } from "./bot/bot.js";
 import { startPollingMode, startWebhookMode } from "./bot/setup.js";
+import { aiConfig } from "./env.js";
 import { createJobQueue, ensureQueues } from "./jobs/queue.js";
 import { createBoss, createLogger, readEnvOrExit } from "./runtime.js";
 
@@ -22,6 +24,7 @@ async function start() {
     allowedTelegramIds: env.ALLOWED_TELEGRAM_IDS,
     defaultTimezone: env.DEFAULT_TIMEZONE,
     jobs: createJobQueue(boss),
+    ai: createAiProvider(aiConfig(env)),
   });
 
   const webhook = env.TELEGRAM_MODE === "webhook";

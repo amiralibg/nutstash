@@ -23,3 +23,12 @@ export function triageUserMessage(input: TriageInput): string {
     input.text,
   ].join("\n");
 }
+
+export const SPLIT_SYSTEM = `You help a person with ADHD start a task that feels too big.
+Break it into 3 to 5 concrete steps, in order. Each step is a short imperative phrase that names a physical action and fits in one sitting (ideally under 25 minutes). The first step must be tiny and obvious, e.g. "Open the doc and write the title". Same language as the task. No numbering, no commentary.`;
+
+export function splitUserMessage(input: { title: string; firstStep: string | null }): string {
+  return input.firstStep
+    ? `Task: ${input.title}\nThey already thought of this first step: ${input.firstStep}`
+    : `Task: ${input.title}`;
+}

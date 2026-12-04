@@ -1,3 +1,4 @@
+import type { AiProvider } from "@nutstash/ai";
 import type { Db } from "@nutstash/db";
 import type { users } from "@nutstash/db";
 import type { Context } from "grammy";
@@ -11,6 +12,8 @@ export type BotDeps = {
   logger: Logger;
   allowedTelegramIds: readonly number[];
   defaultTimezone: string;
+  /** Optional AI, for interactive suggestions such as splitting a task. */
+  ai?: AiProvider | undefined;
   /** Background queue. Absent in tests that don't need it. */
   jobs?: JobQueue;
   /** Injectable clock, so tests can check time windows such as Undo. */

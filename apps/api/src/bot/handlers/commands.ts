@@ -10,5 +10,6 @@ commands.command("help", (ctx) => ctx.reply(t("help")));
 /** Registered with Telegram on startup so the "/" menu shows descriptions. */
 export const COMMAND_MENU = [
   { command: "start", description: t("commands.start") },
+  { command: "now", description: t("commands.now") },
   { command: "help", description: t("commands.help") },
 ];

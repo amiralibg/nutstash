@@ -32,7 +32,12 @@ const suggestion: TriageSuggestion = {
   energy: "low",
   due: { date: "2026-12-11", time: null, kind: "deadline" },
 };
-const ai: AiProvider = { name: "fake", model: "fake-1", triage: vi.fn(async () => suggestion) };
+const ai: AiProvider = {
+  name: "fake",
+  model: "fake-1",
+  triage: vi.fn(async () => suggestion),
+  split: vi.fn(async () => ({ steps: [] })),
+};
 const telegram = { editMessageText: vi.fn(), editMessageReplyMarkup: vi.fn() };
 const deps: JobDeps = {
   db: t.db,

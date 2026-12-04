@@ -3,6 +3,8 @@ import { Bot, type BotConfig } from "grammy";
 import type { BotContext, BotDeps } from "./context.js";
 import { capture } from "./handlers/capture.js";
 import { commands } from "./handlers/commands.js";
+import { now } from "./handlers/now.js";
+import { pending } from "./handlers/pending.js";
 import { t } from "./i18n/index.js";
 
 export function createBot(token: string, deps: BotDeps, config?: BotConfig<BotContext>) {
@@ -31,6 +33,8 @@ export function createBot(token: string, deps: BotDeps, config?: BotConfig<BotCo
       await next();
     })
     .use(commands)
+    .use(now)
+    .use(pending)
     .use(capture);
 
   bot.catch(async (err) => {

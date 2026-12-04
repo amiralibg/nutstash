@@ -58,3 +58,13 @@ describe("OpenAiCompatibleProvider", () => {
     await expect(provider.triage(input)).rejects.toThrow(/401/);
   });
 });
+
+describe("split", () => {
+  it("returns the suggested steps", async () => {
+    reply(JSON.stringify({ steps: ["Open the doc", "Write the title"] }));
+    const provider = new OpenAiCompatibleProvider("http://x/v1", "k", "m");
+    expect(await provider.split({ title: "Write report", firstStep: null })).toEqual({
+      steps: ["Open the doc", "Write the title"],
+    });
+  });
+});
