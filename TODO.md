@@ -4,7 +4,7 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Phase 1: MVP (current)
 
-- [ ] 1. Monorepo scaffold, Hono API with `/health`, Docker Compose skeleton
+- [x] 1. Monorepo scaffold, Hono API with `/health`, Docker Compose skeleton
 - [ ] 2. DB schema, Drizzle migrations, `migrate` service, area seed
 - [ ] 3. Bot: text capture → item saved → confirmation with area/project buttons and Undo
 - [ ] 4. Bot: forwarded messages with a link back to the source
