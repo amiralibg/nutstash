@@ -1,0 +1,54 @@
+# Design decisions
+
+Settled before the first line of code. Each entry: what we chose and why. Change one by editing it here in the same PR as the code.
+
+## Scope
+
+- **Phase 1 Telegram scope:** menu button, `setMyCommands`, inline keyboards, forwarded messages, Mini App basics (theme params, safe areas, Back/Bottom buttons, haptics, fullscreen, home-screen shortcut), Telegram Login Widget and `initData` validation. Private-chat topics, reactions, inline mode, message drafts, live-edited timers and voice move to Phase 2. Keeps the "one weekend" target honest.
+- **Checklists** (`sendChecklist`) only work through business connections, so split tasks use an inline keyboard with one row per subtask.
+- **Web panel Phase 1 screens:** login, Now, Inbox, Projects (list, create, rename, archive, latest note), Settings.
+
+## Access and users
+
+- `ALLOWED_TELEGRAM_IDS` is required. Empty means the app refuses to start and says why.
+- Every table except `users` has `user_id`. Each allowed ID gets isolated data from day one.
+
+## AI is optional, never required
+
+- `.env.example` ships with `AI_PROVIDER=none`. The quickstart needs only a bot token.
+- AI keys live in env only (Phase 1). Per-user encrypted keys are a "Later" item.
+- Without AI:
+  - **Capture hints** (all optional, stripped from the title): `#area`, `+project`, `~30m` estimate, `!low` / `!high` energy, `!due` deadline. Dates in plain words via chrono-node.
+  - **Area/project guess:** editable keyword rules per area and project first, then a word-count model learned from your corrections. Capture-reply buttons are always there.
+  - **Too big:** the bot asks for the tiniest first step; each line of your reply becomes a subtask.
+  - **First step:** optional field. `/now` shows a quiet "✏️ First step" button. Never asked at capture time.
+- Explicit hints always beat AI guesses.
+- **What AI receives** for triage: item text, area and project names, current date and timezone. Never other items, notes, Telegram ID or name. The morning pick never uses AI.
+
+## Behaviour
+
+- **Triage confirmation:** triaged items are eligible for `/now` immediately. Unconfirmed ones show an "AI guessed" marker; the Inbox lists unconfirmed items.
+- **Energy:** the morning brief asks low/med/high with one tap; `/now low` overrides for the moment.
+- **Dates:** a *deadline* (`by`, `due`, `deadline`, `!due`) stays fixed; once past, it pins to the top of `/now` with calm wording. A *soft date* (default) silently becomes today once past.
+- **Ignored morning brief:** the 3 suggestions become today's plan. No reminder.
+- **Evening shutdown:** list today's done items (skip silently if none), "What's still in your head?" (messages in the next 30 min get a 🌙 tag), `🌙 Done for today` closes it. Unfinished planned items get a small score boost tomorrow, without comment.
+- **Skips:** each skip lowers the score. After 3, the card offers `✂️ Split it · 🗓 Not this week · 🗑 Let it go`.
+- **`/now` scoring:** deterministic and explainable: due soon, then in today's plan, then energy match, then age, minus skips.
+
+## Defaults
+
+Morning brief 09:00, evening shutdown 21:30, quiet hours 23:00 to 08:00, 3 picks a day (1 to 5), snooze `1h · tonight 19:00 · tomorrow morning · next week`, no default estimate (scored as about 20 min), Undo on the capture reply for 60 s. Timezone: detected by the Mini App with `Intl`, `/start` offers buttons until then, `DEFAULT_TIMEZONE` as the fallback.
+
+## Tech
+
+- **API framework:** Hono on Node (`@hono/node-server`) with `@hono/zod-openapi`. Typed client for the web app.
+- **Runtime:** Node 26 (current active LTS), pnpm, TypeScript 6 (strict; typescript-eslint does not support TS 7 yet).
+- **Routing:** one domain. The `web` container's nginx serves the SPA and proxies `/api/*` to the API. Required anyway: Telegram locks Mini App methods to the original domain (Bot API 10.2).
+- **Web session:** httpOnly, SameSite=Lax cookie with a JWT, issued after a valid Login Widget payload or Mini App `initData`. Bearer tokens only for the Phase 2 CLI.
+- **i18n:** all bot and web strings in `en.json` from Phase 1. CSS uses logical properties. Persian in Phase 3.
+- **Migrations:** a one-shot `migrate` compose service; `api` and `worker` wait for it to complete.
+- **Local dev:** a separate dev bot token, long polling in development, optional cloudflared tunnel for the Mini App.
+- **Tests:** Vitest. Testcontainers Postgres for API and job tests, plain unit tests for `shared`.
+- **Images:** GitHub Actions builds multi-arch images to GHCR on tags. Dokploy pulls the same images self-hosters use.
+- **Workflow:** one branch and PR per slice, squash-merged, conventional commits. Repo private until Phase 1 is deployed and documented, then public at v0.1.0.
+- **Look:** calm off-white canvas, warm amber accent, muted green for done. Inside Telegram, colors come from `themeParams`.
