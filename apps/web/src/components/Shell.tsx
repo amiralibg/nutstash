@@ -3,6 +3,7 @@ import { CalendarDays, CircleDot, Folder, Inbox, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
+import { useTelegramBackButton } from "../lib/miniapp.js";
 
 const TABS = [
   { to: "/", key: "now", Icon: CircleDot },
@@ -14,6 +15,7 @@ const TABS = [
 
 export function Shell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  useTelegramBackButton();
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
       <a

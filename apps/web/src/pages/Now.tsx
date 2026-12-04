@@ -6,6 +6,7 @@ import { useToast } from "../components/Toast.js";
 import { Button, Chip, Pill, Skeleton } from "../components/ui.js";
 import { formatDue, formatMinutes, formatToday } from "../lib/format.js";
 import { useMe } from "../lib/session.js";
+import { useMainButton } from "../lib/miniapp.js";
 import { haptic } from "../lib/telegram.js";
 import {
   useDone,
@@ -103,6 +104,10 @@ function TaskCard({ data, task }: { data: NowResponse; task: Task }) {
       onSuccess: () => toast(`✅ ${praise[Math.floor(Math.random() * praise.length)]}`),
     });
   };
+  // Inside Telegram, Done is the native main button at the bottom of the screen.
+  const native = useMainButton(
+    splitting ? null : { text: t("now.done"), onClick: markDone, enabled: !busy },
+  );
 
   return (
     <article className="flex flex-1 flex-col pb-4" aria-labelledby="task-title">
@@ -148,9 +153,11 @@ function TaskCard({ data, task }: { data: NowResponse; task: Task }) {
 
       <div className="flex-1" />
 
-      <Button variant="primary" className="mt-8 w-full" onClick={markDone} disabled={busy}>
-        {t("now.done")}
-      </Button>
+      {!native && (
+        <Button variant="primary" className="mt-8 w-full" onClick={markDone} disabled={busy}>
+          {t("now.done")}
+        </Button>
+      )}
       {snoozing ? (
         <div role="group" aria-label={t("now.snooze")} className="mt-2.5 grid grid-cols-2 gap-2">
           {SNOOZE.map((option) => (

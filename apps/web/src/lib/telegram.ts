@@ -3,6 +3,8 @@
 type BottomButton = {
   setParams(params: {
     text?: string;
+    color?: string;
+    text_color?: string;
     is_visible?: boolean;
     is_active?: boolean;
     has_shine_effect?: boolean;
@@ -23,6 +25,7 @@ export type TelegramWebApp = {
   ready(): void;
   expand(): void;
   requestFullscreen?: () => void;
+  exitFullscreen?: () => void;
   isVersionAtLeast(version: string): boolean;
   onEvent(event: string, cb: () => void): void;
   offEvent(event: string, cb: () => void): void;
