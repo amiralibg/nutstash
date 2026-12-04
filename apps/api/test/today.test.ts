@@ -76,6 +76,21 @@ describe("/plan", () => {
     expect(plan!.itemIds).not.toContain(a!.id);
   });
 
+  it("handles ten picks with swap buttons in phone-sized rows", async () => {
+    await capture(...Array.from({ length: 12 }, (_, i) => `task ${i + 1}`));
+    await t.db.update(users).set({ dailyPicks: 10 }).where(eq(users.telegramId, me));
+    await t.sendText(me, "/plan");
+
+    const plan = await getDayPlan(t.db, await userId(me), "2026-12-04");
+    expect(plan!.itemIds).toHaveLength(10);
+    expect(last().text).toContain("10. task 10");
+    const rows = (last().reply_markup as { inline_keyboard: { text: string }[][] }).inline_keyboard;
+    expect(rows.slice(0, 2).map((r) => r.map((b) => b.text))).toEqual([
+      ["🔄 1", "🔄 2", "🔄 3", "🔄 4", "🔄 5"],
+      ["🔄 6", "🔄 7", "🔄 8", "🔄 9", "🔄 10"],
+    ]);
+  });
+
   it("energy re-plans around what fits", async () => {
     await capture("deep refactor !high", "reply to email !low", "x", "y");
     await t.sendText(me, "/plan");

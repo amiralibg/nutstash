@@ -1,6 +1,7 @@
 // Shapes exchanged between the API and the web app. The API validates with these,
 // and the web app gets its types from them.
 import { z } from "zod";
+import { MAX_DAILY_PICKS } from "./limits.js";
 
 export const energySchema = z.enum(["low", "med", "high"]);
 
@@ -134,7 +135,7 @@ export const settingsInputSchema = z
     eveningAt: hhmm,
     quietStart: hhmm,
     quietEnd: hhmm,
-    dailyPicks: z.number().int().min(1).max(5),
+    dailyPicks: z.number().int().min(1).max(MAX_DAILY_PICKS),
     aiEnabled: z.boolean(),
   })
   .partial();
