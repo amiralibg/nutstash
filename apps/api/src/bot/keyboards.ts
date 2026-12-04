@@ -14,6 +14,14 @@ export function captureText({ item, area, project }: ItemView): string {
   if (area) meta.push(t("capture.area", { emoji: area.emoji, area: area.name }));
   if (project) meta.push(t("capture.project", { project: project.name }));
   if (meta.length > 0) lines.push(meta.join(" · "));
+  const ref = item.sourceRef;
+  if (item.source === "forward" && ref?.fromName) {
+    lines.push(
+      ref.url
+        ? t("capture.fromLink", { from: ref.fromName, url: ref.url })
+        : t("capture.from", { from: ref.fromName }),
+    );
+  }
   return lines.join("\n");
 }
 

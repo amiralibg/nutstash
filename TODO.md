@@ -7,7 +7,7 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 - [x] 1. Monorepo scaffold, Hono API with `/health`, Docker Compose skeleton
 - [x] 2. DB schema, Drizzle migrations, `migrate` service, area seed
 - [x] 3. Bot: text capture → item saved → confirmation with area/project buttons and Undo
-- [ ] 4. Bot: forwarded messages with a link back to the source
+- [x] 4. Bot: forwarded messages with a link back to the source
 - [ ] 5. Triage: capture hints, chrono-node dates, keyword rules and correction learning
 - [ ] 6. Triage: AI provider interface (Anthropic, OpenAI-compatible, none) as a pg-boss job
 - [ ] 7. `/now` with scoring and Done / Skip / Too big / Snooze buttons

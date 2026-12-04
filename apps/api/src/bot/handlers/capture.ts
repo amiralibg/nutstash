@@ -11,8 +11,9 @@ import {
 } from "@nutstash/db";
 import { Composer } from "grammy";
 import { cbPattern } from "../callbacks.js";
+import { attachmentLabel, forwardSourceRef, originName } from "../forward.js";
 import type { BotContext } from "../context.js";
-import { t } from "../i18n/index.js";
+import { t, tPlain } from "../i18n/index.js";
 import {
   areaMenu,
   captureKeyboard,
@@ -23,6 +24,8 @@ import {
 } from "../keyboards.js";
 
 export const capture = new Composer<BotContext>();
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const now = (ctx: BotContext) => ctx.deps.now?.() ?? new Date();
 const canUndo = (ctx: BotContext, item: Item) =>
@@ -53,19 +56,36 @@ async function itemFromMatch(ctx: BotContext): Promise<Item | undefined> {
   return item;
 }
 
-// Any plain text that is not a command becomes an item.
-capture.on("message:text", async (ctx, next) => {
-  if (ctx.message.text.startsWith("/")) return next();
+// Any message becomes an item: text, captions, and forwards from anywhere.
+capture.on("message", async (ctx, next) => {
+  const message = ctx.message;
+  const origin = message.forward_origin;
+  const text = message.text ?? message.caption;
+  if (!origin && text?.startsWith("/")) return next();
+
+  const label = attachmentLabel(message);
+  const fromName = origin ? originName(origin) : undefined;
+  let rawText = text;
+  if (!rawText && label) {
+    rawText = fromName
+      ? capitalize(tPlain("capture.attachment", { label, from: fromName }))
+      : tPlain("capture.attachmentOwn", { label });
+  }
+  if (!rawText) return next(); // service messages and the like
+
   const item = await captureItem(ctx.deps.db, ctx.user.id, {
-    rawText: ctx.message.text,
-    source: "telegram",
-    sourceRef: { chatId: ctx.chat.id, messageId: ctx.message.message_id },
+    rawText,
+    source: origin ? "forward" : "telegram",
+    sourceRef: origin
+      ? forwardSourceRef(message, origin)
+      : { chatId: ctx.chat.id, messageId: message.message_id },
   });
   const view = await viewOf(ctx, item);
   const reply = await ctx.reply(captureText(view), {
     parse_mode: "HTML",
     reply_markup: captureKeyboard(view, { showUndo: true }),
-    reply_parameters: { message_id: ctx.message.message_id, allow_sending_without_reply: true },
+    reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true },
+    link_preview_options: { is_disabled: true },
   });
   await updateItem(ctx.deps.db, ctx.user.id, item.id, { botMessageId: reply.message_id });
 });
