@@ -2,7 +2,7 @@
 
 Design decisions: [docs/decisions.md](docs/decisions.md).
 
-## Phase 1: MVP (current)
+## Phase 1: MVP (deployed, in daily use)
 
 - [x] 1. Monorepo scaffold, Hono API with `/health`, Docker Compose skeleton
 - [x] 2. DB schema, Drizzle migrations, `migrate` service, area seed
@@ -20,7 +20,8 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 - [x] 14. CI: lint, typecheck, test; multi-arch images to GHCR on tags
 - [x] 15. Docs: README, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, CHANGELOG, docs/*
 - [x] 16. `scripts/backup.sh` and restore steps
-- [ ] 17. Deploy to the VPS with Dokploy, then use it for a week
+- [x] 17. Deploy to the VPS with Dokploy (2026-12-05)
+- [ ] 18. Use it daily for a week, then plan Phase 2
 
 ## Later
 
