@@ -1,4 +1,6 @@
 import type { Me, ProjectsResponse } from "@nutstash/shared";
+// The subpath keeps zod and the triage code out of the web bundle.
+import { MAX_DAILY_PICKS } from "@nutstash/shared/limits";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -89,7 +91,7 @@ export function Settings() {
             onChange={(e) => set({ dailyPicks: Number(e.target.value) })}
             className={inputClass}
           >
-            {[1, 2, 3, 4, 5].map((n) => (
+            {Array.from({ length: MAX_DAILY_PICKS }, (_, i) => i + 1).map((n) => (
               <option key={n}>{n}</option>
             ))}
           </select>

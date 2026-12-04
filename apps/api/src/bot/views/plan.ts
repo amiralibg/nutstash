@@ -37,14 +37,33 @@ export function planText(
   return parts.join("\n");
 }
 
+/** Buttons per row: five numbered buttons still fit a phone. */
+const MAX_PER_ROW = 5;
+
+/** One numbered button per open pick, split into even rows (7 → 4 + 3). */
+function numberedRows(kb: InlineKeyboard, buttons: { label: string; data: string }[]) {
+  const rows = Math.ceil(buttons.length / MAX_PER_ROW);
+  const perRow = Math.ceil(buttons.length / Math.max(rows, 1));
+  buttons.forEach((b, i) => {
+    if (i > 0 && i % perRow === 0) kb.row();
+    kb.text(b.label, b.data);
+  });
+}
+
 export function planKeyboard(picks: Item[], mode: PlanMode): InlineKeyboard {
   const kb = new InlineKeyboard();
   const open = picks.map((p, i) => ({ p, n: i + 1 })).filter(({ p }) => p.status !== "done");
   if (mode === "today") {
-    for (const { p, n } of open) kb.text(t("btn.open", { n }), planCb.open(p.id));
+    numberedRows(
+      kb,
+      open.map(({ p, n }) => ({ label: t("btn.open", { n }), data: planCb.open(p.id) })),
+    );
     return kb.row().text(t("btn.replan"), planCb.replan());
   }
-  for (const { p, n } of open) kb.text(t("btn.swap", { n }), planCb.swap(p.id));
+  numberedRows(
+    kb,
+    open.map(({ p, n }) => ({ label: t("btn.swap", { n }), data: planCb.swap(p.id) })),
+  );
   if (open.length === 0) return kb;
   return kb
     .row()

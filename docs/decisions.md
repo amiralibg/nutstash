@@ -37,7 +37,7 @@ Settled before the first line of code. Each entry: what we chose and why. Change
 
 ## Defaults
 
-Morning brief 09:00, evening shutdown 21:30, quiet hours 23:00 to 08:00, 3 picks a day (1 to 5), snooze `1h · tonight 19:00 · tomorrow morning · next week`, no default estimate (scored as about 20 min), Undo on the capture reply for 60 s. Timezone: detected by the Mini App with `Intl`, `/start` offers buttons until then, `DEFAULT_TIMEZONE` as the fallback.
+Morning brief 09:00, evening shutdown 21:30, quiet hours 23:00 to 08:00, 3 picks a day (1 to 10), snooze `1h · tonight 19:00 · tomorrow morning · next week`, no default estimate (scored as about 20 min), Undo on the capture reply for 60 s. Timezone: detected by the Mini App with `Intl`, `/start` offers buttons until then, `DEFAULT_TIMEZONE` as the fallback.
 
 ## Tech
 
