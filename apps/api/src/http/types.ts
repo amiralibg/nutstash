@@ -1,6 +1,7 @@
 import type { AiProvider } from "@nutstash/ai";
 import type { Db, users } from "@nutstash/db";
 import type { Logger } from "pino";
+import type { JobQueue } from "../jobs/queue.js";
 
 export type User = typeof users.$inferSelect;
 
@@ -18,6 +19,8 @@ export type WebDeps = {
   devLogin: boolean;
   /** "anthropic · claude-haiku-5-5", or null when AI is off on this server. */
   aiProvider: string | null;
+  /** Background queue, for AI triage of web captures. */
+  jobs?: JobQueue | undefined;
   /** Optional AI for interactive suggestions (splitting a task). */
   ai?: AiProvider | undefined;
   now?: () => Date;

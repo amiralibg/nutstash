@@ -149,3 +149,34 @@ export async function listItemsByIds(db: Db, userId: number, ids: number[]): Pro
   const byId = new Map(rows.map((r) => [r.id, r]));
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
+
+/** Open items the user hasn't confirmed yet: what the Inbox screen sorts. */
+export async function listUnconfirmed(db: Db, userId: number): Promise<Item[]> {
+  return db
+    .select()
+    .from(items)
+    .where(
+      and(
+        eq(items.userId, userId),
+        eq(items.confirmed, false),
+        inArray(items.status, ["inbox", "next", "doing"]),
+      ),
+    )
+    .orderBy(asc(items.createdAt));
+}
+
+export type ItemPatch = Partial<
+  Pick<
+    Item,
+    "title" | "areaId" | "projectId" | "estimateMin" | "energy" | "confirmed" | "firstStep"
+  >
+>;
+
+export async function patchItem(db: Db, userId: number, itemId: number, patch: ItemPatch) {
+  const [item] = await db
+    .update(items)
+    .set(patch)
+    .where(and(eq(items.id, itemId), eq(items.userId, userId)))
+    .returning();
+  return item;
+}

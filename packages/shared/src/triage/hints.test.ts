@@ -58,6 +58,11 @@ describe("parseHints", () => {
     );
   });
 
+  it("removes joining words left behind by the date", () => {
+    expect(parse("groceries for the weekend").title).toBe("groceries");
+    expect(parse("plan the trip for this friday").title).toBe("plan the trip");
+  });
+
   it("ignores weak matches", () => {
     expect(parse("I may go").dueAt).toBeUndefined();
     expect(parse("buy 5 apples").dueAt).toBeUndefined();

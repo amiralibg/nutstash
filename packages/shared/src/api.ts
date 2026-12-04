@@ -67,3 +67,28 @@ export const snoozeOptionSchema = z.enum(["1h", "tonight", "tomorrow", "week"]);
 export type SnoozeOption = z.infer<typeof snoozeOptionSchema>;
 
 export const doneSchema = z.object({ task: taskSchema, parentDone: z.boolean() });
+
+export const inboxSchema = z.object({
+  items: z.array(taskSchema),
+  areas: z.array(areaRefSchema),
+  projects: z.array(projectRefSchema.extend({ areaId: z.number() })),
+});
+export type InboxResponse = z.infer<typeof inboxSchema>;
+
+export const itemPatchSchema = z
+  .object({
+    title: z.string().trim().min(1).max(500),
+    areaId: z.number().int().positive(),
+    projectId: z.number().int().positive().nullable(),
+    estimateMin: z.number().int().min(1).max(1440).nullable(),
+    energy: energySchema.nullable(),
+    confirmed: z.boolean(),
+  })
+  .partial();
+export type ItemPatchInput = z.infer<typeof itemPatchSchema>;
+
+export const todaySchema = z.object({
+  picks: z.array(taskSchema),
+  energy: energySchema.nullable(),
+});
+export type TodayResponse = z.infer<typeof todaySchema>;

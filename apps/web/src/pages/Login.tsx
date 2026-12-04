@@ -40,7 +40,7 @@ export function Login() {
     script.onerror = () => setError(t("login.widgetMissing"));
     host.replaceChildren(script);
     return () => host.replaceChildren();
-  }, [config.data?.botUsername, signedIn, t]);
+  }, [config.data?.botUsername, config.data?.devLogin, signedIn, t]);
 
   const devLogin = () =>
     api<Me>("/auth/dev", { method: "POST", body: {} })

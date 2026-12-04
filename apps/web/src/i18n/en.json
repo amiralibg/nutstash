@@ -81,5 +81,37 @@
     "waiting": "Been waiting a while",
     "fresh": "Next in line"
   },
-  "soon": "This screen arrives in the next step."
+  "soon": "This screen arrives in the next step.",
+  "inbox": {
+    "title": "Inbox",
+    "heading": "Sort later, not now",
+    "toSort_one": "1 to sort",
+    "toSort_other": "{{count}} to sort",
+    "add": "Add",
+    "addLabel": "Capture something",
+    "addPlaceholder": "What's on your mind? #area +project ~30m tomorrow",
+    "keys": "Keys",
+    "keyMove": "move",
+    "keyArea": "area",
+    "keyEstimate": "estimate",
+    "keyAccept": "accept",
+    "guessed": "guessed",
+    "accept": "Accept",
+    "estimate": "Estimate in minutes",
+    "noProject": "No project",
+    "emptyTitle": "Nothing to sort",
+    "emptyBody": "New captures land here until you confirm where they go. Everything's sorted right now.",
+    "error": "Couldn't load the inbox."
+  },
+  "today": {
+    "title": "Today",
+    "start": "Start with #{{n}}",
+    "allDone": "All done for today. Anything more is a bonus.",
+    "swap": "Swap {{title}}",
+    "replan": "Re-plan",
+    "doneCount_one": "1 done 🎉",
+    "doneCount_other": "{{count}} done 🎉",
+    "empty": "Nothing planned, and nothing waiting. Send the bot anything that's on your mind.",
+    "error": "Couldn't load today's plan."
+  }
 }
