@@ -17,7 +17,7 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 - [ ] 11. Web: Inbox triage with keyboard shortcuts
 - [x] 12. Web: Projects and Settings
 - [x] 13. Mini App polish: theme, safe areas, buttons, haptics, fullscreen, home-screen shortcut
-- [ ] 14. CI: lint, typecheck, test; multi-arch images to GHCR on tags
+- [x] 14. CI: lint, typecheck, test; multi-arch images to GHCR on tags
 - [ ] 15. Docs: README, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, CHANGELOG, docs/*
 - [ ] 16. `scripts/backup.sh` and restore steps
 - [ ] 17. Deploy to the VPS with Dokploy, then use it for a week

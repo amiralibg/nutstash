@@ -19,7 +19,7 @@ services:
 
   # Applies database migrations, then exits. api and worker start after it succeeds.
   migrate:
-    image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/nutstash}/nutstash-api:${NUTSTASH_VERSION:-latest}
+    image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/amiralibg}/nutstash-api:${NUTSTASH_VERSION:-latest}
     build:
       context: .
       dockerfile: docker/node.Dockerfile
@@ -35,7 +35,7 @@ services:
         condition: service_healthy
 
   api:
-    image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/nutstash}/nutstash-api:${NUTSTASH_VERSION:-latest}
+    image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/amiralibg}/nutstash-api:${NUTSTASH_VERSION:-latest}
     build:
       context: .
       dockerfile: docker/node.Dockerfile
@@ -57,7 +57,7 @@ services:
 
   # Background jobs (AI triage, scheduled messages). Same image as api, separate process.
   worker:
-    image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/nutstash}/nutstash-api:${NUTSTASH_VERSION:-latest}
+    image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/amiralibg}/nutstash-api:${NUTSTASH_VERSION:-latest}
     command: ["node", "dist/worker.mjs"]
     restart: unless-stopped
     env_file: .env
@@ -74,7 +74,7 @@ services:
       retries: 3
 
   web:
-    image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/nutstash}/nutstash-web:${NUTSTASH_VERSION:-latest}
+    image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/amiralibg}/nutstash-web:${NUTSTASH_VERSION:-latest}
     build:
       context: .
       dockerfile: docker/web.Dockerfile
