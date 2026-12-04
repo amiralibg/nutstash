@@ -1,7 +1,15 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { TRIAGE_SYSTEM, triageUserMessage } from "./prompt.js";
-import { AiError, triageSuggestionSchema, type AiProvider, type TriageInput } from "./types.js";
+import type { z } from "zod";
+import { SPLIT_SYSTEM, splitUserMessage, TRIAGE_SYSTEM, triageUserMessage } from "./prompt.js";
+import {
+  AiError,
+  splitSuggestionSchema,
+  triageSuggestionSchema,
+  type AiProvider,
+  type SplitInput,
+  type TriageInput,
+} from "./types.js";
 
 export class AnthropicProvider implements AiProvider {
   readonly name = "anthropic";
@@ -20,17 +28,30 @@ export class AnthropicProvider implements AiProvider {
     });
   }
 
-  async triage(input: TriageInput, signal?: AbortSignal) {
+  triage(input: TriageInput, signal?: AbortSignal) {
+    return this.structured(TRIAGE_SYSTEM, triageUserMessage(input), triageSuggestionSchema, signal);
+  }
+
+  split(input: SplitInput, signal?: AbortSignal) {
+    return this.structured(SPLIT_SYSTEM, splitUserMessage(input), splitSuggestionSchema, signal);
+  }
+
+  /** One structured-output call. Low effort: these are short, well-defined tasks. */
+  private async structured<S extends z.ZodType>(
+    system: string,
+    user: string,
+    schema: S,
+    signal?: AbortSignal,
+  ): Promise<z.infer<S>> {
     let response;
     try {
       response = await this.client.messages.parse(
         {
           model: this.model,
           max_tokens: 4096,
-          // Classification: shallow thinking is enough and keeps it cheap and fast.
-          output_config: { effort: "low", format: zodOutputFormat(triageSuggestionSchema) },
-          system: [{ type: "text", text: TRIAGE_SYSTEM, cache_control: { type: "ephemeral" } }],
-          messages: [{ role: "user", content: triageUserMessage(input) }],
+          output_config: { effort: "low", format: zodOutputFormat(schema) },
+          system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+          messages: [{ role: "user", content: user }],
         },
         signal ? { signal } : undefined,
       );
@@ -46,6 +67,6 @@ export class AnthropicProvider implements AiProvider {
     if (!response.parsed_output) {
       throw new AiError(`No structured output (stop_reason: ${response.stop_reason})`);
     }
-    return response.parsed_output;
+    return response.parsed_output as z.infer<S>;
   }
 }

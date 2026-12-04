@@ -53,8 +53,15 @@ export const users = pgTable("users", {
   eveningAt: time().notNull().default("21:30"),
   dailyPicks: smallint().notNull().default(3),
   aiEnabled: boolean().notNull().default(true),
+  /** What the bot is waiting for in the next message, e.g. the steps of a split. */
+  pendingAction: jsonb().$type<PendingAction>(),
   createdAt: createdAt(),
 });
+
+export type PendingAction =
+  | { kind: "split"; itemId: number; expiresAt: string; suggested?: string[] }
+  | { kind: "firstStep"; itemId: number; expiresAt: string }
+  | { kind: "shutdown"; expiresAt: string };
 
 export const areas = pgTable(
   "areas",

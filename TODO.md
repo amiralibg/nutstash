@@ -10,7 +10,7 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 - [x] 4. Bot: forwarded messages with a link back to the source
 - [x] 5. Triage: capture hints, chrono-node dates, keyword rules and correction learning
 - [x] 6. Triage: AI provider interface (Anthropic, OpenAI-compatible, none) as a pg-boss job
-- [ ] 7. `/now` with scoring and Done / Skip / Too big / Snooze buttons
+- [x] 7. `/now` with scoring and Done / Skip / Too big / Snooze buttons
 - [ ] 8. `/today` and `/plan`
 - [ ] 9. Worker: morning brief and evening shutdown on each user's schedule
 - [ ] 10. Web: Telegram login (widget and `initData`), session cookie, Now view

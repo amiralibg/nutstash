@@ -1,6 +1,13 @@
 import { z } from "zod";
-import { TRIAGE_SYSTEM, triageUserMessage } from "./prompt.js";
-import { AiError, triageSuggestionSchema, type AiProvider, type TriageInput } from "./types.js";
+import { SPLIT_SYSTEM, splitUserMessage, TRIAGE_SYSTEM, triageUserMessage } from "./prompt.js";
+import {
+  AiError,
+  splitSuggestionSchema,
+  triageSuggestionSchema,
+  type AiProvider,
+  type SplitInput,
+  type TriageInput,
+} from "./types.js";
 
 const completionSchema = z.object({
   choices: z.array(z.object({ message: z.object({ content: z.string().nullable() }) })).min(1),
@@ -19,7 +26,33 @@ export class OpenAiCompatibleProvider implements AiProvider {
     readonly model: string,
   ) {}
 
-  async triage(input: TriageInput, signal?: AbortSignal) {
+  triage(input: TriageInput, signal?: AbortSignal) {
+    return this.structured(
+      "triage",
+      TRIAGE_SYSTEM,
+      triageUserMessage(input),
+      triageSuggestionSchema,
+      signal,
+    );
+  }
+
+  split(input: SplitInput, signal?: AbortSignal) {
+    return this.structured(
+      "split",
+      SPLIT_SYSTEM,
+      splitUserMessage(input),
+      splitSuggestionSchema,
+      signal,
+    );
+  }
+
+  private async structured<S extends z.ZodType>(
+    name: string,
+    system: string,
+    user: string,
+    schema: S,
+    signal?: AbortSignal,
+  ): Promise<z.infer<S>> {
     const res = await fetch(`${this.baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: {
@@ -29,16 +62,12 @@ export class OpenAiCompatibleProvider implements AiProvider {
       body: JSON.stringify({
         model: this.model,
         messages: [
-          { role: "system", content: TRIAGE_SYSTEM },
-          { role: "user", content: triageUserMessage(input) },
+          { role: "system", content: system },
+          { role: "user", content: user },
         ],
         response_format: {
           type: "json_schema",
-          json_schema: {
-            name: "triage",
-            strict: true,
-            schema: z.toJSONSchema(triageSuggestionSchema),
-          },
+          json_schema: { name, strict: true, schema: z.toJSONSchema(schema) },
         },
       }),
       signal: signal ?? AbortSignal.timeout(60_000),
@@ -54,9 +83,9 @@ export class OpenAiCompatibleProvider implements AiProvider {
     } catch {
       throw new AiError(`Response was not JSON: ${content.slice(0, 200)}`);
     }
-    const parsed = triageSuggestionSchema.safeParse(json);
+    const parsed = schema.safeParse(json);
     if (!parsed.success)
       throw new AiError(`Response did not match the schema: ${parsed.error.message}`);
-    return parsed.data;
+    return parsed.data as z.infer<S>;
   }
 }

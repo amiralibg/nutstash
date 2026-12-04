@@ -4,7 +4,7 @@ import type { AiProvider } from "./types.js";
 
 export { AnthropicProvider } from "./anthropic.js";
 export { OpenAiCompatibleProvider } from "./openai-compatible.js";
-export { TRIAGE_SYSTEM, triageUserMessage } from "./prompt.js";
+export { SPLIT_SYSTEM, splitUserMessage, TRIAGE_SYSTEM, triageUserMessage } from "./prompt.js";
 export * from "./types.js";
 
 export type AiConfig =

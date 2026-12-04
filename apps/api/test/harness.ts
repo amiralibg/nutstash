@@ -1,3 +1,4 @@
+import type { AiProvider } from "@nutstash/ai";
 import { createDb } from "@nutstash/db";
 import type { BotConfig } from "grammy";
 import type { Update } from "grammy/types";
@@ -30,7 +31,7 @@ let messageId = 1000;
  * recorded instead of sent, and answered with a plausible result.
  */
 export function createTestBot(
-  options: { allowed?: number[]; now?: () => Date; jobs?: JobQueue } = {},
+  options: { allowed?: number[]; now?: () => Date; jobs?: JobQueue; ai?: AiProvider } = {},
 ) {
   const { db, pool } = createDb(inject("databaseUrl"));
   const calls: ApiCall[] = [];
@@ -43,6 +44,7 @@ export function createTestBot(
       defaultTimezone: "UTC",
       ...(options.now && { now: options.now }),
       ...(options.jobs && { jobs: options.jobs }),
+      ...(options.ai && { ai: options.ai }),
     },
     { botInfo: BOT_INFO },
   );
