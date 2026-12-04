@@ -7,6 +7,7 @@ export type DropUndoJob = ItemJob & { chatId: number; messageId: number };
 export const QUEUES = {
   triage: "triage-item",
   dropUndo: "drop-undo",
+  ritualsTick: "rituals-tick",
 } as const;
 
 /** What the API and bot can put on the queue. The worker process runs the jobs. */
@@ -24,6 +25,8 @@ export async function ensureQueues(boss: PgBoss) {
     expireInSeconds: 120,
   });
   await boss.createQueue(QUEUES.dropUndo, { retryLimit: 1, expireInSeconds: 30 });
+  // A missed tick is harmless: the next one catches up within the ritual window.
+  await boss.createQueue(QUEUES.ritualsTick, { retryLimit: 0, expireInSeconds: 50 });
 }
 
 export function createJobQueue(boss: PgBoss): JobQueue {

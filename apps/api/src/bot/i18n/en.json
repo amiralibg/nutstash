@@ -1,6 +1,6 @@
 {
   "start.welcome": "Hi {name}! I'm your Nutstash. 🐿\n\nSend me anything that's in your head: a task, an idea, a link. I'll keep it so you don't have to.\n\nForward messages to me too. Nothing needs a form or a category.",
-  "help": "Send any message and I'll save it. Forwards work too.\n\nOptional hints, all removed from the title:\n#work  area\n+billing  project (created if new)\n~30m  estimate\n!low / !high  energy\ntomorrow 5pm, next friday…  dates\nby friday, !due  a real deadline\n\n/now: One task to do now (try /now low)\n/today: Your tasks for today\n/plan: Pick today's tasks again\n/start: Welcome message\n/help: This message",
+  "help": "Send any message and I'll save it. Forwards work too.\n\nOptional hints, all removed from the title:\n#work  area\n+billing  project (created if new)\n~30m  estimate\n!low / !high  energy\ntomorrow 5pm, next friday…  dates\nby friday, !due  a real deadline\n\n/now: One task to do now (try /now low)\n/today: Your tasks for today\n/plan: Pick today's tasks again\n/shutdown: Evening shutdown\n/start: Welcome message\n/help: This message",
   "notAllowed": "Sorry, this Nutstash belongs to someone else. You can host your own: it's open source.",
   "capture.saved": "📥 Got it: <b>{title}</b>",
   "capture.area": "{emoji} {area}",
@@ -94,5 +94,17 @@
   "btn.energyMed": "🔋 Okay",
   "btn.energyHigh": "⚡ High",
   "commands.today": "Your tasks for today",
-  "commands.plan": "Pick today's tasks again"
+  "commands.plan": "Pick today's tasks again",
+  "evening.wins": "🌙 <b>Today you finished:</b>\n{list}",
+  "evening.ask": "What's still in your head? Send anything; I'll hold it for you.\nUnfinished things roll over to tomorrow. Nothing is late.",
+  "evening.closed": "Everything's held. See you tomorrow. 🌙",
+  "btn.shutdown": "🌙 Done for today",
+  "commands.shutdown": "Evening shutdown: empty your head",
+  "tz.ask": "Which timezone are you in? Then your morning brief and evening shutdown arrive at the right time.",
+  "tz.other": "🌍 Other",
+  "tz.askOther": "Type your city or timezone, e.g. <i>Tehran</i>, <i>Berlin</i> or <i>America/Chicago</i>.",
+  "tz.pick": "Did you mean one of these?",
+  "tz.notFound": "I couldn't find that timezone. Try a big city near you, e.g. <i>London</i>.",
+  "tz.saved": "Got it: {tz} (it's {time} there).\nMorning brief at {morning}, evening shutdown at {evening}. You can change these in settings.",
+  "start.next": "Try it: send me something that's on your mind right now."
 }

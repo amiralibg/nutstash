@@ -68,6 +68,11 @@ capture.on("message", async (ctx, next) => {
   if (!rawText) return next(); // service messages and the like
 
   const fields = await triageText(ctx.deps.db, ctx.user, rawText, now(ctx));
+  // During the evening shutdown, captures are tagged so the morning can find them.
+  const action = ctx.user.pendingAction;
+  if (action?.kind === "shutdown" && new Date(action.expiresAt) > now(ctx)) {
+    fields.tags = [...(fields.tags ?? []), "evening"];
+  }
   const item = await captureItem(ctx.deps.db, ctx.user.id, {
     rawText,
     fields,

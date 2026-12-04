@@ -69,3 +69,9 @@ export const planPattern = {
   go: /^pg$/,
   replan: /^pr$/,
 } as const;
+
+export const eveningCb = { close: () => "eg" } as const;
+export const eveningPattern = { close: /^eg$/ } as const;
+
+export const tzCb = { set: (tz: string) => `tz:${tz}`, other: () => "tz?" } as const;
+export const tzPattern = { set: /^tz:([\w/+-]+)$/, other: /^tz\?$/ } as const;

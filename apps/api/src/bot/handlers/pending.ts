@@ -21,7 +21,8 @@ pending.on("message:text", async (ctx, next) => {
     await setPendingAction(db, ctx.user.id, null);
     return next();
   }
-  if (action.kind === "shutdown") return next(); // handled by the evening ritual
+  // The evening shutdown and timezone questions are handled elsewhere.
+  if (action.kind === "shutdown" || action.kind === "timezone") return next();
 
   await setPendingAction(db, ctx.user.id, null);
   const item = await getItem(db, ctx.user.id, action.itemId);

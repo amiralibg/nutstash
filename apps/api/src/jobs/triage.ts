@@ -20,7 +20,7 @@ export type JobDeps = {
   db: Db;
   logger: Logger;
   ai: AiProvider | undefined;
-  telegram: Pick<Api, "editMessageText" | "editMessageReplyMarkup">;
+  telegram: Pick<Api, "editMessageText" | "editMessageReplyMarkup" | "sendMessage">;
   now?: () => Date;
 };
 
