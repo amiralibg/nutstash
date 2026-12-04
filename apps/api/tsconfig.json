@@ -3,5 +3,11 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["src", "tsdown.config.ts"]
+  "include": [
+    "src",
+    "test",
+    "../../packages/db/test/provided-context.d.ts",
+    "tsdown.config.ts",
+    "vitest.config.ts"
+  ]
 }

@@ -18,6 +18,7 @@ catalog:
   eslint-plugin-react-hooks: ^7.1.1
   eslint: ^10.16.0
   globals: ^17.15.0
+  grammy: ^1.48.0
   hono: ^4.13.23
   pg: ^8.23.1
   pino-pretty: ^13.2.0

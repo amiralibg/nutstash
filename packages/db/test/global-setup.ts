@@ -3,12 +3,6 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testconta
 import type { TestProject } from "vitest/node";
 import { runMigrations } from "../src/migrate.js";
 
-declare module "vitest" {
-  export interface ProvidedContext {
-    databaseUrl: string;
-  }
-}
-
 let container: StartedPostgreSqlContainer | undefined;
 
 /** One real Postgres per test run, migrated with the same files production uses. */

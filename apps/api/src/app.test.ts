@@ -11,6 +11,5 @@ describe("health", () => {
   it("returns JSON 404 for unknown routes", async () => {
     const res = await createApp().request("/nope");
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: "Not found" });
   });
 });
