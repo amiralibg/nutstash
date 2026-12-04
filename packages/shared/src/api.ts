@@ -92,3 +92,50 @@ export const todaySchema = z.object({
   energy: energySchema.nullable(),
 });
 export type TodayResponse = z.infer<typeof todaySchema>;
+
+export const projectSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  status: z.enum(["active", "paused", "done"]),
+  areaId: z.number(),
+  keywords: z.array(z.string()),
+  openCount: z.number(),
+  lastNote: z.object({ body: z.string(), createdAt: z.string() }).nullable(),
+});
+export type Project = z.infer<typeof projectSchema>;
+
+export const projectsSchema = z.object({
+  projects: z.array(projectSchema),
+  areas: z.array(areaRefSchema.extend({ keywords: z.array(z.string()) })),
+});
+export type ProjectsResponse = z.infer<typeof projectsSchema>;
+
+const keywordsInput = z.array(z.string().trim().toLowerCase().min(1).max(40)).max(30);
+
+export const projectInputSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  areaId: z.number().int().positive(),
+  status: z.enum(["active", "paused", "done"]),
+  keywords: keywordsInput,
+});
+
+export const areaInputSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  emoji: z.string().trim().min(1).max(8),
+  keywords: keywordsInput,
+});
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
+
+export const settingsInputSchema = z
+  .object({
+    timezone: z.string().min(1),
+    morningAt: hhmm,
+    eveningAt: hhmm,
+    quietStart: hhmm,
+    quietEnd: hhmm,
+    dailyPicks: z.number().int().min(1).max(5),
+    aiEnabled: z.boolean(),
+  })
+  .partial();
+export type SettingsInput = z.infer<typeof settingsInputSchema>;
