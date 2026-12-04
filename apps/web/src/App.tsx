@@ -1,14 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
 import { BrowserRouter, Route, Routes } from "react-router";
+import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { Shell } from "./components/Shell.js";
+import i18n from "./i18n/index.js";
+import { ApiError } from "./lib/api.js";
 import { ToastProvider } from "./components/Toast.js";
 import { Skeleton } from "./components/ui.js";
 import { useMe } from "./lib/session.js";
 import { Inbox } from "./pages/Inbox.js";
 import { Login } from "./pages/Login.js";
 import { Now } from "./pages/Now.js";
-import { Soon } from "./pages/Soon.js";
+import { Projects } from "./pages/Projects.js";
+import { Settings } from "./pages/Settings.js";
 import { Today } from "./pages/Today.js";
 
 const queryClient = new QueryClient({
@@ -16,7 +19,6 @@ const queryClient = new QueryClient({
 });
 
 function Gate() {
-  const { t } = useTranslation();
   const me = useMe();
   if (me.isPending) {
     return (
@@ -25,16 +27,36 @@ function Gate() {
       </div>
     );
   }
-  if (me.isError) return <Login />;
+  // Only a missing session means "sign in"; a network blip keeps the app on screen.
+  if (!me.data && me.error instanceof ApiError && me.error.status === 401) return <Login />;
+  if (!me.data) {
+    return (
+      <div
+        role="alert"
+        className="mx-auto flex min-h-dvh max-w-xl flex-col items-start justify-center gap-3 p-5"
+      >
+        <p className="text-body">{i18n.t("crash.body")}</p>
+        <button
+          type="button"
+          onClick={() => void me.refetch()}
+          className="min-h-11 rounded-card border border-line px-4 text-ui"
+        >
+          {i18n.t("crash.retry")}
+        </button>
+      </div>
+    );
+  }
   return (
     <Shell>
-      <Routes>
-        <Route path="/" element={<Now />} />
-        <Route path="/inbox" element={<Inbox />} />
-        <Route path="/today" element={<Today />} />
-        <Route path="/projects" element={<Soon title={t("nav.projects")} />} />
-        <Route path="/settings" element={<Soon title={t("nav.settings")} />} />
-      </Routes>
+      <ErrorBoundary>
+        <Routes>
+          <Route path="/" element={<Now />} />
+          <Route path="/inbox" element={<Inbox />} />
+          <Route path="/today" element={<Today />} />
+          <Route path="/projects" element={<Projects />} />
+          <Route path="/settings" element={<Settings />} />
+        </Routes>
+      </ErrorBoundary>
     </Shell>
   );
 }

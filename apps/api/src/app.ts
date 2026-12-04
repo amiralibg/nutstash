@@ -6,6 +6,8 @@ import type { BotContext } from "./bot/context.js";
 import { authRoutes } from "./http/auth.js";
 import { inboxRoutes } from "./http/inbox.js";
 import { meRoutes } from "./http/me.js";
+import { projectRoutes } from "./http/projects.js";
+import { settingsRoutes } from "./http/settings.js";
 import { taskRoutes } from "./http/tasks.js";
 import { todayRoutes } from "./http/today.js";
 import type { AppEnv, WebDeps } from "./http/types.js";
@@ -55,6 +57,8 @@ export function createApp(options: AppOptions = {}) {
     api.route("/", taskRoutes);
     api.route("/", inboxRoutes);
     api.route("/", todayRoutes);
+    api.route("/", projectRoutes);
+    api.route("/", settingsRoutes);
     api.onError((err, c) => {
       deps.logger.error({ err, path: c.req.path }, "api request failed");
       return c.json({ error: "Something went wrong on our side. Try again in a moment." }, 500);

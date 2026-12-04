@@ -81,7 +81,6 @@
     "waiting": "Been waiting a while",
     "fresh": "Next in line"
   },
-  "soon": "This screen arrives in the next step.",
   "inbox": {
     "title": "Inbox",
     "heading": "Sort later, not now",
@@ -113,5 +112,62 @@
     "doneCount_other": "{{count}} done 🎉",
     "empty": "Nothing planned, and nothing waiting. Send the bot anything that's on your mind.",
     "error": "Couldn't load today's plan."
+  },
+  "projects": {
+    "title": "Projects",
+    "add": "Add project",
+    "name": "Project name",
+    "area": "Area",
+    "create": "Create",
+    "leftOff": "Where I left off",
+    "leftOffPlaceholder": "e.g. Halfway through retry.ts, next: add jitter and a test",
+    "saveNote": "Save note",
+    "noNote": "No note yet. Leave yourself a breadcrumb before you switch away.",
+    "open_one": "1 open",
+    "open_other": "{{count}} open",
+    "status": {
+      "active": "Active",
+      "paused": "Paused",
+      "done": "Done"
+    },
+    "pause": "Pause",
+    "resume": "Resume",
+    "finish": "Mark done",
+    "keywords": "Keywords for sorting (comma separated)",
+    "saveKeywords": "Save keywords",
+    "empty": "No projects yet. Add one here, or type +name when you capture something.",
+    "finished": "Finished",
+    "error": "Couldn't load projects."
+  },
+  "settings": {
+    "title": "Settings",
+    "rhythm": "Rhythm",
+    "morning": "Morning brief",
+    "evening": "Evening shutdown",
+    "quietStart": "Quiet hours start",
+    "quietEnd": "Quiet hours end",
+    "picks": "Tasks per day",
+    "where": "Where you are",
+    "timezone": "Timezone",
+    "detect": "Use this device's timezone ({{tz}})",
+    "ai": "AI",
+    "aiToggle": "Use AI for my items",
+    "aiProvider": "Provider",
+    "aiOff": "Off on this server",
+    "aiNote": "Only an item's text and your area and project names are sent. The provider is set by whoever runs this server.",
+    "areas": "Areas",
+    "areasNote": "Keywords help sort captures without AI: a capture mentioning one goes to that area.",
+    "addArea": "Add area",
+    "areaName": "Name",
+    "areaEmoji": "Emoji",
+    "data": "Your data",
+    "export": "Export everything (JSON)",
+    "signOut": "Sign out",
+    "saved": "Saved",
+    "save": "Save"
+  },
+  "crash": {
+    "body": "This screen hit a snag. Your data is safe.",
+    "retry": "Try again"
   }
 }

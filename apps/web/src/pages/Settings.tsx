@@ -1,0 +1,239 @@
+import type { Me, ProjectsResponse } from "@nutstash/shared";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { useToast } from "../components/Toast.js";
+import { Button, Skeleton } from "../components/ui.js";
+import { api } from "../lib/api.js";
+import { useProjects, useProjectsMutation, useSaveSettings } from "../lib/projects.js";
+import { useMe } from "../lib/session.js";
+
+// Intl leaves out plain UTC, which is the server default.
+const ZONES = ["UTC", ...Intl.supportedValuesOf("timeZone")];
+
+function Section({ title, children, note }: { title: string; children: ReactNode; note?: string }) {
+  return (
+    <section className="mt-6">
+      <h2 className="mb-2 ms-1 text-micro uppercase tracking-wide text-ink-3">{title}</h2>
+      <div className="divide-y divide-line rounded-card border border-line bg-surface">
+        {children}
+      </div>
+      {note && <p className="mx-1 mt-1.5 text-micro text-ink-3 text-pretty">{note}</p>}
+    </section>
+  );
+}
+
+function Field({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-13 items-center justify-between gap-4 px-4 py-2">
+      <label htmlFor={htmlFor} className="text-body">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+const inputClass = "rounded-card bg-transparent text-end text-body text-ink-2 tabular-nums";
+
+export function Settings() {
+  const { t } = useTranslation();
+  const me = useMe().data!;
+  const save = useSaveSettings();
+  const toast = useToast();
+  const client = useQueryClient();
+  const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  const set = (patch: Partial<Me>) =>
+    save.mutate(patch as never, {
+      onSuccess: () => toast(`✓ ${t("settings.saved")}`),
+      onError: (e) => toast(e.message),
+    });
+  const time = (key: "morningAt" | "eveningAt" | "quietStart" | "quietEnd", label: string) => (
+    <Field label={label} htmlFor={key}>
+      <input
+        id={key}
+        type="time"
+        defaultValue={me[key]}
+        onBlur={(e) =>
+          e.target.value && e.target.value !== me[key] && set({ [key]: e.target.value })
+        }
+        className={inputClass}
+      />
+    </Field>
+  );
+
+  return (
+    <div className="pb-8">
+      <h1 className="mt-7 text-title font-semibold">{t("settings.title")}</h1>
+
+      <Section title={t("settings.rhythm")}>
+        {time("morningAt", t("settings.morning"))}
+        {time("eveningAt", t("settings.evening"))}
+        {time("quietStart", t("settings.quietStart"))}
+        {time("quietEnd", t("settings.quietEnd"))}
+        <Field label={t("settings.picks")} htmlFor="picks">
+          <select
+            id="picks"
+            value={me.dailyPicks}
+            onChange={(e) => set({ dailyPicks: Number(e.target.value) })}
+            className={inputClass}
+          >
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </Field>
+      </Section>
+
+      <Section title={t("settings.where")}>
+        <Field label={t("settings.timezone")} htmlFor="tz">
+          <select
+            id="tz"
+            value={me.timezone}
+            onChange={(e) => set({ timezone: e.target.value })}
+            className={`${inputClass} max-w-[55%]`}
+          >
+            {ZONES.map((z) => (
+              <option key={z} value={z}>
+                {z.replace(/_/g, " ")}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {device !== me.timezone && (
+          <div className="px-4 py-2">
+            <Button variant="quiet" className="px-0" onClick={() => set({ timezone: device })}>
+              {t("settings.detect", { tz: device.replace(/_/g, " ") })}
+            </Button>
+          </div>
+        )}
+      </Section>
+
+      <Section title={t("settings.ai")} note={t("settings.aiNote")}>
+        <Field label={t("settings.aiToggle")} htmlFor="ai">
+          <input
+            id="ai"
+            type="checkbox"
+            role="switch"
+            checked={me.aiEnabled}
+            disabled={!me.aiProvider}
+            onChange={(e) => set({ aiEnabled: e.target.checked })}
+            className="size-5 accent-[var(--done)]"
+          />
+        </Field>
+        <div className="flex min-h-13 items-center justify-between gap-4 px-4 py-2">
+          <span className="text-body">{t("settings.aiProvider")}</span>
+          <span className="text-body text-ink-2">{me.aiProvider ?? t("settings.aiOff")}</span>
+        </div>
+      </Section>
+
+      <Areas />
+
+      <Section title={t("settings.data")}>
+        <a
+          href="/api/export"
+          download
+          className="flex min-h-13 items-center justify-between px-4 text-body"
+        >
+          {t("settings.export")}{" "}
+          <span aria-hidden className="text-ink-3">
+            ›
+          </span>
+        </a>
+        <button
+          type="button"
+          className="flex min-h-13 w-full items-center px-4 text-start text-body"
+          onClick={() =>
+            void api("/auth/logout", { method: "POST" }).then(() =>
+              client.resetQueries({ queryKey: ["me"] }),
+            )
+          }
+        >
+          {t("settings.signOut")}
+        </button>
+      </Section>
+    </div>
+  );
+}
+
+function Areas() {
+  const { t } = useTranslation();
+  const projects = useProjects();
+  const toast = useToast();
+  const [name, setName] = useState("");
+  const [emoji, setEmoji] = useState("✨");
+  const update = useProjectsMutation(({ id, keywords }: { id: number; keywords: string[] }) =>
+    api<ProjectsResponse>(`/areas/${id}`, { method: "PATCH", body: { keywords } }),
+  );
+  const add = useProjectsMutation((body: { name: string; emoji: string; keywords: string[] }) =>
+    api<ProjectsResponse>("/areas", { method: "POST", body }),
+  );
+  if (!projects.data) return <Skeleton className="mt-6 h-32" />;
+
+  return (
+    <Section title={t("settings.areas")} note={t("settings.areasNote")}>
+      {projects.data.areas.map((area) => (
+        <div key={area.id} className="flex items-center gap-3 px-4 py-2.5">
+          <label htmlFor={`area-kw-${area.id}`} className="w-24 shrink-0 text-body">
+            {area.emoji} {area.name}
+          </label>
+          <input
+            id={`area-kw-${area.id}`}
+            defaultValue={area.keywords.join(", ")}
+            placeholder="standup, deploy"
+            onBlur={(e) => {
+              const keywords = e.target.value
+                .split(",")
+                .map((k) => k.trim())
+                .filter(Boolean);
+              if (keywords.join() !== area.keywords.join())
+                update.mutate(
+                  { id: area.id, keywords },
+                  { onSuccess: () => toast(`✓ ${t("settings.saved")}`) },
+                );
+            }}
+            className="min-h-11 min-w-0 flex-1 bg-transparent text-ui text-ink-2 placeholder:text-ink-3"
+          />
+        </div>
+      ))}
+      <form
+        className="flex items-center gap-2 px-4 py-2.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim())
+            add.mutate({ name, emoji, keywords: [] }, { onSuccess: () => setName("") });
+        }}
+      >
+        <label htmlFor="new-area-emoji" className="sr-only">
+          {t("settings.areaEmoji")}
+        </label>
+        <input
+          id="new-area-emoji"
+          value={emoji}
+          onChange={(e) => setEmoji(e.target.value)}
+          className="min-h-11 w-11 rounded-card border border-line bg-canvas text-center"
+        />
+        <label htmlFor="new-area" className="sr-only">
+          {t("settings.areaName")}
+        </label>
+        <input
+          id="new-area"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t("settings.addArea")}
+          className="min-h-11 min-w-0 flex-1 rounded-card border border-line bg-canvas px-3 text-body"
+        />
+        <Button type="submit">{t("settings.save")}</Button>
+      </form>
+    </Section>
+  );
+}
