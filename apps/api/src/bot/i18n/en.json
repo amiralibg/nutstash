@@ -1,6 +1,6 @@
 {
   "start.welcome": "Hi {name}! I'm your Nutstash. 🐿\n\nSend me anything that's in your head: a task, an idea, a link. I'll keep it so you don't have to.\n\nForward messages to me too. Nothing needs a form or a category.",
-  "help": "Send any message and I'll save it.\n\n/start: Welcome message\n/help: This message",
+  "help": "Send any message and I'll save it. Forwards work too.\n\nOptional hints, all removed from the title:\n#work  area\n+billing  project (created if new)\n~30m  estimate\n!low / !high  energy\ntomorrow 5pm, next friday…  dates\nby friday, !due  a real deadline\n\n/start: Welcome message\n/help: This message",
   "notAllowed": "Sorry, this Nutstash belongs to someone else. You can host your own: it's open source.",
   "capture.saved": "📥 Got it: <b>{title}</b>",
   "capture.area": "{emoji} {area}",
@@ -23,5 +23,11 @@
   "capture.from": "↪️ From {from}",
   "capture.fromLink": "↪️ From <a href=\"{url}\">{from}</a>",
   "capture.attachment": "{label} from {from}",
-  "capture.attachmentOwn": "A {label} (no caption)"
+  "capture.attachmentOwn": "A {label} (no caption)",
+  "capture.guessed": "{emoji} {area} <i>(guessed)</i>",
+  "capture.dueSoft": "📅 {when}",
+  "capture.dueDeadline": "⏰ by {when}",
+  "capture.estimate": "⏱ {minutes}",
+  "capture.energy": "⚡ {energy} energy",
+  "capture.tags": "🏷 {tags}"
 }

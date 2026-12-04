@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "chrono-node": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

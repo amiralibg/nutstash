@@ -1,19 +1,47 @@
 import type { Area, Item, Project } from "@nutstash/db";
 import { InlineKeyboard } from "grammy";
 import { cb } from "./callbacks.js";
+import { formatDue, formatMinutes } from "../services/format.js";
 import { t } from "./i18n/index.js";
 
 export const UNDO_WINDOW_MS = 60_000;
 
-export type ItemView = { item: Item; area: Area | undefined; project: Project | undefined };
+export type ItemView = {
+  item: Item;
+  area: Area | undefined;
+  project: Project | undefined;
+  timezone: string;
+  now: Date;
+};
 
 /** Text of the capture confirmation, refreshed whenever the item changes. */
-export function captureText({ item, area, project }: ItemView): string {
+export function captureText({ item, area, project, timezone, now }: ItemView): string {
   const lines = [t("capture.saved", { title: item.title })];
-  const meta = [];
-  if (area) meta.push(t("capture.area", { emoji: area.emoji, area: area.name }));
-  if (project) meta.push(t("capture.project", { project: project.name }));
-  if (meta.length > 0) lines.push(meta.join(" · "));
+
+  const where = [];
+  if (area) {
+    const guessed = !item.confirmed && area.name !== "Inbox";
+    where.push(
+      t(guessed ? "capture.guessed" : "capture.area", { emoji: area.emoji, area: area.name }),
+    );
+  }
+  if (project) where.push(t("capture.project", { project: project.name }));
+  if (where.length > 0) lines.push(where.join(" · "));
+
+  const details = [];
+  if (item.dueAt) {
+    const when = formatDue(item.dueAt, timezone, now);
+    details.push(
+      t(item.dueKind === "deadline" ? "capture.dueDeadline" : "capture.dueSoft", { when }),
+    );
+  }
+  if (item.estimateMin)
+    details.push(t("capture.estimate", { minutes: formatMinutes(item.estimateMin) }));
+  if (item.energy) details.push(t("capture.energy", { energy: item.energy }));
+  if (item.tags.length > 0)
+    details.push(t("capture.tags", { tags: item.tags.map((x) => `#${x}`).join(" ") }));
+  if (details.length > 0) lines.push(details.join(" · "));
+
   const ref = item.sourceRef;
   if (item.source === "forward" && ref?.fromName) {
     lines.push(
