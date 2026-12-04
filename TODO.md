@@ -5,7 +5,7 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 ## Phase 1: MVP (current)
 
 - [x] 1. Monorepo scaffold, Hono API with `/health`, Docker Compose skeleton
-- [ ] 2. DB schema, Drizzle migrations, `migrate` service, area seed
+- [x] 2. DB schema, Drizzle migrations, `migrate` service, area seed
 - [ ] 3. Bot: text capture → item saved → confirmation with area/project buttons and Undo
 - [ ] 4. Bot: forwarded messages with a link back to the source
 - [ ] 5. Triage: capture hints, chrono-node dates, keyword rules and correction learning
@@ -23,6 +23,8 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 - [ ] 17. Deploy to the VPS with Dokploy, then use it for a week
 
 ## Later
+
+- Phase 2 tables when their features land: focus_sessions, api_tokens
 
 - Per-user AI keys stored encrypted (`ENCRYPTION_KEY`)
 - Evening shutdown: "pick tomorrow's first thing"

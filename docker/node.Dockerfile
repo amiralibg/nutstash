@@ -24,6 +24,8 @@ WORKDIR /app
 COPY --from=build --chown=node:node /out/node_modules ./node_modules
 COPY --from=build --chown=node:node /out/package.json ./package.json
 COPY --from=build --chown=node:node /repo/apps/${APP}/dist ./dist
+# Read by dist/migrate.mjs in the one-shot migrate service.
+COPY --from=build --chown=node:node /repo/packages/db/migrations ./migrations
 USER node
 ENV PORT=8000
 EXPOSE 8000
