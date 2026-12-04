@@ -49,9 +49,7 @@ export function Login() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-6">
-      <div className="text-5xl" aria-hidden>
-        🐿
-      </div>
+      <img src="/favicon.svg" alt="" width={56} height={56} className="rounded-card" />
       <h1 className="text-display font-semibold">{t("login.title")}</h1>
       <p className="text-body text-ink-2 text-pretty">{t("login.body")}</p>
       <div ref={widget} className="min-h-12" />
