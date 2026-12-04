@@ -84,7 +84,7 @@ export function Settings() {
   );
 
   return (
-    <div className="pb-8">
+    <div className="pb-8 desk:max-w-2xl desk:pt-2">
       <h1 className="mt-7 text-title font-semibold">{t("settings.title")}</h1>
 
       <Section title={t("settings.rhythm")}>
