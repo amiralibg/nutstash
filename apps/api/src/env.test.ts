@@ -1,6 +1,6 @@
 import { EnvError } from "@nutstash/shared";
 import { describe, expect, it } from "vitest";
-import { loadEnv } from "./env.js";
+import { aiConfig, loadEnv } from "./env.js";
 
 const base = {
   DATABASE_URL: "postgres://u:p@postgres:5432/db",
@@ -37,6 +37,19 @@ describe("api env", () => {
     const { PUBLIC_URL: _url, TELEGRAM_WEBHOOK_SECRET: _secret, ...bare } = webhook;
     expect(() => loadEnv(bare)).toThrow(/PUBLIC_URL[\s\S]*TELEGRAM_WEBHOOK_SECRET/);
     expect(loadEnv(webhook).TELEGRAM_MODE).toBe("webhook");
+  });
+
+  it("defaults to no AI and validates provider settings", () => {
+    expect(aiConfig(loadEnv(base))).toEqual({ provider: "none" });
+    expect(() => loadEnv({ ...base, AI_PROVIDER: "anthropic" })).toThrow(/ANTHROPIC_API_KEY/);
+    expect(() => loadEnv({ ...base, AI_PROVIDER: "openai" })).toThrow(/AI_MODEL/);
+    expect(
+      aiConfig(loadEnv({ ...base, AI_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "k" })),
+    ).toEqual({
+      provider: "anthropic",
+      apiKey: "k",
+      model: "claude-haiku-5-5",
+    });
   });
 
   it("rejects an unknown timezone", () => {

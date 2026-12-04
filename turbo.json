@@ -12,6 +12,10 @@
     "typecheck": {},
     "test": {
       "outputs": ["coverage/**"]
+    },
+    "dev:worker": {
+      "cache": false,
+      "persistent": true
     }
   }
 }
