@@ -29,7 +29,7 @@ Settled before the first line of code. Each entry: what we chose and why. Change
 
 - **Triage confirmation:** triaged items are eligible for `/now` immediately. Unconfirmed ones show an "AI guessed" marker; the Inbox lists unconfirmed items.
 - **Energy:** the morning brief asks low/med/high with one tap; `/now low` overrides for the moment.
-- **Dates:** a *deadline* (`by`, `due`, `deadline`, `!due`) stays fixed; once past, it pins to the top of `/now` with calm wording. A *soft date* (default) silently becomes today once past.
+- **Dates:** a _deadline_ (`by`, `due`, `deadline`, `!due`) stays fixed; once past, it pins to the top of `/now` with calm wording. A _soft date_ (default) silently becomes today once past.
 - **Ignored morning brief:** the 3 suggestions become today's plan. No reminder.
 - **Evening shutdown:** list today's done items (skip silently if none), "What's still in your head?" (messages in the next 30 min get a 🌙 tag), `🌙 Done for today` closes it. Unfinished planned items get a small score boost tomorrow, without comment.
 - **Skips:** each skip lowers the score. After 3, the card offers `✂️ Split it · 🗓 Not this week · 🗑 Let it go`.
