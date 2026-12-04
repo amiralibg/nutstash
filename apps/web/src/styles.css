@@ -24,20 +24,21 @@
   color-scheme: light;
 }
 [data-theme="dark"] {
-  --canvas: #16171b;
-  --surface: #1e1f24;
-  --ink: #eceae6;
-  --ink-2: rgb(236 234 230 / 0.68);
-  --ink-3: rgb(236 234 230 / 0.46);
-  --line: rgb(236 234 230 / 0.1);
-  --tint: rgb(236 234 230 / 0.05);
+  /* Close to pure black; the amber and green stay warm. */
+  --canvas: #0a0a0a;
+  --surface: #141414;
+  --ink: #ededec;
+  --ink-2: rgb(237 237 236 / 0.68);
+  --ink-3: rgb(237 237 236 / 0.46);
+  --line: rgb(237 237 236 / 0.11);
+  --tint: rgb(237 237 236 / 0.06);
   --accent: #e9ac58;
   --on-accent: #241803;
   --accent-soft: rgb(233 172 88 / 0.16);
   --done: #84b088;
   --done-soft: rgb(132 176 136 / 0.14);
   --focus: #f3c47f;
-  --field-focus: rgb(236 234 230 / 0.08);
+  --field-focus: rgb(237 237 236 / 0.08);
   color-scheme: dark;
 }
 
@@ -57,8 +58,10 @@
 
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* Radius vocabulary: card/button and pill. Nothing else. */
+  /* Radius vocabulary: card/button and pill. `item` is only for rows inside a card with
+     4px padding (14 - 4), so the corners stay concentric. */
   --radius-card: 14px;
+  --radius-item: 10px;
   --radius-pill: 999px;
 
   /* Type scale. */
@@ -86,11 +89,6 @@
     @apply font-sans;
     min-height: 100dvh;
   }
-  /* Selects stay the device's own control: undo the preflight reset (font, colour,
-     background, border) so the browser draws its native menu. */
-  select {
-    all: revert;
-  }
   h1,
   h2 {
     text-wrap: balance;
@@ -108,15 +106,22 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-:is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select) {
+:is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea) {
   transition:
     border-color 150ms,
     background-color 150ms;
 }
-:is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select):focus {
+:is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea):focus {
   outline: none;
   border-color: var(--ink-3);
   background-image: linear-gradient(var(--field-focus), var(--field-focus));
+}
+
+@keyframes select-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
 }
 
 /* Respect safe areas inside Telegram (notches, Telegram's own header in fullscreen). */

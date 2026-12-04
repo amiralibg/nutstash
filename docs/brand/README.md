@@ -1,6 +1,6 @@
 # Brand
 
-The mark is an acorn: amber cap, cream nut, on the warm ink of the dark theme. Colours come from the app's tokens in `apps/web/src/styles.css`.
+The mark is an acorn: amber cap, cream nut, on warm ink. Colours come from the app's tokens in `apps/web/src/styles.css`.
 
 | Colour | Hex       | Used for                  |
 | ------ | --------- | ------------------------- |
