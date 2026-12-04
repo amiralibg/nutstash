@@ -1,3 +1,111 @@
 # Nutstash
 
-A self-hosted second brain for people with ADHD. Telegram bot + web panel. Work in progress.
+A self-hosted second brain for people with ADHD. You throw thoughts at a Telegram bot, it holds them, and it hands you back one thing to do at a time.
+
+I built it because things fell out of my head constantly, switching projects cost me twenty minutes each time, and long task lists made me freeze. Nutstash is the part of my brain that remembers.
+
+<p>
+  <img src="docs/images/now.png" alt="Now screen: one task with its first step and a Done button" width="260">
+  <img src="docs/images/inbox.png" alt="Inbox in dark mode: guessed areas as chips, area buttons and Accept" width="260">
+  <img src="docs/images/today.png" alt="Today: three numbered tasks with swap buttons and an energy picker" width="260">
+</p>
+
+## How it works
+
+- **Capture in under five seconds.** Any message to the bot becomes an item: text, forwards from any chat or channel, photo captions. No forms.
+- **Sort later.** Rules (and optional AI) guess the area, project, date and a first step. You confirm or correct with one tap, and corrections teach the rules.
+- **One thing, not a list.** `/now` shows a single task and the reason it was picked. Done, Skip, Too big, Snooze.
+- **No shame.** Nothing turns red. Missed soft dates quietly become today. After three skips you get a way out, including "Let it go".
+- **It comes to you.** A morning brief with your 3 things, an evening shutdown that asks what's still in your head, both on your schedule and outside quiet hours.
+- **Works without AI.** AI is off by default. Everything above works with simple rules. Turn on Claude or any OpenAI-compatible model if you want first steps and better guesses.
+
+The web panel, which also runs inside Telegram as a Mini App, adds an Inbox you can sort with the keyboard (`j`/`k`, `1`-`9`, `e`, `Enter`), a Today view, Projects with "where I left off" notes, and Settings.
+
+## Quickstart (5 minutes)
+
+You need a server with Docker and a domain with HTTPS pointing at it. For HTTPS without a reverse proxy, see [docs/deployment.md](docs/deployment.md#plain-compose-with-caddy).
+
+1. **Create a bot.** Message [@BotFather](https://t.me/BotFather), send `/newbot`, keep the token. Then send `/setdomain`, pick your bot and enter your domain, so the web login works.
+2. **Find your Telegram ID.** Message [@userinfobot](https://t.me/userinfobot). It replies with a number.
+3. **Configure.**
+   ```bash
+   mkdir nutstash && cd nutstash
+   curl -fsSLO https://raw.githubusercontent.com/amiralibg/nutstash/main/docker-compose.yml
+   curl -fsSL https://raw.githubusercontent.com/amiralibg/nutstash/main/.env.example -o .env
+   ```
+   Fill in `.env`: `TELEGRAM_BOT_TOKEN`, `ALLOWED_TELEGRAM_IDS`, `PUBLIC_URL`, and three secrets you generate:
+   ```bash
+   openssl rand -hex 24   # POSTGRES_PASSWORD
+   openssl rand -hex 32   # TELEGRAM_WEBHOOK_SECRET
+   openssl rand -hex 32   # SESSION_SECRET
+   ```
+4. **Start.**
+   ```bash
+   docker compose up -d
+   ```
+   The web container listens on port 8080. Point your HTTPS proxy at it. On startup the API registers the webhook, the command menu and the Mini App menu button with Telegram.
+5. **Say hi.** Send `/start` to your bot, pick your timezone, then send it anything on your mind.
+
+## Configuration
+
+Every setting is an environment variable, validated at startup. A bad or missing value stops the container with a message naming the variable.
+
+| Variable                  | Required       | Default                          | What it does                                                                   |
+| ------------------------- | -------------- | -------------------------------- | ------------------------------------------------------------------------------ |
+| `TELEGRAM_BOT_TOKEN`      | yes            |                                  | Token from @BotFather                                                          |
+| `ALLOWED_TELEGRAM_IDS`    | yes            |                                  | Comma-separated user IDs allowed to use this instance. Each gets separate data |
+| `PUBLIC_URL`              | in production  |                                  | `https://` origin of the instance, used for the webhook and the Mini App       |
+| `TELEGRAM_WEBHOOK_SECRET` | in production  |                                  | 32+ characters. Goes in the webhook URL and Telegram's secret header           |
+| `SESSION_SECRET`          | yes            |                                  | 32+ characters. Signs web login sessions                                       |
+| `POSTGRES_PASSWORD`       | yes            |                                  | Database password. Letters and digits only                                     |
+| `DEFAULT_TIMEZONE`        | no             | `UTC`                            | Used until a user picks their timezone                                         |
+| `AI_PROVIDER`             | no             | `none`                           | `none`, `anthropic`, or `openai` (any OpenAI-compatible server)                |
+| `AI_MODEL`                | no             | `claude-haiku-5-5` for anthropic | Model name. Required for `openai`                                              |
+| `ANTHROPIC_API_KEY`       | with anthropic |                                  |                                                                                |
+| `OPENAI_BASE_URL`         | no             | `https://api.openai.com/v1`      | e.g. `http://ollama:11434/v1`                                                  |
+| `OPENAI_API_KEY`          | no             |                                  | Leave empty for a local Ollama                                                 |
+| `TELEGRAM_MODE`           | no             | `webhook` in production          | `polling` for local development                                                |
+| `LOG_LEVEL`               | no             | `info`                           |                                                                                |
+| `WEB_PORT`                | no             | `8080`                           | Host port of the web container                                                 |
+| `NUTSTASH_IMAGE_PREFIX`   | no             | `ghcr.io/amiralibg`              | Where to pull images from                                                      |
+| `NUTSTASH_VERSION`        | no             | `latest`                         | Image tag to run, e.g. `0.1.0`                                                 |
+
+## Bot commands
+
+| Command           |                                                                  |
+| ----------------- | ---------------------------------------------------------------- |
+| `/now`            | One task to do now. `/now low` tells it your energy is low today |
+| `/today`          | Your tasks for today                                             |
+| `/plan`           | Pick today's tasks again, with swap and energy buttons           |
+| `/shutdown`       | Evening shutdown on demand                                       |
+| `/start`, `/help` | Setup and help                                                   |
+
+Capture hints, all optional and removed from the title: `#work` area, `+billing` project (created if new), `~30m` estimate, `!low` / `!high` energy, dates in plain words (`tomorrow 5pm`, `next friday`). A date after `by`, `due` or `before`, or with `!due`, is a hard deadline. Other dates are soft.
+
+## FAQ
+
+**Does my data leave my server?** Only if you turn on AI, and then only the text of an item plus your area and project names. [docs/ai-providers.md](docs/ai-providers.md) lists exactly what is sent.
+
+**Can my partner or team use the same instance?** Yes. Add their Telegram IDs to `ALLOWED_TELEGRAM_IDS`. Every user's data is separate.
+
+**Do I need Redis?** No. Background jobs run on Postgres with pg-boss.
+
+**Can I run it without a domain?** The bot can run with `TELEGRAM_MODE=polling` without a public URL. The web login and the Mini App need HTTPS on a real domain, because Telegram requires it.
+
+**How do I back up?** `scripts/backup.sh`. See [docs/backups.md](docs/backups.md).
+
+**How do I get my data out?** Settings → Export everything gives you a JSON file.
+
+## Docs
+
+- [Architecture](docs/architecture.md)
+- [Telegram features and fallbacks](docs/telegram.md)
+- [AI providers and privacy](docs/ai-providers.md)
+- [Deployment: Dokploy, plain Compose, Caddy](docs/deployment.md)
+- [Backups and restore](docs/backups.md)
+- [Design decisions](docs/decisions.md)
+- [Contributing](CONTRIBUTING.md)
+
+## License
+
+[MIT](LICENSE)

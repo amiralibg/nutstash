@@ -1,0 +1,23 @@
+name: Feature idea
+description: Suggest something new
+labels: [idea]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What gets in your way today?
+      description: Describe the moment it happens. The problem matters more than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Design rules
+      description: See CONTRIBUTING.md.
+      options:
+        - label: This still works without AI
+        - label: This doesn't add a required step to capturing
