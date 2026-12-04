@@ -1,4 +1,4 @@
-import type { Area, Item, Project } from "@nutstash/db";
+import { getArea, getProject, type Area, type Db, type Item, type Project } from "@nutstash/db";
 import { InlineKeyboard } from "grammy";
 import { cb } from "./callbacks.js";
 import { formatDue, formatMinutes } from "../services/format.js";
@@ -13,6 +13,20 @@ export type ItemView = {
   timezone: string;
   now: Date;
 };
+
+/** Loads what the capture message shows about an item. */
+export async function loadItemView(
+  db: Db,
+  user: { id: number; timezone: string },
+  item: Item,
+  now: Date,
+): Promise<ItemView> {
+  const [area, project] = await Promise.all([
+    item.areaId ? getArea(db, user.id, item.areaId) : undefined,
+    item.projectId ? getProject(db, user.id, item.projectId) : undefined,
+  ]);
+  return { item, area, project, timezone: user.timezone, now };
+}
 
 /** Text of the capture confirmation, refreshed whenever the item changes. */
 export function captureText({ item, area, project, timezone, now }: ItemView): string {
@@ -41,6 +55,7 @@ export function captureText({ item, area, project, timezone, now }: ItemView): s
   if (item.tags.length > 0)
     details.push(t("capture.tags", { tags: item.tags.map((x) => `#${x}`).join(" ") }));
   if (details.length > 0) lines.push(details.join(" · "));
+  if (item.firstStep) lines.push(t("capture.firstStep", { step: item.firstStep }));
 
   const ref = item.sourceRef;
   if (item.source === "forward" && ref?.fromName) {

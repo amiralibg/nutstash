@@ -1,37 +1,27 @@
 import { serve } from "@hono/node-server";
 import { createDb } from "@nutstash/db";
-import { EnvError } from "@nutstash/shared";
-import pino from "pino";
 import { createApp } from "./app.js";
 import { createBot } from "./bot/bot.js";
 import { startPollingMode, startWebhookMode } from "./bot/setup.js";
-import { loadEnv, type Env } from "./env.js";
-
-function readEnv(): Env {
-  try {
-    return loadEnv();
-  } catch (error) {
-    if (error instanceof EnvError) {
-      console.error(error.message);
-      process.exit(1);
-    }
-    throw error;
-  }
-}
+import { createJobQueue, ensureQueues } from "./jobs/queue.js";
+import { createBoss, createLogger, readEnvOrExit } from "./runtime.js";
 
 async function start() {
-  const env = readEnv();
-  const logger = pino({
-    level: env.LOG_LEVEL,
-    ...(env.NODE_ENV === "development" && { transport: { target: "pino-pretty" } }),
-  });
-
+  const env = readEnvOrExit();
+  const logger = createLogger(env, "api");
   const { db, pool } = createDb(env.DATABASE_URL);
+
+  const boss = createBoss(env, "api");
+  boss.on("error", (err) => logger.error({ err }, "pg-boss error"));
+  await boss.start();
+  await ensureQueues(boss);
+
   const bot = createBot(env.TELEGRAM_BOT_TOKEN, {
     db,
     logger,
     allowedTelegramIds: env.ALLOWED_TELEGRAM_IDS,
     defaultTimezone: env.DEFAULT_TIMEZONE,
+    jobs: createJobQueue(boss),
   });
 
   const webhook = env.TELEGRAM_MODE === "webhook";
@@ -56,6 +46,7 @@ async function start() {
     logger.info({ signal }, "shutting down");
     if (!webhook) await bot.stop();
     server.close();
+    await boss.stop({ graceful: false });
     await pool.end();
     process.exit(0);
   };

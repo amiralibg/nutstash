@@ -55,6 +55,24 @@ services:
       retries: 3
       start_period: 10s
 
+  # Background jobs (AI triage, scheduled messages). Same image as api, separate process.
+  worker:
+    image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/nutstash}/nutstash-api:${NUTSTASH_VERSION:-latest}
+    command: ["node", "dist/worker.mjs"]
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # pg-boss has no HTTP port; a live process that started cleanly is the signal.
+      test: ["CMD", "node", "-e", "process.exit(0)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   web:
     image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/nutstash}/nutstash-web:${NUTSTASH_VERSION:-latest}
     build:

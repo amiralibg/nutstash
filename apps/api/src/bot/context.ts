@@ -2,6 +2,7 @@ import type { Db } from "@nutstash/db";
 import type { users } from "@nutstash/db";
 import type { Context } from "grammy";
 import type { Logger } from "pino";
+import type { JobQueue } from "../jobs/queue.js";
 
 export type User = typeof users.$inferSelect;
 
@@ -10,6 +11,8 @@ export type BotDeps = {
   logger: Logger;
   allowedTelegramIds: readonly number[];
   defaultTimezone: string;
+  /** Background queue. Absent in tests that don't need it. */
+  jobs?: JobQueue;
   /** Injectable clock, so tests can check time windows such as Undo. */
   now?: () => Date;
 };

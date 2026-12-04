@@ -7,7 +7,9 @@
     "build": "tsdown",
     "start": "node dist/server.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev:worker": "NODE_ENV=development tsx watch --env-file-if-exists=../../.env src/worker.ts",
+    "start:worker": "node dist/worker.mjs"
   },
   "dependencies": {
     "@hono/node-server": "catalog:",
@@ -15,10 +17,12 @@
     "grammy": "catalog:",
     "hono": "catalog:",
     "pg": "catalog:",
+    "pg-boss": "catalog:",
     "pino": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@nutstash/ai": "workspace:*",
     "@nutstash/db": "workspace:*",
     "@nutstash/shared": "workspace:*",
     "@types/node": "catalog:",

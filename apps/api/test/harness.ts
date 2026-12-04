@@ -5,6 +5,7 @@ import pino from "pino";
 import { inject } from "vitest";
 import { createBot } from "../src/bot/bot.js";
 import type { BotContext } from "../src/bot/context.js";
+import type { JobQueue } from "../src/jobs/queue.js";
 
 export type ApiCall = { method: string; payload: Record<string, unknown> };
 
@@ -28,7 +29,9 @@ let messageId = 1000;
  * A bot wired to a real database but a fake Telegram API: every API call is
  * recorded instead of sent, and answered with a plausible result.
  */
-export function createTestBot(options: { allowed?: number[]; now?: () => Date } = {}) {
+export function createTestBot(
+  options: { allowed?: number[]; now?: () => Date; jobs?: JobQueue } = {},
+) {
   const { db, pool } = createDb(inject("databaseUrl"));
   const calls: ApiCall[] = [];
   const bot = createBot(
@@ -39,6 +42,7 @@ export function createTestBot(options: { allowed?: number[]; now?: () => Date } 
       allowedTelegramIds: options.allowed ?? [],
       defaultTimezone: "UTC",
       ...(options.now && { now: options.now }),
+      ...(options.jobs && { jobs: options.jobs }),
     },
     { botInfo: BOT_INFO },
   );

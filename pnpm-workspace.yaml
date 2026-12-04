@@ -3,6 +3,8 @@ packages:
   - packages/*
 
 catalog:
+  "@anthropic-ai/sdk": ^1.17.0
+  pg-boss: ^12.41.0
   chrono-node: ^2.10.3
   "@eslint/js": ^10.0.1
   "@hono/node-server": ^2.1.11
@@ -41,3 +43,6 @@ allowBuilds:
   esbuild: true
   protobufjs: false
   ssh2: false
+
+minimumReleaseAgeExclude:
+  - pg-boss@12.41.0

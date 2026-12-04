@@ -29,5 +29,6 @@
   "capture.dueDeadline": "⏰ by {when}",
   "capture.estimate": "⏱ {minutes}",
   "capture.energy": "⚡ {energy} energy",
-  "capture.tags": "🏷 {tags}"
+  "capture.tags": "🏷 {tags}",
+  "capture.firstStep": "👣 First step: {step}"
 }

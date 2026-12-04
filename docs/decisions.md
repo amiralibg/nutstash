@@ -46,6 +46,7 @@ Morning brief 09:00, evening shutdown 21:30, quiet hours 23:00 to 08:00, 3 picks
 - **Routing:** one domain. The `web` container's nginx serves the SPA and proxies `/api/*` to the API. Required anyway: Telegram locks Mini App methods to the original domain (Bot API 10.2).
 - **Web session:** httpOnly, SameSite=Lax cookie with a JWT, issued after a valid Login Widget payload or Mini App `initData`. Bearer tokens only for the Phase 2 CLI.
 - **i18n:** all bot and web strings in `en.json` from Phase 1. CSS uses logical properties. Persian in Phase 3.
+- **Worker:** `src/worker.ts` inside `apps/api`, built into the same image and run as a separate `worker` compose service. It shares env, DB code and bot rendering with the API, so there is no separate `apps/worker` package.
 - **Migrations:** a one-shot `migrate` compose service; `api` and `worker` wait for it to complete.
 - **Local dev:** a separate dev bot token, long polling in development, optional cloudflared tunnel for the Mini App.
 - **Tests:** Vitest. Testcontainers Postgres for API and job tests, plain unit tests for `shared`.

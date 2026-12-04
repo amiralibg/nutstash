@@ -9,7 +9,7 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 - [x] 3. Bot: text capture → item saved → confirmation with area/project buttons and Undo
 - [x] 4. Bot: forwarded messages with a link back to the source
 - [x] 5. Triage: capture hints, chrono-node dates, keyword rules and correction learning
-- [ ] 6. Triage: AI provider interface (Anthropic, OpenAI-compatible, none) as a pg-boss job
+- [x] 6. Triage: AI provider interface (Anthropic, OpenAI-compatible, none) as a pg-boss job
 - [ ] 7. `/now` with scoring and Done / Skip / Too big / Snooze buttons
 - [ ] 8. `/today` and `/plan`
 - [ ] 9. Worker: morning brief and evening shutdown on each user's schedule
@@ -24,7 +24,6 @@ Design decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Later
 
-- Remove the capture Undo button automatically after 60 s (needs the worker; for now a late press explains and drops the button)
 - Phase 2 tables when their features land: focus_sessions, api_tokens
 
 - Per-user AI keys stored encrypted (`ENCRYPTION_KEY`)

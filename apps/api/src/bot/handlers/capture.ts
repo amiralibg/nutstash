@@ -21,7 +21,7 @@ import {
   captureText,
   projectMenu,
   UNDO_WINDOW_MS,
-  type ItemView,
+  loadItemView,
 } from "../keyboards.js";
 
 export const capture = new Composer<BotContext>();
@@ -32,14 +32,7 @@ const now = (ctx: BotContext) => ctx.deps.now?.() ?? new Date();
 const canUndo = (ctx: BotContext, item: Item) =>
   now(ctx).getTime() - item.createdAt.getTime() < UNDO_WINDOW_MS;
 
-async function viewOf(ctx: BotContext, item: Item): Promise<ItemView> {
-  const { db } = ctx.deps;
-  const [area, project] = await Promise.all([
-    item.areaId ? getArea(db, ctx.user.id, item.areaId) : undefined,
-    item.projectId ? getProject(db, ctx.user.id, item.projectId) : undefined,
-  ]);
-  return { item, area, project, timezone: ctx.user.timezone, now: now(ctx) };
-}
+const viewOf = (ctx: BotContext, item: Item) => loadItemView(ctx.deps.db, ctx.user, item, now(ctx));
 
 async function showCapture(ctx: BotContext, item: Item) {
   const view = await viewOf(ctx, item);
@@ -91,6 +84,17 @@ capture.on("message", async (ctx, next) => {
     link_preview_options: { is_disabled: true },
   });
   await updateItem(ctx.deps.db, ctx.user.id, item.id, { botMessageId: reply.message_id });
+
+  // Background work. A failure here must never lose the capture.
+  const { jobs, logger } = ctx.deps;
+  if (!jobs) return;
+  const job = { itemId: item.id, userId: ctx.user.id };
+  try {
+    await jobs.dropUndo({ ...job, chatId: ctx.chat.id, messageId: reply.message_id });
+    if (ctx.user.aiEnabled) await jobs.triageItem(job);
+  } catch (err) {
+    logger.error({ err, itemId: item.id }, "could not enqueue background jobs");
+  }
 });
 
 capture.callbackQuery(cbPattern.areaMenu, async (ctx) => {

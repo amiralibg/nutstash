@@ -1,3 +1,4 @@
+import type { AiConfig } from "@nutstash/ai";
 import { parseEnv } from "@nutstash/shared";
 import { z } from "zod";
 
@@ -42,6 +43,13 @@ export const envSchema = z
       .regex(/^[A-Za-z0-9_-]{32,256}$/, "Use 32+ letters, digits, _ or -")
       .optional(),
     DEFAULT_TIMEZONE: z.string().refine(isTimezone, "Not an IANA timezone").default("UTC"),
+
+    /** none (default) | anthropic | openai (any OpenAI-compatible server). */
+    AI_PROVIDER: z.enum(["none", "anthropic", "openai"]).default("none"),
+    AI_MODEL: z.string().optional(),
+    ANTHROPIC_API_KEY: z.string().optional(),
+    OPENAI_BASE_URL: z.url().default("https://api.openai.com/v1"),
+    OPENAI_API_KEY: z.string().optional(),
   })
   .transform((env) => ({
     ...env,
@@ -49,6 +57,18 @@ export const envSchema = z
       env.TELEGRAM_MODE ?? (env.NODE_ENV === "production" ? "webhook" : ("polling" as const)),
   }))
   .superRefine((env, ctx) => {
+    if (env.AI_PROVIDER === "anthropic" && !env.ANTHROPIC_API_KEY)
+      ctx.addIssue({
+        code: "custom",
+        path: ["ANTHROPIC_API_KEY"],
+        message: "Required when AI_PROVIDER=anthropic",
+      });
+    if (env.AI_PROVIDER === "openai" && !env.AI_MODEL)
+      ctx.addIssue({
+        code: "custom",
+        path: ["AI_MODEL"],
+        message: "Required when AI_PROVIDER=openai, e.g. gpt-5-mini or llama3.2",
+      });
     if (env.TELEGRAM_MODE !== "webhook") return;
     if (!env.PUBLIC_URL)
       ctx.addIssue({ code: "custom", path: ["PUBLIC_URL"], message: "Required in webhook mode" });
@@ -64,3 +84,26 @@ export type Env = z.infer<typeof envSchema>;
 
 export const loadEnv = (source: Record<string, string | undefined> = process.env): Env =>
   parseEnv(envSchema, source);
+
+/** Default model for cheap classification on the Anthropic API. */
+export const DEFAULT_ANTHROPIC_MODEL = "claude-haiku-5-5";
+
+export function aiConfig(env: Env): AiConfig {
+  switch (env.AI_PROVIDER) {
+    case "none":
+      return { provider: "none" };
+    case "anthropic":
+      return {
+        provider: "anthropic",
+        apiKey: env.ANTHROPIC_API_KEY!,
+        model: env.AI_MODEL ?? DEFAULT_ANTHROPIC_MODEL,
+      };
+    case "openai":
+      return {
+        provider: "openai",
+        baseUrl: env.OPENAI_BASE_URL,
+        apiKey: env.OPENAI_API_KEY,
+        model: env.AI_MODEL!,
+      };
+  }
+}
