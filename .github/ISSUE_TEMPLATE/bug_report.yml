@@ -1,0 +1,32 @@
+name: Bug report
+description: Something doesn't work as described
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Send '...' to the bot\n2. Tap '...'\n3. See '...'"
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The image tag you run (NUTSTASH_VERSION), or a commit.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options: [Bot, Web panel in a browser, Mini App in Telegram, Deployment]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "`docker compose logs api worker` around the time. Remove tokens and IDs first."
+      render: text
