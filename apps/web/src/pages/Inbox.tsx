@@ -1,9 +1,9 @@
 import type { ItemsResponse, Task } from "@nutstash/shared";
 import clsx from "clsx";
-import { ArrowRight, Check, RefreshCw, Search, X } from "lucide-react";
+import { Check, RefreshCw, Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation } from "react-router";
+import { useLocation } from "react-router";
 import { TaskEditor } from "../components/TaskEditor.js";
 import { useToast } from "../components/Toast.js";
 import { Button, Chip, Skeleton } from "../components/ui.js";
@@ -79,7 +79,10 @@ export function Inbox() {
     sections.push({
       key: "none",
       title: t("tasks.noArea"),
-      items: rest.filter((i) => i.confirmed && !snoozed(i) && !i.area),
+      // Also catches an area missing from the list, so no task can disappear.
+      items: rest.filter(
+        (i) => i.confirmed && !snoozed(i) && !data.areas.some((a) => a.id === i.area?.id),
+      ),
     });
     sections.push({ key: "snoozed", title: t("tasks.snoozedGroup"), items: rest.filter(snoozed) });
   }
@@ -288,7 +291,7 @@ function TodaySection({
         <ul className="flex flex-col gap-0.5">{children}</ul>
       )}
       {nextIndex !== -1 && (
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line px-2 pt-2">
+        <div className="mt-1 flex flex-wrap items-center gap-2 border-t border-line px-2 pt-2">
           <div role="group" aria-label={t("energy.ask")} className="flex gap-1">
             {ENERGY.map((level) => (
               <button
@@ -305,13 +308,6 @@ function TodaySection({
               </button>
             ))}
           </div>
-          <Link
-            to="/"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-card px-2 text-ui font-medium hover:bg-tint"
-          >
-            {t("today.start", { n: nextIndex + 1 })}
-            <ArrowRight aria-hidden size={15} className="rtl:rotate-180" />
-          </Link>
         </div>
       )}
     </section>
@@ -428,7 +424,7 @@ function AddTask() {
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
 
-  // "New task" in the side nav links to /inbox#new.
+  // "New task" in the side nav links to /#new.
   useEffect(() => {
     if (location.hash === "#new") input.current?.focus();
   }, [location]);

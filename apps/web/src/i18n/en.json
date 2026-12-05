@@ -1,6 +1,5 @@
 {
   "nav": {
-    "now": "Now",
     "inbox": "Inbox",
     "projects": "Projects",
     "settings": "Settings",
@@ -193,7 +192,8 @@
     "deleteConfirm": "Tap again to delete for good",
     "deleted": "Deleted",
     "guessNote": "Not sorted yet. The area is a guess.",
-    "looksRight": "Looks right"
+    "looksRight": "Looks right",
+    "split": "Too big? Split it into steps"
   },
   "projects": {
     "title": "Projects",

@@ -8,6 +8,7 @@ import { useMe } from "../lib/session.js";
 import { useDelete, useDone, useDrop, useReopen, useSnooze } from "../lib/tasks.js";
 import { DatePicker, type DateValue } from "./DatePicker.js";
 import { Select } from "./Select.js";
+import { SplitSheet } from "./SplitSheet.js";
 import { useToast } from "./Toast.js";
 import { Button } from "./ui.js";
 
@@ -72,6 +73,7 @@ export function TaskEditor({
   const [firstStep, setFirstStep] = useState(task.firstStep ?? "");
   const [snoozing, setSnoozing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [splitting, setSplitting] = useState(false);
 
   const projects = data.projects.filter((p) => p.areaId === areaId);
   const finished = task.status === "done" || task.status === "dropped";
@@ -296,6 +298,11 @@ export function TaskEditor({
             </Button>
           </div>
         )}
+        {!finished && (
+          <Button variant="quiet" className="self-center" onClick={() => setSplitting(true)}>
+            ✂️ {t("tasks.split")}
+          </Button>
+        )}
         <Button
           variant="quiet"
           className="self-center"
@@ -312,6 +319,13 @@ export function TaskEditor({
           {confirmDelete ? t("tasks.deleteConfirm") : t("tasks.delete")}
         </Button>
       </div>
+      {splitting && (
+        <SplitSheet
+          task={task}
+          aiAvailable={Boolean(me.aiProvider && me.aiEnabled)}
+          onClose={() => setSplitting(false)}
+        />
+      )}
     </form>
   );
 }
