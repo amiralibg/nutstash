@@ -9,7 +9,6 @@ import { Skeleton } from "./components/ui.js";
 import { useMe } from "./lib/session.js";
 import { Inbox } from "./pages/Inbox.js";
 import { Login } from "./pages/Login.js";
-import { Now } from "./pages/Now.js";
 import { Projects } from "./pages/Projects.js";
 import { Settings } from "./pages/Settings.js";
 
@@ -49,11 +48,11 @@ function Gate() {
     <Shell>
       <ErrorBoundary>
         <Routes>
-          <Route path="/" element={<Now />} />
-          <Route path="/inbox" element={<Inbox />} />
-          {/* Today and Tasks live inside the Inbox now; keep old links working. */}
-          <Route path="/today" element={<Navigate to="/inbox" replace />} />
-          <Route path="/tasks" element={<Navigate to="/inbox" replace />} />
+          <Route path="/" element={<Inbox />} />
+          <Route path="/inbox" element={<Navigate to="/" replace />} />
+          {/* The list is home; Today and Tasks live inside it. Keep old links working. */}
+          <Route path="/today" element={<Navigate to="/" replace />} />
+          <Route path="/tasks" element={<Navigate to="/" replace />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>

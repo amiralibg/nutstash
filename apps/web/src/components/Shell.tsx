@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { CircleDot, Folder, Inbox, Plus, Settings } from "lucide-react";
+import { Folder, Inbox, Plus, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink } from "react-router";
@@ -8,8 +8,7 @@ import { useDesktop } from "../lib/layout.js";
 import { useTelegramBackButton } from "../lib/miniapp.js";
 
 const TABS = [
-  { to: "/", key: "now", Icon: CircleDot },
-  { to: "/inbox", key: "inbox", Icon: Inbox },
+  { to: "/", key: "inbox", Icon: Inbox },
   { to: "/projects", key: "projects", Icon: Folder },
   { to: "/settings", key: "settings", Icon: Settings },
 ] as const;
@@ -33,7 +32,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {!desktop && (
         <nav
           aria-label="Main"
-          className="safe-bottom sticky bottom-0 grid grid-cols-4 border-t border-line bg-canvas/95 px-1 pt-2 backdrop-blur"
+          className="safe-bottom sticky bottom-0 grid grid-cols-3 border-t border-line bg-canvas/95 px-1 pt-2 backdrop-blur"
         >
           {TABS.map(({ to, key, Icon }) => (
             <NavLink
@@ -73,7 +72,7 @@ function SideNav() {
         <span className="text-[1.0625rem] font-semibold tracking-tight">nutstash</span>
       </div>
       <Link
-        to="/inbox#new"
+        to="/#new"
         className="mb-4 flex min-h-10 items-center gap-2.5 rounded-card border border-line px-3 text-ui font-medium transition-colors duration-150 hover:bg-tint"
       >
         <Plus aria-hidden size={16} strokeWidth={1.8} />

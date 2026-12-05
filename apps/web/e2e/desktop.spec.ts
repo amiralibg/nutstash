@@ -63,9 +63,9 @@ test("desktop: side nav, one Inbox with today on top, keyboard triage", async ({
   await page.route("**/api/items/8/accept", (route) => route.fulfill({ json: item(8, "x") }));
   await page.route("**/api/items/8", (route) => route.fulfill({ json: item(8, "x") }));
 
-  await page.goto("/inbox");
+  await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(nav.getByRole("link")).toHaveText(["Now", "Inbox2", "Projects", "Settings"]);
+  await expect(nav.getByRole("link")).toHaveText(["Inbox2", "Projects", "Settings"]);
 
   // Sections in order: Today, To sort, then areas.
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([

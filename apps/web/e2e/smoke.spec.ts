@@ -63,30 +63,23 @@ test("shows the login screen without a session", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Continue as developer" })).toBeVisible();
 });
 
-test("Now shows one task and completes it", async ({ page }) => {
+test("the list is home, and the circle marks a task done", async ({ page }) => {
   await signedIn(page);
-  let done = false;
-  await page.route("**/api/now", (route) =>
-    route.fulfill({
-      json: done
-        ? { task: null, reasons: [], plannedLeft: 0, energy: null }
-        : { task: task(), reasons: ["dueSoon"], plannedLeft: 2, energy: null },
-    }),
+  const item = { ...task(), confirmed: true, snoozedUntil: null, doneAt: null };
+  await page.route("**/api/today", (route) => route.fulfill({ json: { picks: [], energy: null } }));
+  await page.route("**/api/items", (route) =>
+    route.fulfill({ json: { items: [item], areas: [], projects: [] } }),
   );
-  await page.route("**/api/items/7/done", (route) => {
-    done = true;
-    return route.fulfill({ json: { task: task({ status: "done" }), parentDone: false } });
-  });
+  const done = page.waitForRequest((r) => r.url().endsWith("/api/items/7/done"));
+  await page.route("**/api/items/7/done", (route) =>
+    route.fulfill({ json: { task: { ...item, status: "done" }, parentDone: false } }),
+  );
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Fix the flaky test in billing" })).toBeVisible();
-  await expect(page.getByText("Due soon")).toBeVisible();
-  await expect(page.getByText("Open the CI log")).toBeVisible();
-  await expect(page.getByText("2 more planned today")).toBeVisible();
-
-  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
+  await page.getByRole("button", { name: "Mark done: Fix the flaky test in billing" }).click();
+  await done;
   await expect(page.getByRole("status")).toContainText("✅");
-  await expect(page.getByText("Nothing waiting right now")).toBeVisible();
 });
 
 test("bottom navigation reaches every screen", async ({ page }) => {
@@ -102,7 +95,7 @@ test("bottom navigation reaches every screen", async ({ page }) => {
     route.fulfill({ json: { projects: [], areas: [] } }),
   );
   await page.goto("/");
-  for (const name of ["Inbox", "Projects", "Settings"]) {
+  for (const name of ["Projects", "Settings", "Inbox"]) {
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name }).click();
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   }
@@ -162,7 +155,7 @@ test("Inbox adds a task and edits one", async ({ page }) => {
   );
 
   await page.route("**/api/today", (route) => route.fulfill({ json: { picks: [], energy: null } }));
-  await page.goto("/inbox");
+  await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
 
   const created = page.waitForRequest(

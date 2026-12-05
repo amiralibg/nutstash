@@ -6,9 +6,9 @@ Settled before the first line of code. Each entry: what we chose and why. Change
 
 - **Phase 1 Telegram scope:** menu button, `setMyCommands`, inline keyboards, forwarded messages, Mini App basics (theme params, safe areas, Back/Bottom buttons, haptics, fullscreen, home-screen shortcut), Telegram Login Widget and `initData` validation. Private-chat topics, reactions, inline mode, message drafts, live-edited timers and voice move to Phase 2. Keeps the "one weekend" target honest.
 - **Checklists** (`sendChecklist`) only work through business connections, so split tasks use an inline keyboard with one row per subtask.
-- **Web panel screens:** login, Now, Inbox, Projects, Settings. Four places, on purpose (ADHD: fewer places to check). The Inbox holds everything: today's plan on top, then "To sort" (unconfirmed guesses), then the rest by area, then snoozed; any task opens an editor (add, edit, finish, snooze, let go, delete, reopen). The old /today and /tasks links redirect to it.
+- **Web panel screens:** login, Inbox (home, at `/`), Projects, Settings. Few places on purpose (ADHD: fewer places to check). The web panel shows the list and never picks a task for you; the one-task `/now` lives only in the bot. The Inbox holds everything: today's plan on top, then "To sort" (unconfirmed guesses), then the rest by area, then snoozed; any task opens an editor (add, edit, split, finish, snooze, let go, delete, reopen). Old `/inbox`, `/today` and `/tasks` links redirect home.
 - **Dates in the web editor:** a custom picker with quick days (today, tomorrow, this weekend, next week). The time is optional; a date with no time is stored at 23:59 local, as the bot does, and shown without a clock.
-- **Desktop layout:** from 1024px in a browser, a side nav replaces the bottom tabs, Inbox and Projects become list + detail panes and Now is a centred card. The Mini App keeps the phone layout everywhere, Telegram Desktop included (`desk:` variant and `useDesktop()`).
+- **Desktop layout:** from 1024px in a browser, a side nav replaces the bottom tabs, and Inbox and Projects become list + detail panes. The Mini App keeps the phone layout everywhere, Telegram Desktop included (`desk:` variant and `useDesktop()`).
 
 ## Access and users
 
