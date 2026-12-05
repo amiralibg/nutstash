@@ -1,17 +1,15 @@
 import clsx from "clsx";
-import { CalendarDays, CircleDot, Folder, Inbox, ListChecks, Plus, Settings } from "lucide-react";
+import { CircleDot, Folder, Inbox, Plus, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink } from "react-router";
-import { useInbox, useToday } from "../lib/inbox.js";
+import { useInbox } from "../lib/inbox.js";
 import { useDesktop } from "../lib/layout.js";
 import { useTelegramBackButton } from "../lib/miniapp.js";
 
 const TABS = [
   { to: "/", key: "now", Icon: CircleDot },
   { to: "/inbox", key: "inbox", Icon: Inbox },
-  { to: "/today", key: "today", Icon: CalendarDays },
-  { to: "/tasks", key: "tasks", Icon: ListChecks },
   { to: "/projects", key: "projects", Icon: Folder },
   { to: "/settings", key: "settings", Icon: Settings },
 ] as const;
@@ -35,7 +33,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {!desktop && (
         <nav
           aria-label="Main"
-          className="safe-bottom sticky bottom-0 grid grid-cols-6 border-t border-line bg-canvas/95 px-1 pt-2 backdrop-blur"
+          className="safe-bottom sticky bottom-0 grid grid-cols-4 border-t border-line bg-canvas/95 px-1 pt-2 backdrop-blur"
         >
           {TABS.map(({ to, key, Icon }) => (
             <NavLink
@@ -63,13 +61,9 @@ export function Shell({ children }: { children: ReactNode }) {
 function SideNav() {
   const { t } = useTranslation();
   const inbox = useInbox();
-  const today = useToday();
-  const picks = today.data?.picks ?? [];
+  // How many captures still need sorting: the one count worth seeing from anywhere.
   const counts: Record<string, string | undefined> = {
     inbox: inbox.data?.items.length ? String(inbox.data.items.length) : undefined,
-    today: picks.length
-      ? `${picks.filter((p) => p.status === "done").length} / ${picks.length}`
-      : undefined,
   };
 
   return (
@@ -79,7 +73,7 @@ function SideNav() {
         <span className="text-[1.0625rem] font-semibold tracking-tight">nutstash</span>
       </div>
       <Link
-        to="/tasks#new"
+        to="/inbox#new"
         className="mb-4 flex min-h-10 items-center gap-2.5 rounded-card border border-line px-3 text-ui font-medium transition-colors duration-150 hover:bg-tint"
       >
         <Plus aria-hidden size={16} strokeWidth={1.8} />

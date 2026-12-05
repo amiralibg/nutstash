@@ -14,6 +14,7 @@
   "dependencies": {
     "@fontsource-variable/inter": "catalog:",
     "@nutstash/shared": "workspace:*",
+    "@radix-ui/react-popover": "catalog:",
     "@radix-ui/react-select": "catalog:",
     "@tanstack/react-query": "catalog:",
     "clsx": "catalog:",

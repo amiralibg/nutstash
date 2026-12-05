@@ -19,7 +19,7 @@ I built it because things fell out of my head constantly, switching projects cos
 - **It comes to you.** A morning brief with your 3 things, an evening shutdown that asks what's still in your head, both on your schedule and outside quiet hours.
 - **Works without AI.** AI is off by default. Everything above works with simple rules. Turn on Claude or any OpenAI-compatible model if you want first steps and better guesses.
 
-The web panel, which also runs inside Telegram as a Mini App, adds an Inbox you can sort with the keyboard (`j`/`k`, `1`-`9`, `e`, `Enter`), a Today view, a Tasks screen to add and edit everything, Projects with "where I left off" notes, and Settings.
+The web panel, which also runs inside Telegram as a Mini App, adds one Inbox with today's plan on top where you add, edit and sort everything (keyboard: `j`/`k`, `1`-`9`, `Enter`), Projects with "where I left off" notes, and Settings.
 
 ## Quickstart (5 minutes)
 
