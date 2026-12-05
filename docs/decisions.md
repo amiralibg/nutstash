@@ -6,7 +6,7 @@ Settled before the first line of code. Each entry: what we chose and why. Change
 
 - **Phase 1 Telegram scope:** menu button, `setMyCommands`, inline keyboards, forwarded messages, Mini App basics (theme params, safe areas, Back/Bottom buttons, haptics, fullscreen, home-screen shortcut), Telegram Login Widget and `initData` validation. Private-chat topics, reactions, inline mode, message drafts, live-edited timers and voice move to Phase 2. Keeps the "one weekend" target honest.
 - **Checklists** (`sendChecklist`) only work through business connections, so split tasks use an inline keyboard with one row per subtask.
-- **Web panel Phase 1 screens:** login, Now, Inbox, Projects (list, create, rename, archive, latest note), Settings.
+- **Web panel screens:** login, Now, Inbox, Today, Tasks (every open item: add, edit, finish, snooze, let go, delete, reopen), Projects (list, create, rename, archive, latest note), Settings.
 - **Desktop layout:** from 1024px in a browser, a side nav replaces the bottom tabs, Inbox and Projects become list + detail panes, Now is a centred card and Today gets a side rail. The Mini App keeps the phone layout everywhere, Telegram Desktop included (`desk:` variant and `useDesktop()`).
 
 ## Access and users
@@ -38,7 +38,7 @@ Settled before the first line of code. Each entry: what we chose and why. Change
 
 ## Defaults
 
-Morning brief 09:00, evening shutdown 21:30, quiet hours 23:00 to 08:00, 3 picks a day (1 to 10), snooze `1h · tonight 19:00 · tomorrow morning · next week`, no default estimate (scored as about 20 min), Undo on the capture reply for 60 s. Timezone: detected by the Mini App with `Intl`, `/start` offers buttons until then, `DEFAULT_TIMEZONE` as the fallback.
+Morning brief 09:00, evening shutdown 21:30, quiet hours 23:00 to 08:00, 3 picks a day (1 to 50; 50 is only a sanity bound), snooze `1h · tonight 19:00 · tomorrow morning · next week`, no default estimate (scored as about 20 min), Undo on the capture reply for 60 s. Timezone: detected by the Mini App with `Intl`, `/start` offers buttons until then, `DEFAULT_TIMEZONE` as the fallback.
 
 ## Tech
 

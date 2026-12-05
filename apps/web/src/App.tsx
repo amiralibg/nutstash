@@ -12,6 +12,7 @@ import { Login } from "./pages/Login.js";
 import { Now } from "./pages/Now.js";
 import { Projects } from "./pages/Projects.js";
 import { Settings } from "./pages/Settings.js";
+import { Tasks } from "./pages/Tasks.js";
 import { Today } from "./pages/Today.js";
 
 const queryClient = new QueryClient({
@@ -53,6 +54,7 @@ function Gate() {
           <Route path="/" element={<Now />} />
           <Route path="/inbox" element={<Inbox />} />
           <Route path="/today" element={<Today />} />
+          <Route path="/tasks" element={<Tasks />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>

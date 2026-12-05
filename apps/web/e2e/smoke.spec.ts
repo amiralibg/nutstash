@@ -120,11 +120,14 @@ test("bottom navigation reaches every screen", async ({ page }) => {
     route.fulfill({ json: { task: null, reasons: [], plannedLeft: 0, energy: null } }),
   );
   await page.route("**/api/today", (route) => route.fulfill({ json: { picks: [], energy: null } }));
+  await page.route("**/api/items", (route) =>
+    route.fulfill({ json: { items: [], areas: [], projects: [] } }),
+  );
   await page.route("**/api/projects", (route) =>
     route.fulfill({ json: { projects: [], areas: [] } }),
   );
   await page.goto("/");
-  for (const name of ["Today", "Projects", "Settings"]) {
+  for (const name of ["Today", "Tasks", "Projects", "Settings"]) {
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name }).click();
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   }
@@ -144,13 +147,13 @@ test("focus rings show for the keyboard only, and fields never get one", async (
       .first()
       .evaluate((el) => getComputedStyle(el).outlineStyle);
 
-  const picks = page.getByRole("combobox", { name: "Tasks per day" });
-  await expect(picks).toHaveText("3");
-  await picks.click();
-  expect(await outline("#picks")).toBe("none");
-  await expect(page.getByRole("option")).toHaveCount(10);
+  await expect(page.locator("#picks")).toHaveValue("3");
   const patch = page.waitForRequest((req) => req.method() === "PATCH");
-  await page.getByRole("option", { name: "5" }).click();
+  const more = page.getByRole("button", { name: "One more task per day" });
+  await more.click();
+  await more.click();
+  await expect(page.locator("#picks")).toHaveValue("5");
+  expect(await outline("#picks")).toBe("none");
   expect((await patch).postDataJSON()).toEqual({ dailyPicks: 5 });
 
   await page.locator("#morningAt").focus();
@@ -165,4 +168,38 @@ test("focus rings show for the keyboard only, and fields never get one", async (
   await page.keyboard.press("Tab");
   await expect(save).toBeFocused();
   expect(await save.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+});
+
+test("Tasks adds a task and edits one", async ({ page }) => {
+  await signedIn(page);
+  const areas = [
+    { id: 1, name: "Inbox", emoji: "📥" },
+    { id: 2, name: "Work", emoji: "💼" },
+  ];
+  const item = { ...task(), confirmed: true, snoozedUntil: null, doneAt: null };
+  await page.route("**/api/items", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 201, json: { ...item, id: 8, title: "Call mom" } })
+      : route.fulfill({ json: { items: [item], areas, projects: [] } }),
+  );
+  await page.route("**/api/items/7", (route) =>
+    route.fulfill({ json: { ...item, title: "Fix the flaky billing test" } }),
+  );
+
+  await page.goto("/tasks");
+  await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
+
+  const created = page.waitForRequest(
+    (r) => r.url().endsWith("/api/items") && r.method() === "POST",
+  );
+  await page.getByLabel("Add a task").fill("Call mom tomorrow");
+  await page.getByLabel("Add a task").press("Enter");
+  expect((await created).postDataJSON()).toEqual({ text: "Call mom tomorrow" });
+
+  await page.getByRole("button", { name: /^Fix the flaky test in billing/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit task" });
+  await dialog.getByLabel("Task").fill("Fix the flaky billing test");
+  const patched = page.waitForRequest((r) => r.method() === "PATCH");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  expect((await patched).postDataJSON()).toEqual({ title: "Fix the flaky billing test" });
 });

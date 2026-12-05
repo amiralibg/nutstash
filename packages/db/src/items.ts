@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Db } from "./client.js";
 import { areas, items, projects, type SourceRef } from "./schema.js";
 
@@ -168,9 +168,46 @@ export async function listUnconfirmed(db: Db, userId: number): Promise<Item[]> {
 export type ItemPatch = Partial<
   Pick<
     Item,
-    "title" | "areaId" | "projectId" | "estimateMin" | "energy" | "confirmed" | "firstStep"
+    | "title"
+    | "areaId"
+    | "projectId"
+    | "estimateMin"
+    | "energy"
+    | "confirmed"
+    | "firstStep"
+    | "dueAt"
+    | "dueKind"
   >
 >;
+
+/** Every open item, snoozed ones included: what the Tasks screen manages. Due first. */
+export async function listOpenItems(db: Db, userId: number): Promise<Item[]> {
+  return db
+    .select()
+    .from(items)
+    .where(and(eq(items.userId, userId), inArray(items.status, ["inbox", "next", "doing"])))
+    .orderBy(sql`${items.dueAt} asc nulls last`, desc(items.createdAt));
+}
+
+/** Recently finished items, newest first. */
+export async function listDoneItems(db: Db, userId: number, limit = 100): Promise<Item[]> {
+  return db
+    .select()
+    .from(items)
+    .where(and(eq(items.userId, userId), eq(items.status, "done")))
+    .orderBy(desc(items.doneAt))
+    .limit(limit);
+}
+
+/** Undo a Done or a Let go: the item is open again. */
+export async function reopenItem(db: Db, userId: number, itemId: number) {
+  const [item] = await db
+    .update(items)
+    .set({ status: "next", doneAt: null, snoozedUntil: null })
+    .where(and(eq(items.id, itemId), eq(items.userId, userId)))
+    .returning();
+  return item;
+}
 
 export async function patchItem(db: Db, userId: number, itemId: number, patch: ItemPatch) {
   const [item] = await db
