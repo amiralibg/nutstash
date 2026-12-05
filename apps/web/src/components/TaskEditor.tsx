@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDue, fromZonedInput, toZonedInput } from "../lib/format.js";
-import { useAccept, usePatchItem } from "../lib/inbox.js";
+import { useAccept, usePatchItem, useTodayAction } from "../lib/inbox.js";
 import { useMe } from "../lib/session.js";
 import { useDelete, useDone, useDrop, useReopen, useSnooze } from "../lib/tasks.js";
 import { DatePicker, type DateValue } from "./DatePicker.js";
@@ -42,9 +42,12 @@ export function TaskEditor({
   task,
   data,
   onDone,
+  planned = false,
 }: {
   task: Task;
   data: ItemsResponse;
+  /** In today's plan: offers "Not today", which swaps it for the next best task. */
+  planned?: boolean;
   /** Called after an action that takes the task off the list (done, snoozed, deleted). */
   onDone?: () => void;
 }) {
@@ -53,6 +56,7 @@ export function TaskEditor({
   const toast = useToast();
   const patch = usePatchItem();
   const accept = useAccept();
+  const swap = useTodayAction();
   const done = useDone();
   const drop = useDrop();
   const snooze = useSnooze();
@@ -297,6 +301,21 @@ export function TaskEditor({
               {t("now.letGo")}
             </Button>
           </div>
+        )}
+        {planned && !finished && (
+          <Button
+            variant="quiet"
+            className="self-center"
+            disabled={swap.isPending}
+            onClick={() =>
+              swap.mutate(
+                { kind: "swap", id: task.id },
+                { onSuccess: () => toast(t("tasks.notTodayDone")) },
+              )
+            }
+          >
+            🔄 {t("tasks.notToday")}
+          </Button>
         )}
         {!finished && (
           <Button variant="quiet" className="self-center" onClick={() => setSplitting(true)}>

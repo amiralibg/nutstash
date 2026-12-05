@@ -13,10 +13,20 @@ type Props = {
   /** `field` sits in a form row with a border; `inline` is bare text at the end of a settings row. */
   variant?: "field" | "inline";
   className?: string;
+  /** Shown while nothing is chosen. */
+  placeholder?: string;
 };
 
 /** The app's dropdown. Radix handles keyboard, typeahead, focus and the screen-reader roles. */
-export function Select({ id, value, options, onChange, variant = "field", className }: Props) {
+export function Select({
+  id,
+  value,
+  options,
+  onChange,
+  variant = "field",
+  className,
+  placeholder,
+}: Props) {
   // Inside a modal <dialog> everything outside it is inert, so the menu renders in the dialog.
   const [container, setContainer] = useState<HTMLElement | null>(null);
   return (
@@ -33,7 +43,7 @@ export function Select({ id, value, options, onChange, variant = "field", classN
         )}
       >
         <span className="min-w-0 flex-1 truncate">
-          <RSelect.Value />
+          <RSelect.Value placeholder={placeholder} />
         </span>
         <RSelect.Icon className="shrink-0 text-ink-3 transition-transform duration-150 group-data-[state=open]:rotate-180">
           <ChevronDown aria-hidden size={16} strokeWidth={1.8} />
