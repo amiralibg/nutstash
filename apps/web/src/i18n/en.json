@@ -2,13 +2,27 @@
   "nav": {
     "now": "Now",
     "inbox": "Inbox",
-    "today": "Today",
-    "tasks": "Tasks",
     "projects": "Projects",
     "settings": "Settings",
     "newTask": "New task"
   },
   "skip": "Skip to content",
+  "date": {
+    "none": "No date",
+    "clear": "Remove the date",
+    "quick": {
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "weekend": "This weekend",
+      "nextWeek": "Next week"
+    },
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "time": "Time",
+    "addTime": "Add a time",
+    "removeTime": "No time",
+    "done": "Done"
+  },
   "login": {
     "title": "Your second brain, on Telegram",
     "body": "Sign in with the Telegram account you use with the bot.",
@@ -109,7 +123,10 @@
     "noFirstStep": "Not set",
     "emptyTitle": "Nothing to sort",
     "emptyBody": "New captures land here until you confirm where they go. Everything's sorted right now.",
-    "error": "Couldn't load the inbox."
+    "error": "Couldn't load the inbox.",
+    "today": "Today",
+    "todayEmpty": "Nothing planned. Add a task, then Re-plan.",
+    "toSortTitle": "To sort"
   },
   "today": {
     "title": "Today",
@@ -174,7 +191,9 @@
     "reopened": "Back on your list",
     "delete": "Delete",
     "deleteConfirm": "Tap again to delete for good",
-    "deleted": "Deleted"
+    "deleted": "Deleted",
+    "guessNote": "Not sorted yet. The area is a guess.",
+    "looksRight": "Looks right"
   },
   "projects": {
     "title": "Projects",

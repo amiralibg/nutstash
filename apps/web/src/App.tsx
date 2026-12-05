@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { Shell } from "./components/Shell.js";
 import i18n from "./i18n/index.js";
@@ -12,8 +12,6 @@ import { Login } from "./pages/Login.js";
 import { Now } from "./pages/Now.js";
 import { Projects } from "./pages/Projects.js";
 import { Settings } from "./pages/Settings.js";
-import { Tasks } from "./pages/Tasks.js";
-import { Today } from "./pages/Today.js";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: true, retry: 1 } },
@@ -53,8 +51,9 @@ function Gate() {
         <Routes>
           <Route path="/" element={<Now />} />
           <Route path="/inbox" element={<Inbox />} />
-          <Route path="/today" element={<Today />} />
-          <Route path="/tasks" element={<Tasks />} />
+          {/* Today and Tasks live inside the Inbox now; keep old links working. */}
+          <Route path="/today" element={<Navigate to="/inbox" replace />} />
+          <Route path="/tasks" element={<Navigate to="/inbox" replace />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>

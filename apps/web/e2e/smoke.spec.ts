@@ -89,31 +89,6 @@ test("Now shows one task and completes it", async ({ page }) => {
   await expect(page.getByText("Nothing waiting right now")).toBeVisible();
 });
 
-test("Inbox files the selected item with a number key", async ({ page }) => {
-  await signedIn(page);
-  await page.route("**/api/inbox", (route) =>
-    route.fulfill({
-      json: {
-        items: [task({ area: { id: 1, name: "Inbox", emoji: "📥" } })],
-        areas: [
-          { id: 1, name: "Inbox", emoji: "📥" },
-          { id: 2, name: "Work", emoji: "💼" },
-        ],
-        projects: [],
-      },
-    }),
-  );
-  const patch = page.waitForRequest(
-    (req) => req.url().endsWith("/api/items/7") && req.method() === "PATCH",
-  );
-  await page.route("**/api/items/7", (route) => route.fulfill({ json: task({ confirmed: true }) }));
-
-  await page.goto("/inbox");
-  await expect(page.getByRole("heading", { name: "Sort later, not now" })).toBeVisible();
-  await page.keyboard.press("2");
-  expect((await patch).postDataJSON()).toEqual({ areaId: 2 });
-});
-
 test("bottom navigation reaches every screen", async ({ page }) => {
   await signedIn(page);
   await page.route("**/api/now", (route) =>
@@ -127,7 +102,7 @@ test("bottom navigation reaches every screen", async ({ page }) => {
     route.fulfill({ json: { projects: [], areas: [] } }),
   );
   await page.goto("/");
-  for (const name of ["Today", "Tasks", "Projects", "Settings"]) {
+  for (const name of ["Inbox", "Projects", "Settings"]) {
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name }).click();
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   }
@@ -170,7 +145,7 @@ test("focus rings show for the keyboard only, and fields never get one", async (
   expect(await save.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
 });
 
-test("Tasks adds a task and edits one", async ({ page }) => {
+test("Inbox adds a task and edits one", async ({ page }) => {
   await signedIn(page);
   const areas = [
     { id: 1, name: "Inbox", emoji: "📥" },
@@ -186,8 +161,9 @@ test("Tasks adds a task and edits one", async ({ page }) => {
     route.fulfill({ json: { ...item, title: "Fix the flaky billing test" } }),
   );
 
-  await page.goto("/tasks");
-  await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
+  await page.route("**/api/today", (route) => route.fulfill({ json: { picks: [], energy: null } }));
+  await page.goto("/inbox");
+  await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
 
   const created = page.waitForRequest(
     (r) => r.url().endsWith("/api/items") && r.method() === "POST",
@@ -202,4 +178,14 @@ test("Tasks adds a task and edits one", async ({ page }) => {
   const patched = page.waitForRequest((r) => r.method() === "PATCH");
   await dialog.getByRole("button", { name: "Save changes" }).click();
   expect((await patched).postDataJSON()).toEqual({ title: "Fix the flaky billing test" });
+
+  // A date without a time is stored as the end of that day (23:59 in the user's timezone).
+  await dialog.getByLabel("Date", { exact: true }).click();
+  await dialog.getByRole("button", { name: "Tomorrow" }).click();
+  await expect(dialog.getByLabel("Date", { exact: true })).toHaveText("Tomorrow");
+  const dated = page.waitForRequest((r) => r.method() === "PATCH");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  const body = (await dated).postDataJSON();
+  expect(body.dueAt).toMatch(/T23:59:00\.000Z$/);
+  expect(body.dueKind).toBe("soft");
 });

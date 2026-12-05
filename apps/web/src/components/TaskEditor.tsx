@@ -3,9 +3,10 @@ import clsx from "clsx";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDue, fromZonedInput, toZonedInput } from "../lib/format.js";
-import { usePatchItem } from "../lib/inbox.js";
+import { useAccept, usePatchItem } from "../lib/inbox.js";
 import { useMe } from "../lib/session.js";
 import { useDelete, useDone, useDrop, useReopen, useSnooze } from "../lib/tasks.js";
+import { DatePicker, type DateValue } from "./DatePicker.js";
 import { Select } from "./Select.js";
 import { useToast } from "./Toast.js";
 import { Button } from "./ui.js";
@@ -13,6 +14,8 @@ import { Button } from "./ui.js";
 const ENERGY = ["low", "med", "high"] as const;
 const SNOOZE: SnoozeOption[] = ["1h", "tonight", "tomorrow", "week"];
 const NONE = "none";
+/** A date with no time is stored at 23:59 local, like the bot does, and shown without a clock. */
+const DAY_ONLY = "23:59";
 
 const field =
   "min-h-11 w-full rounded-card border border-line bg-canvas px-3 text-body placeholder:text-ink-3";
@@ -48,6 +51,7 @@ export function TaskEditor({
   const me = useMe().data!;
   const toast = useToast();
   const patch = usePatchItem();
+  const accept = useAccept();
   const done = useDone();
   const drop = useDrop();
   const snooze = useSnooze();
@@ -59,7 +63,11 @@ export function TaskEditor({
   const [projectId, setProjectId] = useState<number | null>(task.project?.id ?? null);
   const [estimate, setEstimate] = useState(task.estimateMin ? String(task.estimateMin) : "");
   const [energy, setEnergy] = useState(task.energy);
-  const [due, setDue] = useState(task.dueAt ? toZonedInput(task.dueAt, me.timezone) : "");
+  const [due, setDue] = useState<DateValue | null>(() => {
+    if (!task.dueAt) return null;
+    const [date, time] = toZonedInput(task.dueAt, me.timezone).split("T") as [string, string];
+    return { date, time: time === DAY_ONLY ? null : time };
+  });
   const [dueKind, setDueKind] = useState(task.dueKind ?? "soft");
   const [firstStep, setFirstStep] = useState(task.firstStep ?? "");
   const [snoozing, setSnoozing] = useState(false);
@@ -77,7 +85,7 @@ export function TaskEditor({
   const minutes = estimate ? Number(estimate) : null;
   if (minutes !== task.estimateMin) changes.estimateMin = minutes && minutes > 0 ? minutes : null;
   if (energy !== task.energy) changes.energy = energy;
-  const dueIso = due ? fromZonedInput(due, me.timezone) : null;
+  const dueIso = due ? fromZonedInput(`${due.date}T${due.time ?? DAY_ONLY}`, me.timezone) : null;
   if (dueIso !== task.dueAt) changes.dueAt = dueIso;
   if (dueIso && dueKind !== task.dueKind) changes.dueKind = dueKind;
   if ((firstStep.trim() || null) !== task.firstStep) changes.firstStep = firstStep.trim() || null;
@@ -100,6 +108,18 @@ export function TaskEditor({
         if (dirty) save();
       }}
     >
+      {!task.confirmed && !finished && (
+        <div className="flex items-center justify-between gap-3 rounded-card bg-accent-soft px-3.5 py-2.5">
+          <p className="text-ui text-pretty">{t("tasks.guessNote")}</p>
+          <Button
+            className="min-h-9 shrink-0 border-ink/20"
+            disabled={accept.isPending}
+            onClick={() => accept.mutate(task.id)}
+          >
+            {t("tasks.looksRight")}
+          </Button>
+        </div>
+      )}
       <Row id={`title-${task.id}`} text={t("tasks.title")}>
         <textarea
           id={`title-${task.id}`}
@@ -150,22 +170,14 @@ export function TaskEditor({
         />
       </Row>
 
-      <div className="grid grid-cols-[1fr_auto] items-end gap-3">
-        <Row id={`due-${task.id}`} text={t("tasks.due")}>
-          <input
-            id={`due-${task.id}`}
-            type="datetime-local"
-            value={due}
-            onChange={(e) => setDue(e.target.value)}
-            className={clsx(field, "tabular-nums", !due && "text-ink-3")}
-          />
-        </Row>
-        {due && (
-          <Button variant="quiet" className="px-2" onClick={() => setDue("")}>
-            {t("tasks.clear")}
-          </Button>
-        )}
-      </div>
+      <Row id={`due-${task.id}`} text={t("tasks.due")}>
+        <DatePicker
+          id={`due-${task.id}`}
+          value={due}
+          onChange={setDue}
+          today={toZonedInput(new Date().toISOString(), me.timezone).slice(0, 10)}
+        />
+      </Row>
       {due && (
         <div role="group" aria-label={t("tasks.dueKind")} className="-mt-2 flex gap-1.5">
           {(["soft", "deadline"] as const).map((kind) => (

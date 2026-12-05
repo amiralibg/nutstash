@@ -45,33 +45,46 @@ const item = (id: number, title: string) => ({
   parent: null,
 });
 
-test("desktop uses a side nav and a two-pane inbox", async ({ page }) => {
+test("desktop: side nav, one Inbox with today on top, keyboard triage", async ({ page }) => {
+  const sorted = { ...item(9, "Plan the offsite"), confirmed: true, area: areas[1] };
+  const pick = { ...item(5, "Send the invoice"), confirmed: true, area: areas[1] };
+  const inbox = [item(7, "Call the dentist"), item(8, "Renew passport")];
   await page.route("https://telegram.org/**", (route) => route.fulfill({ body: "" }));
   await page.route("**/api/me", (route) => route.fulfill({ json: me }));
-  await page.route("**/api/today", (route) => route.fulfill({ json: { picks: [], energy: null } }));
-  await page.route("**/api/inbox", (route) =>
-    route.fulfill({
-      json: {
-        items: [item(7, "Call the dentist"), item(8, "Renew passport")],
-        areas,
-        projects: [],
-      },
-    }),
+  await page.route("**/api/today", (route) =>
+    route.fulfill({ json: { picks: [pick], energy: null } }),
   );
-  const accept = page.waitForRequest((req) => req.url().includes("/api/items/8"));
-  await page.route("**/api/items/8/**", (route) => route.fulfill({ json: item(8, "x") }));
+  await page.route("**/api/inbox", (route) =>
+    route.fulfill({ json: { items: inbox, areas, projects: [] } }),
+  );
+  await page.route("**/api/items", (route) =>
+    route.fulfill({ json: { items: [pick, ...inbox, sorted], areas, projects: [] } }),
+  );
+  await page.route("**/api/items/8/accept", (route) => route.fulfill({ json: item(8, "x") }));
   await page.route("**/api/items/8", (route) => route.fulfill({ json: item(8, "x") }));
 
   await page.goto("/inbox");
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(nav.getByRole("link", { name: /Inbox/ })).toHaveAttribute("aria-current", "page");
-  await expect(nav.getByText("2", { exact: true })).toBeVisible();
+  await expect(nav.getByRole("link")).toHaveText(["Now", "Inbox2", "Projects", "Settings"]);
 
-  // The detail pane follows the keyboard selection.
-  await expect(page.getByRole("heading", { level: 2, name: "Call the dentist" })).toBeVisible();
+  // Sections in order: Today, To sort, then areas.
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    /^Today/,
+    "To sort",
+    "💼 Work",
+  ]);
+
+  const title = page.getByRole("complementary", { name: "Edit task" }).getByLabel("Task");
   await page.keyboard.press("j");
-  await expect(page.getByRole("heading", { level: 2, name: "Renew passport" })).toBeVisible();
-  await expect(page.getByText("2 of 2")).toBeVisible();
+  await expect(title).toHaveValue("Send the invoice");
+  await page.keyboard.press("j");
+  await page.keyboard.press("j");
+  await expect(title).toHaveValue("Renew passport");
+
+  const filed = page.waitForRequest((r) => r.method() === "PATCH");
+  await page.keyboard.press("2");
+  expect((await filed).postDataJSON()).toEqual({ areaId: 2 });
+  const accepted = page.waitForRequest((r) => r.url().endsWith("/api/items/8/accept"));
   await page.keyboard.press("Enter");
-  await accept;
+  await accepted;
 });
