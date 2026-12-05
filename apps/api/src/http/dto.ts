@@ -26,6 +26,8 @@ export async function toTask(db: Db, userId: number, item: Item): Promise<Task> 
     sourceFrom: item.sourceRef?.fromName ?? null,
     aiSuggested: Boolean(item.aiSuggestion),
     createdAt: item.createdAt.toISOString(),
+    snoozedUntil: item.snoozedUntil?.toISOString() ?? null,
+    doneAt: item.doneAt?.toISOString() ?? null,
     area: area ? { id: area.id, name: area.name, emoji: area.emoji } : null,
     project: project ? { id: project.id, name: project.name } : null,
     parent: parent ? { id: parent.id, title: parent.title } : null,

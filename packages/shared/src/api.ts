@@ -26,6 +26,8 @@ export const taskSchema = z.object({
   sourceFrom: z.string().nullable(),
   aiSuggested: z.boolean(),
   createdAt: z.string(),
+  snoozedUntil: z.string().nullable(),
+  doneAt: z.string().nullable(),
   area: areaRefSchema.nullable(),
   project: projectRefSchema.nullable(),
   parent: z.object({ id: z.number(), title: z.string() }).nullable(),
@@ -76,6 +78,10 @@ export const inboxSchema = z.object({
 });
 export type InboxResponse = z.infer<typeof inboxSchema>;
 
+/** The Tasks screen: every open item (or recent done ones), with what's needed to edit them. */
+export const itemsSchema = inboxSchema;
+export type ItemsResponse = InboxResponse;
+
 export const itemPatchSchema = z
   .object({
     title: z.string().trim().min(1).max(500),
@@ -84,6 +90,9 @@ export const itemPatchSchema = z
     estimateMin: z.number().int().min(1).max(1440).nullable(),
     energy: energySchema.nullable(),
     confirmed: z.boolean(),
+    firstStep: z.string().trim().max(300).nullable(),
+    dueAt: z.iso.datetime({ offset: true }).nullable(),
+    dueKind: z.enum(["soft", "deadline"]).nullable(),
   })
   .partial();
 export type ItemPatchInput = z.infer<typeof itemPatchSchema>;

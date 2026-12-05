@@ -1,8 +1,8 @@
 import clsx from "clsx";
-import { CalendarDays, CircleDot, Folder, Inbox, Settings } from "lucide-react";
+import { CalendarDays, CircleDot, Folder, Inbox, ListChecks, Plus, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink } from "react-router";
+import { Link, NavLink } from "react-router";
 import { useInbox, useToday } from "../lib/inbox.js";
 import { useDesktop } from "../lib/layout.js";
 import { useTelegramBackButton } from "../lib/miniapp.js";
@@ -11,6 +11,7 @@ const TABS = [
   { to: "/", key: "now", Icon: CircleDot },
   { to: "/inbox", key: "inbox", Icon: Inbox },
   { to: "/today", key: "today", Icon: CalendarDays },
+  { to: "/tasks", key: "tasks", Icon: ListChecks },
   { to: "/projects", key: "projects", Icon: Folder },
   { to: "/settings", key: "settings", Icon: Settings },
 ] as const;
@@ -34,7 +35,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {!desktop && (
         <nav
           aria-label="Main"
-          className="safe-bottom sticky bottom-0 grid grid-cols-5 border-t border-line bg-canvas/95 px-1 pt-2 backdrop-blur"
+          className="safe-bottom sticky bottom-0 grid grid-cols-6 border-t border-line bg-canvas/95 px-1 pt-2 backdrop-blur"
         >
           {TABS.map(({ to, key, Icon }) => (
             <NavLink
@@ -77,6 +78,13 @@ function SideNav() {
         <img src="/favicon.svg" alt="" width={26} height={26} />
         <span className="text-[1.0625rem] font-semibold tracking-tight">nutstash</span>
       </div>
+      <Link
+        to="/tasks#new"
+        className="mb-4 flex min-h-10 items-center gap-2.5 rounded-card border border-line px-3 text-ui font-medium transition-colors duration-150 hover:bg-tint"
+      >
+        <Plus aria-hidden size={16} strokeWidth={1.8} />
+        {t("nav.newTask")}
+      </Link>
       <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5">
         {TABS.map(({ to, key, Icon }) => (
           <NavLink

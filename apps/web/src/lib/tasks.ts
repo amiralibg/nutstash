@@ -1,4 +1,4 @@
-import type { NowResponse, SnoozeOption, Task } from "@nutstash/shared";
+import type { ItemsResponse, NowResponse, SnoozeOption, Task } from "@nutstash/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api.js";
 
@@ -15,6 +15,7 @@ function useTaskMutation<V, R>(fn: (vars: V) => Promise<R>) {
       void client.invalidateQueries({ queryKey: ["now"] });
       void client.invalidateQueries({ queryKey: ["today"] });
       void client.invalidateQueries({ queryKey: ["inbox"] });
+      void client.invalidateQueries({ queryKey: ["items"] });
     },
   });
 }
@@ -48,3 +49,15 @@ export const useFirstStep = () =>
   );
 export const suggestSteps = (id: number) =>
   api<{ steps: string[] }>(`/items/${id}/split/suggest`, { method: "POST" });
+
+export const useReopen = () =>
+  useTaskMutation((id: number) => api<Task>(`/items/${id}/reopen`, { method: "POST" }));
+export const useDelete = () =>
+  useTaskMutation((id: number) => api<{ ok: true }>(`/items/${id}`, { method: "DELETE" }));
+
+export type ItemsView = "open" | "done";
+export const useItems = (view: ItemsView) =>
+  useQuery({
+    queryKey: ["items", view],
+    queryFn: () => api<ItemsResponse>(view === "done" ? "/items?view=done" : "/items"),
+  });

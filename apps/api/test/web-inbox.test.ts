@@ -116,3 +116,48 @@ describe("today", () => {
     expect(low.body.energy).toBe("low");
   });
 });
+
+describe("tasks screen", () => {
+  it("lists open items, edits dates and first steps, and finishes them", async () => {
+    const cookie = await login(ALLOWED[0]!);
+    const item = await call(cookie, "POST", "/items", { text: "book the train tickets" });
+    const id = item.body.id;
+
+    const open = await call(cookie, "GET", "/items");
+    expect(open.body.items.map((i: { id: number }) => i.id)).toContain(id);
+    expect(open.body.areas.length).toBeGreaterThan(0);
+
+    const edited = await call(cookie, "PATCH", `/items/${id}`, {
+      title: "Book train tickets to Berlin",
+      firstStep: "Open the DB app",
+      dueAt: "2026-12-10T09:00:00.000Z",
+    });
+    expect(edited.body).toMatchObject({
+      title: "Book train tickets to Berlin",
+      firstStep: "Open the DB app",
+      dueAt: "2026-12-10T09:00:00.000Z",
+      dueKind: "soft",
+    });
+    const cleared = await call(cookie, "PATCH", `/items/${id}`, { dueAt: null, firstStep: "" });
+    expect(cleared.body).toMatchObject({ dueAt: null, dueKind: null, firstStep: null });
+
+    await call(cookie, "POST", `/items/${id}/done`);
+    const done = await call(cookie, "GET", "/items?view=done");
+    expect(done.body.items[0]).toMatchObject({ id, status: "done" });
+    expect(
+      (await call(cookie, "GET", "/items")).body.items.map((i: { id: number }) => i.id),
+    ).not.toContain(id);
+
+    const reopened = await call(cookie, "POST", `/items/${id}/reopen`);
+    expect(reopened.body).toMatchObject({ status: "next", doneAt: null });
+  });
+
+  it("deletes only the user's own items", async () => {
+    const mine = await login(ALLOWED[0]!);
+    const theirs = await login(ALLOWED[1]!);
+    const item = await call(mine, "POST", "/items", { text: "typo item" });
+    expect((await call(theirs, "DELETE", `/items/${item.body.id}`)).status).toBe(404);
+    expect((await call(mine, "DELETE", `/items/${item.body.id}`)).status).toBe(200);
+    expect((await call(mine, "DELETE", `/items/${item.body.id}`)).status).toBe(404);
+  });
+});

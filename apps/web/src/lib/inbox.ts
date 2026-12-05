@@ -8,7 +8,8 @@ export const useInbox = () =>
 function useRefresh() {
   const client = useQueryClient();
   return () => {
-    for (const key of ["inbox", "now", "today"]) void client.invalidateQueries({ queryKey: [key] });
+    for (const key of ["inbox", "now", "today", "items"])
+      void client.invalidateQueries({ queryKey: [key] });
   };
 }
 

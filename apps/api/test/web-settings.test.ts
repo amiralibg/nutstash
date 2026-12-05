@@ -86,8 +86,8 @@ describe("settings", () => {
     );
     expect((await t.call(cookie, "PATCH", "/me", { timezone: "Mars/Base" })).status).toBe(400);
     expect((await t.call(cookie, "PATCH", "/me", { timezone: "UTC" })).status).toBe(200);
-    expect((await t.call(cookie, "PATCH", "/me", { dailyPicks: 10 })).status).toBe(200);
-    expect((await t.call(cookie, "PATCH", "/me", { dailyPicks: 11 })).status).toBe(400);
+    expect((await t.call(cookie, "PATCH", "/me", { dailyPicks: 50 })).status).toBe(200);
+    expect((await t.call(cookie, "PATCH", "/me", { dailyPicks: 51 })).status).toBe(400);
     expect((await t.call(cookie, "PATCH", "/me", { dailyPicks: 0 })).status).toBe(400);
   });
 

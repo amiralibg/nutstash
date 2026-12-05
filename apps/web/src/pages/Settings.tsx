@@ -2,7 +2,8 @@ import type { Me, ProjectsResponse } from "@nutstash/shared";
 // The subpath keeps zod and the triage code out of the web bundle.
 import { MAX_DAILY_PICKS } from "@nutstash/shared/limits";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { Minus, Plus } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Select } from "../components/Select.js";
 import { useToast } from "../components/Toast.js";
@@ -18,10 +19,56 @@ const ZONES = ["UTC", ...Intl.supportedValuesOf("timeZone")].map((z) => ({
   value: z,
   label: z.replace(/_/g, " "),
 }));
-const PICKS = Array.from({ length: MAX_DAILY_PICKS }, (_, i) => ({
-  value: String(i + 1),
-  label: String(i + 1),
-}));
+
+/** − n +, saved a moment after the last change so tapping + five times saves once. */
+function PicksStepper({ value, onSave }: { value: number; onSave: (n: number) => void }) {
+  const { t } = useTranslation();
+  const [n, setN] = useState(value);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const change = (next: number, delay = 600) => {
+    const clamped = Math.min(Math.max(Math.round(next) || 1, 1), MAX_DAILY_PICKS);
+    setN(clamped);
+    clearTimeout(timer.current);
+    if (clamped !== value) timer.current = setTimeout(() => onSave(clamped), delay);
+  };
+  const step =
+    "grid size-9 place-items-center rounded-pill border border-line text-ink-2 transition-colors duration-150 hover:bg-tint hover:text-ink disabled:opacity-40";
+  return (
+    <div className="flex items-center gap-1.5">
+      <button
+        type="button"
+        className={step}
+        aria-label={t("settings.picksLess")}
+        disabled={n <= 1}
+        onClick={() => change(n - 1)}
+      >
+        <Minus aria-hidden size={16} strokeWidth={1.8} />
+      </button>
+      <input
+        id="picks"
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={MAX_DAILY_PICKS}
+        value={n}
+        onChange={(e) => setN(Number(e.target.value))}
+        onBlur={(e) => change(Number(e.target.value), 0)}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        className="w-11 rounded-card bg-transparent py-1 text-center text-body tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+      />
+      <button
+        type="button"
+        className={step}
+        aria-label={t("settings.picksMore")}
+        disabled={n >= MAX_DAILY_PICKS}
+        onClick={() => change(n + 1)}
+      >
+        <Plus aria-hidden size={16} strokeWidth={1.8} />
+      </button>
+    </div>
+  );
+}
 
 function Section({ title, children, note }: { title: string; children: ReactNode; note?: string }) {
   return (
@@ -93,12 +140,10 @@ export function Settings() {
         {time("quietStart", t("settings.quietStart"))}
         {time("quietEnd", t("settings.quietEnd"))}
         <Field label={t("settings.picks")} htmlFor="picks">
-          <Select
-            id="picks"
-            variant="inline"
-            value={String(me.dailyPicks)}
-            options={PICKS}
-            onChange={(v) => set({ dailyPicks: Number(v) })}
+          <PicksStepper
+            key={me.dailyPicks}
+            value={me.dailyPicks}
+            onSave={(n) => set({ dailyPicks: n })}
           />
         </Field>
       </Section>
