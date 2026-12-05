@@ -125,7 +125,11 @@
     "error": "Couldn't load the inbox.",
     "today": "Today",
     "todayEmpty": "Nothing planned. Add a task, then Re-plan.",
-    "toSortTitle": "To sort"
+    "toSortTitle": "To sort",
+    "filter": "Filter",
+    "clearFilters": "Clear",
+    "applyFilters": "Show tasks",
+    "nothingPlanned": "nothing planned yet"
   },
   "today": {
     "title": "Today",
@@ -193,7 +197,10 @@
     "deleted": "Deleted",
     "guessNote": "Not sorted yet. The area is a guess.",
     "looksRight": "Looks right",
-    "split": "Too big? Split it into steps"
+    "split": "Too big? Split it into steps",
+    "notToday": "Not today: swap for something else",
+    "notTodayDone": "Swapped out of today",
+    "addPlaceholderHint": "e.g. Call mom tomorrow 5pm #life ~10m"
   },
   "projects": {
     "title": "Projects",

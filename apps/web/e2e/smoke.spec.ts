@@ -182,3 +182,34 @@ test("Inbox adds a task and edits one", async ({ page }) => {
   expect(body.dueAt).toMatch(/T23:59:00\.000Z$/);
   expect(body.dueKind).toBe("soft");
 });
+
+test("filters live in a sheet and leave the list grouped by area", async ({ page }) => {
+  await signedIn(page);
+  const areas = [
+    { id: 2, name: "Work", emoji: "💼" },
+    { id: 3, name: "Home", emoji: "🏠" },
+  ];
+  const base = { ...task(), confirmed: true, snoozedUntil: null, doneAt: null };
+  const items = [
+    { ...base, id: 1, title: "Ship the release", area: areas[0] },
+    { ...base, id: 2, title: "Water the plants", area: areas[1] },
+  ];
+  await page.route("**/api/today", (route) => route.fulfill({ json: { picks: [], energy: null } }));
+  await page.route("**/api/items", (route) =>
+    route.fulfill({ json: { items, areas, projects: [] } }),
+  );
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["💼 Work", "🏠 Home"]);
+
+  await page.getByRole("button", { name: "Filter" }).click();
+  const sheet = page.getByRole("dialog", { name: "Filter" });
+  await sheet.getByRole("button", { name: "🏠 Home" }).click();
+  await sheet.getByRole("button", { name: "Show tasks" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText("Water the plants")).toBeVisible();
+  await expect(page.getByText("Ship the release")).toBeHidden();
+
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByText("Ship the release")).toBeVisible();
+});

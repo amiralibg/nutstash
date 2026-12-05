@@ -67,17 +67,13 @@ test("desktop: side nav, one Inbox with today on top, keyboard triage", async ({
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link")).toHaveText(["Inbox2", "Projects", "Settings"]);
 
-  // Sections in order: Today, To sort, then areas.
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
-    /^Today/,
-    "To sort",
-    "💼 Work",
-  ]);
+  // Every task sits under its area; today's pick is marked and first in its area.
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["📥 Inbox", "💼 Work"]);
+  await expect(page.locator("#row-5")).toContainText("Today");
 
   const title = page.getByRole("complementary", { name: "Edit task" }).getByLabel("Task");
   await page.keyboard.press("j");
-  await expect(title).toHaveValue("Send the invoice");
-  await page.keyboard.press("j");
+  await expect(title).toHaveValue("Call the dentist");
   await page.keyboard.press("j");
   await expect(title).toHaveValue("Renew passport");
 
