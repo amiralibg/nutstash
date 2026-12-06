@@ -1,4 +1,4 @@
-import { getDayPlan, getItem, listCandidates, type Db, type Item } from "@nutstash/db";
+import { getDayPlan, getItem, listCandidates, type Db, type Item } from "@wisp/db";
 import {
   localDate,
   rankCandidates,
@@ -6,7 +6,7 @@ import {
   type Energy,
   type Reason,
   type Scored,
-} from "@nutstash/shared";
+} from "@wisp/shared";
 
 export type UserClock = { id: number; timezone: string; morningAt: string };
 

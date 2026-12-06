@@ -1,5 +1,5 @@
-import type { AiProvider, TriageSuggestion } from "@nutstash/ai";
-import { findArea, getItem, items, users } from "@nutstash/db";
+import type { AiProvider, TriageSuggestion } from "@wisp/ai";
+import { findArea, getItem, items, users } from "@wisp/db";
 import { desc, eq } from "drizzle-orm";
 import pino from "pino";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";

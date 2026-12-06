@@ -1,4 +1,4 @@
-import { getDayPlan, getItem, items, users } from "@nutstash/db";
+import { getDayPlan, getItem, items, users } from "@wisp/db";
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { nowCb } from "../src/bot/callbacks.js";

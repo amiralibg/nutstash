@@ -1,6 +1,6 @@
 {
-  "name": "Nutstash",
-  "short_name": "Nutstash",
+  "name": "Wisp",
+  "short_name": "Wisp",
   "description": "Throw thoughts at it. Get back one thing to do.",
   "start_url": "/",
   "display": "standalone",

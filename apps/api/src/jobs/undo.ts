@@ -1,4 +1,4 @@
-import { getItem, users } from "@nutstash/db";
+import { getItem, users } from "@wisp/db";
 import { eq } from "drizzle-orm";
 import { captureKeyboard, loadItemView } from "../bot/keyboards.js";
 import type { DropUndoJob } from "./queue.js";

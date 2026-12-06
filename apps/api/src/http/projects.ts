@@ -6,8 +6,8 @@ import {
   listProjectSummaries,
   projects,
   type ProjectSummary,
-} from "@nutstash/db";
-import { areaInputSchema, projectInputSchema, projectsSchema } from "@nutstash/shared";
+} from "@wisp/db";
+import { areaInputSchema, projectInputSchema, projectsSchema } from "@wisp/shared";
 import { and, eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { z } from "zod";

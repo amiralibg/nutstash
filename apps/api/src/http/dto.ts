@@ -1,5 +1,5 @@
-import { getArea, getItem, getProject, type Db, type Item } from "@nutstash/db";
-import type { Me, Task } from "@nutstash/shared";
+import { getArea, getItem, getProject, type Db, type Item } from "@wisp/db";
+import type { Me, Task } from "@wisp/shared";
 import type { User, WebDeps } from "./types.js";
 
 export async function toTask(db: Db, userId: number, item: Item): Promise<Task> {

@@ -1,4 +1,4 @@
-import type { ItemsResponse, Task } from "@nutstash/shared";
+import type { ItemsResponse, Task } from "@wisp/shared";
 import clsx from "clsx";
 import { Check, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";

@@ -1,4 +1,4 @@
-import { getArea, getProject, type Area, type Db, type Item, type Project } from "@nutstash/db";
+import { getArea, getProject, type Area, type Db, type Item, type Project } from "@wisp/db";
 import { InlineKeyboard } from "grammy";
 import { cb } from "./callbacks.js";
 import { formatDue, formatMinutes } from "../services/format.js";

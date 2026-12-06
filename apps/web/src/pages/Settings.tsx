@@ -1,6 +1,6 @@
-import type { Me, ProjectsResponse } from "@nutstash/shared";
+import type { Me, ProjectsResponse } from "@wisp/shared";
 // The subpath keeps zod and the triage code out of the web bundle.
-import { MAX_DAILY_PICKS } from "@nutstash/shared/limits";
+import { MAX_DAILY_PICKS } from "@wisp/shared/limits";
 import { useQueryClient } from "@tanstack/react-query";
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";

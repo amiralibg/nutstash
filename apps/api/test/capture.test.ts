@@ -1,4 +1,4 @@
-import { findArea, getItem, items, projects, users } from "@nutstash/db";
+import { findArea, getItem, items, projects, users } from "@wisp/db";
 import { desc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { cb } from "../src/bot/callbacks.js";

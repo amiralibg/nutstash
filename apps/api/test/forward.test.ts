@@ -1,4 +1,4 @@
-import { items, users } from "@nutstash/db";
+import { items, users } from "@wisp/db";
 import { desc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { originUrl } from "../src/bot/forward.js";

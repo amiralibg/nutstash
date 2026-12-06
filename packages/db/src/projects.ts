@@ -76,7 +76,7 @@ export async function exportUserData(db: Db, userId: number) {
     ]);
   const { pendingAction: _pending, ...profile } = user!;
   return {
-    format: "nutstash-export",
+    format: "wisp-export",
     version: 1,
     exportedAt: new Date().toISOString(),
     profile,

@@ -1,4 +1,4 @@
-import type { ItemPatchInput, ItemsResponse, SnoozeOption, Task } from "@nutstash/shared";
+import type { ItemPatchInput, ItemsResponse, SnoozeOption, Task } from "@wisp/shared";
 import clsx from "clsx";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";

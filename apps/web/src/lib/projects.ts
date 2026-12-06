@@ -1,4 +1,4 @@
-import type { Me, ProjectsResponse, SettingsInput } from "@nutstash/shared";
+import type { Me, ProjectsResponse, SettingsInput } from "@wisp/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api.js";
 

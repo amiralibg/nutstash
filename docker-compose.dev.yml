@@ -2,23 +2,23 @@
 # The apps run on the host with hot reload:
 #   docker compose -f docker-compose.dev.yml up -d
 #   pnpm dev
-name: nutstash-dev
+name: wisp-dev
 
 services:
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: nutstash
-      POSTGRES_PASSWORD: nutstash
-      POSTGRES_DB: nutstash
+      POSTGRES_USER: wisp
+      POSTGRES_PASSWORD: wisp
+      POSTGRES_DB: wisp
     ports:
       # Not 5432, so it does not collide with a Postgres installed on the host.
       - "127.0.0.1:${DEV_POSTGRES_PORT:-54329}:5432"
     volumes:
       - postgres-dev-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U nutstash -d nutstash"]
+      test: ["CMD-SHELL", "pg_isready -U wisp -d wisp"]
       interval: 5s
       timeout: 5s
       retries: 10

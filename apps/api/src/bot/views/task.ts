@@ -1,5 +1,5 @@
-import type { Area, Item, Project } from "@nutstash/db";
-import type { Reason } from "@nutstash/shared";
+import type { Area, Item, Project } from "@wisp/db";
+import type { Reason } from "@wisp/shared";
 import { InlineKeyboard } from "grammy";
 import { formatDue, formatMinutes } from "../../services/format.js";
 import { nowCb, SNOOZE_OPTIONS, type SnoozeOption } from "../callbacks.js";

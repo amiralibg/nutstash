@@ -1,4 +1,4 @@
-import { EnvError } from "@nutstash/shared";
+import { EnvError } from "@wisp/shared";
 import { PgBoss } from "pg-boss";
 import pino from "pino";
 import { loadEnv, type Env } from "./env.js";

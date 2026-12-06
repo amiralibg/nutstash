@@ -10,9 +10,9 @@ import {
   splitItem,
   startItem,
   items,
-} from "@nutstash/db";
+} from "@wisp/db";
 import { and, eq } from "drizzle-orm";
-import { doneSchema, energySchema, nowSchema, snoozeOptionSchema } from "@nutstash/shared";
+import { doneSchema, energySchema, nowSchema, snoozeOptionSchema } from "@wisp/shared";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { pickNext, snoozeUntil, today } from "../services/now.js";

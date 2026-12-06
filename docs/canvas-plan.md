@@ -13,21 +13,23 @@ Nutstash becomes **Wisp**: a freeform black canvas of loose text, tasks, ink and
 - v0.1.0 gets bug fixes only.
 - Strict TypeScript, no `any` in public APIs. Unit tests for `shared` and engine logic; Playwright for key flows and performance.
 
-## 2. Starting point (v0.1.0)
+## 2. Starting point (v0.1.x, re-checked 2026-12-06 at the rename)
 
-pnpm 12 + Turborepo, Node 26, TS 6 strict. `apps/api` is **Hono** + grammY + pg-boss worker. `apps/web` is Vite + React 19 + TanStack Query + react-router + Tailwind 4 + i18next (web panel and Telegram Mini App). `packages/db` (Drizzle/Postgres), `packages/shared` (hints, chrono dates, timezone helpers, classifier, scoring, zod API shapes), `packages/ai` (Anthropic / OpenAI-compatible / none). Telegram login → JWT cookie, `ALLOWED_TELEGRAM_IDS`. Docker images on GHCR, Dokploy on the VPS.
+pnpm 12 + Turborepo, Node 26, TS 6 strict. `apps/api` is **Hono** + grammY + pg-boss worker. `apps/web` is Vite + React 19 + TanStack Query + react-router 8 + Tailwind 4 + i18next + Radix Select/Popover, Inter (web panel and Telegram Mini App). `packages/db` (Drizzle/Postgres), `packages/shared` (capture hints, chrono dates, timezone helpers, classifier, `/now` scoring, zod API shapes), `packages/ai` (Anthropic / OpenAI-compatible / none). Telegram login → JWT cookie, `ALLOWED_TELEGRAM_IDS`. Docker images on GHCR (published on `v*` tags), Dokploy on the VPS.
 
-`main` moved on while this plan was written (#19 to #27: the Now screen was dropped and the list is home, a Tasks screen, one Inbox with today on top, a desktop layout, Radix selects and a near-black dark theme, an app icon and bot avatar). Re-check this section and section 4 against the current code at the start of the rename slice; the decisions in section 3 still stand.
+Web screens today: Login, **Inbox at `/`** (every task under its area, today's picks first, filters in a sheet, a task editor sheet with a custom date picker), Projects (list + "where I left off" notes), Settings (incl. JSON export). The Now and Today screens and the Tasks screen were folded into the Inbox (#24 to #27); `/inbox`, `/today`, `/tasks` redirect home. From 1024px a side nav replaces the bottom tabs. Dark theme is near black; dropdowns are the shared Radix `Select`. Brand: acorn icon in `docs/brand`, rendered by `apps/web/scripts/render-brand.mjs`.
 
 ## 3. Decisions
 
 ### Identity
-- **Rename everything to Wisp in the first slice**: repo (`amiralibg/wisp`), packages (`@wisp/*`), Docker images, env names where they say nutstash, docs, UI and bot strings. The Telegram bot *username* stays; its display name changes. Owner does by hand: rename the GitHub repo, the bot display name in @BotFather. The old GHCR image names get a final v0.1.x with a notice pointing to the new ones.
+
+- **Rename everything to Wisp in the first slice**: repo (`amiralibg/wisp`), packages (`@wisp/*`), Docker images, env names where they say nutstash, docs, UI and bot strings. The Telegram bot _username_ stays; its display name changes. Owner does by hand: rename the GitHub repo, the bot display name in @BotFather. The old GHCR image names get a final v0.1.x with a notice pointing to the new ones.
 - Wordmark **wisp** (lowercase); "Wisp" in running text.
 - New visuals in `brand/` (SVG sources, a script exports PNG/ICNS/ICO): app icons (macOS, Windows, Linux), PWA icons + maskable + Apple touch, favicon, menu bar template icon and tray icons, bot avatar, wordmark, GitHub social preview, README header, new canvas screenshots (end of Phase 3). **Show the owner several mark options before choosing.** Starting direction: a single freehand wisp stroke that thins to nothing (large sizes), with a dot-and-fading-trail variant for tiny sizes.
 - Domains checked 2026-12-06: `wisp.page` and `wispbrain.app` looked free; `wisp.app` and similar are taken. Not needed for self-hosting.
 
 ### Product
+
 - Open source, self-hostable, **multi-user** as today.
 - **Auth**: owner email + password from env (argon2id hash, rate-limited), same JWT cookie. Telegram login and the bot are optional, on when `TELEGRAM_BOT_TOKEN` is set. Desktop uses **device pairing** (Settings → Add a device shows a code → long-lived bearer token stored in the OS keychain).
 - **Telegram**: the bot is for **capture** plus `/now` (pocket brief from the same rule-based brief: the one thing, Now items with Done / +1h, later today, "N going quiet"), `/start` (timezone), `/help`, and a menu button that opens the canvas in the browser. **Mini App dropped.** Old commands `/today`, `/plan`, rituals, area/project buttons are retired.
@@ -51,6 +53,7 @@ pnpm 12 + Turborepo, Node 26, TS 6 strict. `apps/api` is **Hono** + grammY + pg-
 - **Colours**: black `#000`, faint dot grid, one accent periwinkle `#8d9aff`, "hot" a warm **amber/orange** (no red, kept from v0.1.0's "never red" rule). Geist everywhere. Glass panels (blur 34px, saturate 180%, hairline border, thin top highlight). No gradients, no coloured side borders, nothing on the canvas casts a shadow.
 
 ### Tech
+
 - Keep **Hono** (the brief said Express).
 - Keep Drizzle, pg-boss worker, `packages/ai`, timezone helpers and chrono-node from `shared`.
 - **Own engine** in `packages/canvas-core` and `packages/canvas-react`, strict boundaries (section 5). Snapping/alignment guides and keyboard navigation between items are built after Phase 2; performance structure and budgets are Phase 1.
@@ -61,11 +64,11 @@ pnpm 12 + Turborepo, Node 26, TS 6 strict. `apps/api` is **Hono** + grammY + pg-
 
 ## 4. Keep, migrate, drop
 
-**Keep**: monorepo tooling, CI/release workflows, Docker images and compose, backup script, Dokploy setup, Hono API, Drizzle and `migrate` service, pg-boss worker, `packages/ai`, timezone and date helpers, the web app's TanStack Query + fetch wrapper + session hooks + Settings + i18n + ErrorBoundary/Toast, bot capture.
+**Keep**: monorepo tooling, CI/release workflows, Docker images and compose, backup script, Dokploy setup, Hono API, Drizzle and `migrate` service, pg-boss worker, `packages/ai`, timezone and date helpers, the web app's TanStack Query + fetch wrapper + session hooks + Settings + i18n + ErrorBoundary/Toast + Radix `Select` + `Sheet`, bot capture.
 
 **Migrate**: `items`, `projects`, `project_notes`, `areas` → canvas (section 6).
 
-**Drop at v0.2.0**: Now/Inbox/Today/Projects pages, Mini App code, rituals (`day_plans`, `ritual_logs`), `/today` `/plan`, keyword classifier and `triage_words`, the old amber/Inter look. Old tables stay read-only for one release, then a migration drops them.
+**Drop at v0.2.0**: the Inbox and Projects pages with their task editor, split sheet and date picker, the side nav and bottom tabs, Mini App code, rituals (`day_plans`, `ritual_logs`), `/today` `/plan`, keyword classifier and `triage_words`, the old amber/Inter look and the acorn icon. Old tables stay read-only for one release, then a migration drops them.
 
 ## 5. Repository layout and boundaries
 
@@ -90,6 +93,7 @@ brand/                icon and wordmark sources + export script
 ## 6. Engine design
 
 ### Document (Yjs)
+
 ```
 Y.Doc
 ├─ meta: Y.Map    { schemaVersion, createdAt }
@@ -100,27 +104,32 @@ Y.Doc
 │      meta: Y.Map }     // owned by the host app, never read by the engine
 └─ app-owned top-level maps are allowed (Wisp: memory, archive, oneThing)
 ```
+
 - Ink strokes are items of the built-in `ink` type rendered in the SVG layer; points RDP-simplified, delta-encoded fixed-point in a `Uint8Array`.
 - Images: the doc holds only blob refs (`{ id, w, h, variants: [{ px, key }] }`); bytes in a `BlobStore` adapter (IndexedDB locally, `/api/blobs` on the server). Variants 256 / 1024 / original ≤ 2560px, decoded off the main thread.
 - Camera is not in the doc: in memory, persisted debounced to a `CameraStore` (localStorage default).
 
 ### Rendering, culling, LOD
+
 - One world layer, single `translate3d() scale()` written in rAF only when the camera changed. SVG ink layer + DOM item layer; items positioned with their own `translate3d`. Screen-space overlays (selection, marquee, guides, live stroke) outside the world.
 - `contain: layout paint style` on items; `content-visibility` where safe; `will-change` only on the world layer and the dragged item.
 - rbush index; visible set = viewport + 50 % margin; mount/unmount diffed in rAF batches capped at ~4 ms.
 - LOD by screen scale with hysteresis: `full` (≥ 0.5), `simple` (0.2–0.5: headings only, smallest image variant, no notes), `block` (< 0.2: engine-drawn rects, no item DOM).
 
 ### Item-type registry
+
 ```ts
 interface ItemType<D extends object, R = unknown> {
-  type: string; version: number;
-  schema: Validator<D>;                 // standard-schema compatible (zod works)
+  type: string;
+  version: number;
+  schema: Validator<D>; // standard-schema compatible (zod works)
   layer?: "dom" | "ink";
   create(init: Partial<D>): D;
   migrate?(data: unknown, fromVersion: number): D;
   bounds(item: ItemSnapshot<D>, measured?: Size): Box;
   measure?: "auto" | "none";
-  render: R; lod?: { simple?: R; block?: false };
+  render: R;
+  lod?: { simple?: R; block?: false };
   open?(ctx: ItemContext<D>): void;
   actions?: Record<string, (ctx: ItemContext<D>, arg?: unknown) => void>;
   hitTest?(item: ItemSnapshot<D>, p: Point, tolerance: number): boolean;
@@ -128,9 +137,11 @@ interface ItemType<D extends object, R = unknown> {
   clipboard?: { toText?(d: D): string; toHtml?(d: D): string };
 }
 ```
+
 Unknown types are kept untouched, skipped by rendering and indexing, reported once via `editor.on("unknownType")`.
 
 ### Editor API
+
 ```ts
 const editor = createEditor({ doc?, types, tools, persistence?, blobs?, camera? });
 editor.camera     // get, set, panBy, zoomAt, fit, animateTo, subscribe
@@ -145,41 +156,44 @@ editor.hitTest / screenToWorld / worldToScreen
 editor.on("change" | "unknownType" | "strokeCommit" | "itemCreate" | "itemDelete" | "hold", cb)
 editor.mount(el) / editor.destroy()
 ```
+
 App hooks: `strokeCommit` (Wisp decides closed loop → area), item `meta`, `decorate(id) → { opacity, filter, transform, className }` (fading, spotlight), an overlay slot beside items (notes), `hold` (long press 550ms → the one thing).
 
 ### Tools, input, undo, a11y
+
 - Tool = state machine definition (`idle → pointing → dragging | drawing | erasing | marquee | panning`). Core: Select, Draw, Erase, Pan. Shift+drag draws from any tool. Wisp adds Write and Task.
 - Pointer Events, `getCoalescedEvents()` for ink, pressure to perfect-freehand. In-house gestures (no @use-gesture): pinch, Safari gesture events, ctrl+wheel zoom at cursor, wheel pan, Alt+wheel resizes the item under the cursor, space/middle-drag pans.
 - `Y.UndoManager`, local origin only; one drag / marquee move / erase sweep = one step; typing grouped by 600ms pause.
 - Focusable items, visible focus, `role="application"` + `aria-roledescription="canvas"`, labels from item types, live region; `prefers-reduced-motion` respected.
 
 ### Budgets (acceptance criteria)
-| Budget | Measured by |
-| --- | --- |
+
+| Budget                                                              | Measured by                                                           |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | 60 fps (120 on ProMotion) pan/zoom with 5,000 items + 2,000 strokes | Playwright scripted pan/zoom, rAF probe + CDP tracing, p95 frame time |
-| Drag one item < 4 ms scripting/frame | Same harness during a drag |
-| Open 5,000 items from IndexedDB < 300 ms to first paint | Playground seeded y-indexeddb, `performance.mark` |
-| core + react < 40 KB gz excluding Yjs | `size-limit` in CI |
-| Zero React commits during pan/zoom | Profiler counter in the perf test |
+| Drag one item < 4 ms scripting/frame                                | Same harness during a drag                                            |
+| Open 5,000 items from IndexedDB < 300 ms to first paint             | Playground seeded y-indexeddb, `performance.mark`                     |
+| core + react < 40 KB gz excluding Yjs                               | `size-limit` in CI                                                    |
+| Zero React commits during pan/zoom                                  | Profiler counter in the perf test                                     |
 
 ## 7. Legacy data → canvas
 
 A pure function `legacyToCanvas(exportJson, opts)` in `shared`, fed by the existing `GET /api/export`. Phase 2 runs it client-side ("Import from nutstash"); v0.2.0 runs it server-side for every user, guarded by `canvas_migrated_at`. Deterministic layout, snapshot-tested.
 
-| Old | Canvas |
-| --- | --- |
-| Area "Inbox" | `# Inbox` loop at the origin |
-| Other areas | loops with `# Area` headings on a grid |
-| Active/paused project | smaller loop inside its area, `# Project` heading; done projects skipped |
-| Latest project note | text block `left off: …` under the heading |
-| Open items | `[ ]` lines, one block per project (or area) |
-| `firstStep` | indented `  → step` line |
-| `dueAt` | `@14:30` (same day), `@fri 14:30` (within 6 days), `@dec 18` (later); past soft dates → `@today` |
-| Sub-tasks | indented `[ ]` lines |
-| Done in the last 7 days | `[x]` lines; older done and dropped items not placed |
-| `updatedAt` | line/block `touched` (old items start faded) |
-| energy, estimate, tags, skipCount | line metadata; `skipCount ≥ 3` seeds the postpone counter |
-| Settings | memory seeds (sharp hours from `morningAt`, quiet hours) |
+| Old                               | Canvas                                                                                           |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Area "Inbox"                      | `# Inbox` loop at the origin                                                                     |
+| Other areas                       | loops with `# Area` headings on a grid                                                           |
+| Active/paused project             | smaller loop inside its area, `# Project` heading; done projects skipped                         |
+| Latest project note               | text block `left off: …` under the heading                                                       |
+| Open items                        | `[ ]` lines, one block per project (or area)                                                     |
+| `firstStep`                       | indented `  → step` line                                                                         |
+| `dueAt`                           | `@14:30` (same day), `@fri 14:30` (within 6 days), `@dec 18` (later); past soft dates → `@today` |
+| Sub-tasks                         | indented `[ ]` lines                                                                             |
+| Done in the last 7 days           | `[x]` lines; older done and dropped items not placed                                             |
+| `updatedAt`                       | line/block `touched` (old items start faded)                                                     |
+| energy, estimate, tags, skipCount | line metadata; `skipCount ≥ 3` seeds the postpone counter                                        |
+| Settings                          | memory seeds (sharp hours from `morningAt`, quiet hours)                                         |
 
 ## 8. Server additions
 

@@ -1,8 +1,10 @@
-# Nutstash
+# wisp
 
 A self-hosted second brain for people with ADHD. You throw thoughts at a Telegram bot, it holds them, and it hands you back one thing to do at a time.
 
-I built it because things fell out of my head constantly, switching projects cost me twenty minutes each time, and long task lists made me freeze. Nutstash is the part of my brain that remembers.
+Wisp was called Nutstash until v0.1.x. It is turning into a freeform black canvas of loose text, tasks, ink and images that fades what you neglect; the plan is in [docs/canvas-plan.md](docs/canvas-plan.md) and progress in [docs/canvas-log.md](docs/canvas-log.md). Until v0.2.0 the canvas lives at `/canvas` next to the list described below.
+
+I built it because things fell out of my head constantly, switching projects cost me twenty minutes each time, and long task lists made me freeze. Wisp is the part of my brain that remembers.
 
 <p>
   <img src="docs/images/now.png" alt="Now screen: one task with its first step and a Done button" width="260">
@@ -29,9 +31,9 @@ You need a server with Docker and a domain with HTTPS pointing at it. For HTTPS 
 2. **Find your Telegram ID.** Message [@userinfobot](https://t.me/userinfobot). It replies with a number.
 3. **Configure.**
    ```bash
-   mkdir nutstash && cd nutstash
-   curl -fsSLO https://raw.githubusercontent.com/amiralibg/nutstash/main/docker-compose.yml
-   curl -fsSL https://raw.githubusercontent.com/amiralibg/nutstash/main/.env.example -o .env
+   mkdir wisp && cd wisp
+   curl -fsSLO https://raw.githubusercontent.com/amiralibg/wisp/main/docker-compose.yml
+   curl -fsSL https://raw.githubusercontent.com/amiralibg/wisp/main/.env.example -o .env
    ```
    Fill in `.env`: `TELEGRAM_BOT_TOKEN`, `ALLOWED_TELEGRAM_IDS`, `PUBLIC_URL`, and three secrets you generate:
    ```bash
@@ -67,8 +69,8 @@ Every setting is an environment variable, validated at startup. A bad or missing
 | `TELEGRAM_MODE`           | no             | `webhook` in production          | `polling` for local development                                                |
 | `LOG_LEVEL`               | no             | `info`                           |                                                                                |
 | `WEB_PORT`                | no             | `8080`                           | Host port of the web container                                                 |
-| `NUTSTASH_IMAGE_PREFIX`   | no             | `ghcr.io/amiralibg`              | Where to pull images from                                                      |
-| `NUTSTASH_VERSION`        | no             | `latest`                         | Image tag to run, e.g. `0.1.0`                                                 |
+| `WISP_IMAGE_PREFIX`       | no             | `ghcr.io/amiralibg`              | Where to pull images from                                                      |
+| `WISP_VERSION`            | no             | `latest`                         | Image tag to run, e.g. `0.1.0`                                                 |
 
 ## Bot commands
 

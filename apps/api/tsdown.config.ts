@@ -7,5 +7,5 @@ export default defineConfig({
   platform: "node",
   target: "node26",
   format: "esm",
-  noExternal: [/^@nutstash\//],
+  noExternal: [/^@wisp\//],
 });

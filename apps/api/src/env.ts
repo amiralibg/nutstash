@@ -1,5 +1,5 @@
-import type { AiConfig } from "@nutstash/ai";
-import { parseEnv } from "@nutstash/shared";
+import type { AiConfig } from "@wisp/ai";
+import { parseEnv } from "@wisp/shared";
 import { z } from "zod";
 
 const isTimezone = (tz: string) => {
@@ -36,7 +36,7 @@ export const envSchema = z
     ALLOWED_TELEGRAM_IDS: telegramIds,
     /** webhook in production, polling for local development. Defaults by NODE_ENV. */
     TELEGRAM_MODE: z.enum(["webhook", "polling"]).optional(),
-    /** Public https origin of this instance, e.g. https://nutstash.example.com */
+    /** Public https origin of this instance, e.g. https://wisp.example.com */
     PUBLIC_URL: z.url({ protocol: /^https$/ }).optional(),
     TELEGRAM_WEBHOOK_SECRET: z
       .string()

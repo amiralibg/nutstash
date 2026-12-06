@@ -1,4 +1,4 @@
-import { users } from "@nutstash/db";
+import { users } from "@wisp/db";
 import { eq } from "drizzle-orm";
 import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";

@@ -1,7 +1,7 @@
 // Entry point for the one-shot `migrate` compose service.
 import { fileURLToPath } from "node:url";
-import { runMigrations } from "@nutstash/db";
-import { EnvError } from "@nutstash/shared";
+import { runMigrations } from "@wisp/db";
+import { EnvError } from "@wisp/shared";
 import { loadEnv } from "./env.js";
 
 try {

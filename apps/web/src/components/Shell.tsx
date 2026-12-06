@@ -69,7 +69,7 @@ function SideNav() {
     <aside className="sticky top-0 flex h-dvh flex-col border-e border-line px-4 pb-5 pt-7">
       <div className="flex items-center gap-2.5 px-3 pb-6">
         <img src="/favicon.svg" alt="" width={26} height={26} />
-        <span className="text-[1.0625rem] font-semibold tracking-tight">nutstash</span>
+        <span className="text-[1.0625rem] font-semibold tracking-tight">wisp</span>
       </div>
       <Link
         to="/#new"

@@ -1,11 +1,12 @@
 # Production stack. Quickstart: cp .env.example .env, fill it in, docker compose up -d
-name: nutstash
+name: wisp
 
 services:
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
+      # The role and database keep their v0.1 names so existing volumes keep working.
       POSTGRES_USER: ${POSTGRES_USER:-nutstash}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-nutstash}
@@ -19,7 +20,7 @@ services:
 
   # Applies database migrations, then exits. api and worker start after it succeeds.
   migrate:
-    image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/amiralibg}/nutstash-api:${NUTSTASH_VERSION:-latest}
+    image: ${WISP_IMAGE_PREFIX:-${NUTSTASH_IMAGE_PREFIX:-ghcr.io/amiralibg}}/wisp-api:${WISP_VERSION:-${NUTSTASH_VERSION:-latest}}
     build:
       context: .
       dockerfile: docker/node.Dockerfile
@@ -35,7 +36,7 @@ services:
         condition: service_healthy
 
   api:
-    image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/amiralibg}/nutstash-api:${NUTSTASH_VERSION:-latest}
+    image: ${WISP_IMAGE_PREFIX:-${NUTSTASH_IMAGE_PREFIX:-ghcr.io/amiralibg}}/wisp-api:${WISP_VERSION:-${NUTSTASH_VERSION:-latest}}
     build:
       context: .
       dockerfile: docker/node.Dockerfile
@@ -57,7 +58,7 @@ services:
 
   # Background jobs (AI triage, scheduled messages). Same image as api, separate process.
   worker:
-    image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/amiralibg}/nutstash-api:${NUTSTASH_VERSION:-latest}
+    image: ${WISP_IMAGE_PREFIX:-${NUTSTASH_IMAGE_PREFIX:-ghcr.io/amiralibg}}/wisp-api:${WISP_VERSION:-${NUTSTASH_VERSION:-latest}}
     command: ["node", "dist/worker.mjs"]
     restart: unless-stopped
     env_file: .env
@@ -74,7 +75,7 @@ services:
       retries: 3
 
   web:
-    image: ${NUTSTASH_IMAGE_PREFIX:-ghcr.io/amiralibg}/nutstash-web:${NUTSTASH_VERSION:-latest}
+    image: ${WISP_IMAGE_PREFIX:-${NUTSTASH_IMAGE_PREFIX:-ghcr.io/amiralibg}}/wisp-web:${WISP_VERSION:-${NUTSTASH_VERSION:-latest}}
     build:
       context: .
       dockerfile: docker/web.Dockerfile
@@ -92,7 +93,7 @@ services:
       retries: 3
 
   # Optional: automatic HTTPS for setups without Dokploy/Traefik.
-  #   CADDY_DOMAIN=nutstash.example.com docker compose --profile caddy up -d
+  #   CADDY_DOMAIN=wisp.example.com docker compose --profile caddy up -d
   caddy:
     image: caddy:2-alpine
     profiles: [caddy]

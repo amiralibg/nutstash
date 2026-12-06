@@ -1,5 +1,5 @@
-import { setDayEnergy } from "@nutstash/db";
-import { energySchema, todaySchema } from "@nutstash/shared";
+import { setDayEnergy } from "@wisp/db";
+import { energySchema, todaySchema } from "@wisp/shared";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { today } from "../services/now.js";

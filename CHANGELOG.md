@@ -4,6 +4,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+
+- Nutstash is now **Wisp**. Packages are `@wisp/*`, images are `ghcr.io/amiralibg/wisp-api` and `wisp-web`, and the image variables are `WISP_IMAGE_PREFIX` and `WISP_VERSION` (the `NUTSTASH_*` names still work). Exports are named `wisp-export-<date>.json`. See [docs/deployment.md](docs/deployment.md) for the upgrade note.
+- Pre-release tags publish images under `:next` instead of `:latest`.
+
 ## [0.1.0] - 2026-12-05
 
 ### Added

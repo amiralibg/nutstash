@@ -13,7 +13,9 @@ Before any of them: create the bot, set `/setdomain`, and fill in `.env` as in t
 
 The `migrate` service runs first and exits. `api` and `worker` start after it. When `api` is up it registers the webhook at `https://<domain>/api/telegram/webhook/<secret>`.
 
-To pin a version instead of `latest`, set `NUTSTASH_VERSION=0.1.0`.
+To pin a version instead of `latest`, set `WISP_VERSION=0.1.0`. To try the canvas before v0.2.0, set `WISP_VERSION=next`: every pre-release tag (`v0.2.0-alpha.N`) publishes there.
+
+Upgrading from Nutstash (v0.1.x): the images are now `wisp-api` and `wisp-web`, and the variables are `WISP_IMAGE_PREFIX` and `WISP_VERSION` (the old `NUTSTASH_*` names still work for now). The Postgres role and database keep their old `nutstash` names, so your data stays put. With plain Compose, the project name changed from `nutstash` to `wisp`, which would start an empty database volume; add `COMPOSE_PROJECT_NAME=nutstash` to `.env` to keep using the old one. Dokploy sets its own project name, so nothing changes there.
 
 ## Plain Compose behind your own proxy
 
@@ -28,10 +30,10 @@ The web container listens on `${WEB_PORT:-8080}`. Point your existing proxy (Tra
 For a server with nothing else on ports 80 and 443:
 
 ```bash
-CADDY_DOMAIN=nutstash.example.com docker compose --profile caddy up -d
+CADDY_DOMAIN=wisp.example.com docker compose --profile caddy up -d
 ```
 
-Caddy gets a certificate from Let's Encrypt automatically. Set `PUBLIC_URL=https://nutstash.example.com` in `.env` too.
+Caddy gets a certificate from Let's Encrypt automatically. Set `PUBLIC_URL=https://wisp.example.com` in `.env` too.
 
 ## Updating
 

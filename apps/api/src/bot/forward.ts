@@ -1,4 +1,4 @@
-import type { SourceRef } from "@nutstash/db";
+import type { SourceRef } from "@wisp/db";
 import type { Message, MessageOrigin } from "grammy/types";
 
 /** Display name of whoever the message was forwarded from. */

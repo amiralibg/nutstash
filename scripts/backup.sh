@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
-# Back up the Nutstash database to a timestamped, gzipped SQL file.
+# Back up the Wisp database to a timestamped, gzipped SQL file.
 #
-#   ./scripts/backup.sh              -> backups/nutstash-YYYYMMDD-HHMMSS.sql.gz
+#   ./scripts/backup.sh              -> backups/wisp-YYYYMMDD-HHMMSS.sql.gz
 #   ./scripts/backup.sh /mnt/safe    -> into another directory
 #   KEEP=30 ./scripts/backup.sh      -> keep the newest 30 backups (default 14)
 #
@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 DEST="${1:-backups}"
 KEEP="${KEEP:-14}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-FILE="$DEST/nutstash-$STAMP.sql.gz"
+FILE="$DEST/wisp-$STAMP.sql.gz"
 
 mkdir -p "$DEST"
 umask 077 # backups contain personal data: readable by the owner only
@@ -30,7 +30,7 @@ mv "$FILE.partial" "$FILE"
 echo "Backup written: $FILE ($(du -h "$FILE" | cut -f1))"
 
 # Keep only the newest $KEEP backups in this directory.
-ls -1t "$DEST"/nutstash-*.sql.gz 2>/dev/null | tail -n "+$((KEEP + 1))" | while read -r old; do
+ls -1t "$DEST"/wisp-*.sql.gz 2>/dev/null | tail -n "+$((KEEP + 1))" | while read -r old; do
   rm -f "$old"
   echo "Removed old backup: $old"
 done

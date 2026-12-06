@@ -1,4 +1,4 @@
-import type { Me } from "@nutstash/shared";
+import type { Me } from "@wisp/shared";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../components/ui.js";

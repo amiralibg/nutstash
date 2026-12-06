@@ -1,4 +1,4 @@
-import { completeItem, getDayPlan, items, users } from "@nutstash/db";
+import { completeItem, getDayPlan, items, users } from "@wisp/db";
 import { asc, eq } from "drizzle-orm";
 import pino from "pino";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";

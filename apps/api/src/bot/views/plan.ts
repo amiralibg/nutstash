@@ -1,4 +1,4 @@
-import type { Item } from "@nutstash/db";
+import type { Item } from "@wisp/db";
 import { InlineKeyboard } from "grammy";
 import { formatDue, formatMinutes } from "../../services/format.js";
 import { planCb } from "../callbacks.js";

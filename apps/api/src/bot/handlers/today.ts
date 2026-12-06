@@ -1,4 +1,4 @@
-import { getItem, setDayEnergy } from "@nutstash/db";
+import { getItem, setDayEnergy } from "@wisp/db";
 import { Composer } from "grammy";
 import { today } from "../../services/now.js";
 import { loadToday, planDay, swapPick } from "../../services/plan.js";

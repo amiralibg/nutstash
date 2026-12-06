@@ -6,8 +6,8 @@ import {
   recordCorrection,
   type CaptureInput,
   type Db,
-} from "@nutstash/db";
-import { classify, parseHints, tokenize } from "@nutstash/shared";
+} from "@wisp/db";
+import { classify, parseHints, tokenize } from "@wisp/shared";
 
 type Fields = NonNullable<CaptureInput["fields"]>;
 

@@ -1,5 +1,5 @@
-import type { AiProvider } from "@nutstash/ai";
-import type { Db, users } from "@nutstash/db";
+import type { AiProvider } from "@wisp/ai";
+import type { Db, users } from "@wisp/db";
 import type { Logger } from "pino";
 import type { JobQueue } from "../jobs/queue.js";
 

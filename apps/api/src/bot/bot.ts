@@ -1,4 +1,4 @@
-import { ensureUser } from "@nutstash/db";
+import { ensureUser } from "@wisp/db";
 import { Bot, type BotConfig } from "grammy";
 import type { BotContext, BotDeps } from "./context.js";
 import { capture } from "./handlers/capture.js";
@@ -14,7 +14,7 @@ export function createBot(token: string, deps: BotDeps, config?: BotConfig<BotCo
   const bot = new Bot<BotContext>(token, config);
   const allowed = new Set(deps.allowedTelegramIds);
 
-  // Nutstash is a personal assistant: private chats only.
+  // Wisp is a personal assistant: private chats only.
   bot
     .chatType("private")
     .use(async (ctx, next) => {

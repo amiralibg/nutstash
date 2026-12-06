@@ -1,5 +1,5 @@
 // Renders the PNG icons and banners from the SVG sources in docs/brand.
-// Run after changing a source: pnpm --filter @nutstash/web brand
+// Run after changing a source: pnpm --filter @wisp/web brand
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +29,7 @@ const banner = ({ icon, name, line, gap }) => `
               background:#f7f3ec;color:#26221c;padding:0 8%">
     <div style="width:${icon}px;height:${icon}px;flex:none">${svg("icon.svg")}</div>
     <div>
-      <div style="font-size:${name}px;font-weight:650;letter-spacing:-0.03em;line-height:1">nutstash</div>
+      <div style="font-size:${name}px;font-weight:650;letter-spacing:-0.03em;line-height:1">wisp</div>
       <div style="font-size:${line}px;line-height:1.35;color:rgb(38 34 28 / .66);margin-top:${line * 0.7}px;
                   max-width:18em;text-wrap:balance">
         Throw thoughts at it. Get back one thing to do.

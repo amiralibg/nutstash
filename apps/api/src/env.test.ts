@@ -1,4 +1,4 @@
-import { EnvError } from "@nutstash/shared";
+import { EnvError } from "@wisp/shared";
 import { describe, expect, it } from "vitest";
 import { aiConfig, loadEnv } from "./env.js";
 

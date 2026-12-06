@@ -1,5 +1,5 @@
-import type { AiProvider } from "@nutstash/ai";
-import { createDb } from "@nutstash/db";
+import type { AiProvider } from "@wisp/ai";
+import { createDb } from "@wisp/db";
 import type { BotConfig } from "grammy";
 import type { Update } from "grammy/types";
 import pino from "pino";
@@ -13,8 +13,8 @@ export type ApiCall = { method: string; payload: Record<string, unknown> };
 const BOT_INFO = {
   id: 42,
   is_bot: true,
-  first_name: "Nutstash",
-  username: "nutstash_test_bot",
+  first_name: "Wisp",
+  username: "wisp_test_bot",
   can_join_groups: false,
   can_read_all_group_messages: false,
   supports_inline_queries: false,

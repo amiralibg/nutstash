@@ -1,5 +1,5 @@
-import { ensureUser } from "@nutstash/db";
-import { configSchema } from "@nutstash/shared";
+import { ensureUser } from "@wisp/db";
+import { configSchema } from "@wisp/shared";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { verifyInitData, verifyLoginWidget, type TelegramIdentity } from "../auth/telegram.js";
@@ -19,7 +19,7 @@ async function signIn(c: Context<AppEnv>, identity: TelegramIdentity | undefined
   if (!identity) return c.json({ error: "Telegram could not confirm this login. Try again." }, 401);
   if (!deps.allowedTelegramIds.includes(identity.id)) {
     deps.logger.warn({ telegramId: identity.id }, "web login refused: not in ALLOWED_TELEGRAM_IDS");
-    return c.json({ error: "This Nutstash belongs to someone else." }, 403);
+    return c.json({ error: "This Wisp belongs to someone else." }, 403);
   }
   const { user } = await ensureUser(
     deps.db,
