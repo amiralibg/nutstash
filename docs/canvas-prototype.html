@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canvas Brain</title>
+<!--
+  PROTOTYPE v2 — throwaway. Question it answers:
+  "Does a card-less, freeform paper (loose text, ink, loops, images) that fades what
+   I neglect and talks to me in the margins feel like my second brain?"
+  Saved to localStorage key "PROTOTYPE_loose_paper". Wipe it with "reset paper" in the brief.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eceef5; --ink:#141620; --soft:#6a6f82; --accent:#5466ff; --hot:#f2513f; --voice:var(--accent);
+  --glass:rgba(255,255,255,.52); --glass2:rgba(255,255,255,.7); --rim:rgba(255,255,255,.85); --edge:rgba(20,24,48,.09);
+  --tint:rgba(20,24,48,.04); --lift:0 8px 30px rgba(20,24,48,.08);
+  --a1:rgba(130,148,255,.55); --a2:rgba(255,170,200,.5); --a3:rgba(120,225,205,.45); --dots:rgba(20,24,48,.09);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000; --ink:#f2f2f5; --soft:#8b8b94; --accent:#8d9aff; --hot:#ff6b5e;
+    --glass:rgba(255,255,255,.04); --glass2:rgba(255,255,255,.08); --rim:rgba(255,255,255,.13); --edge:rgba(255,255,255,.1);
+    --tint:rgba(255,255,255,.05); --lift:0 16px 40px rgba(0,0,0,.6); --dots:rgba(255,255,255,.075);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#000; --ink:#f2f2f5; --soft:#8b8b94; --accent:#8d9aff; --hot:#ff6b5e;
+    --glass:rgba(255,255,255,.04); --glass2:rgba(255,255,255,.08); --rim:rgba(255,255,255,.13); --edge:rgba(255,255,255,.1);
+    --tint:rgba(255,255,255,.05); --lift:0 16px 40px rgba(0,0,0,.6); --dots:rgba(255,255,255,.075);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+  font-family:Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.005em}
+::selection{background:color-mix(in srgb,var(--accent) 25%,transparent)}
+button{font-family:inherit}
+
+/* glass recipe */
+#brief,#toolbar,#tips,#hint,#addmenu,.whisper,.ghost{
+  background:var(--glass);backdrop-filter:blur(34px) saturate(180%);-webkit-backdrop-filter:blur(34px) saturate(180%);
+  border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),var(--lift)}
+.whisper,.ghost{box-shadow:none}
+
+/* the space behind everything */
+#vp{position:fixed;inset:0;cursor:crosshair;touch-action:none;
+  background-image:radial-gradient(var(--dots) 1px,transparent 1px);background-size:26px 26px}
+body.m-write #vp{cursor:text}
+body.m-task #vp{cursor:copy}
+body.m-erase #vp{cursor:cell}
+body.m-move #vp{cursor:default}
+body.m-move .item,body.m-move .frag{cursor:grab}
+.is-sel{outline:1px solid color-mix(in srgb,var(--accent) 75%,transparent);outline-offset:9px;border-radius:8px}
+
+/* focus timer: a ring and numbers, no box */
+.timer{--s:1;font-size:calc(16px * var(--s));user-select:none}
+.tmr{display:flex;gap:.9em;align-items:center}
+.tmr svg{width:4.2em;height:4.2em;transform:rotate(-90deg);flex:none}
+.tmr circle{fill:none;stroke-width:5}
+.tmr .trk{stroke:var(--tint)}
+.tmr .prg{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+.tmr.done .prg{stroke:var(--hot)}
+.tmr .tt{font-size:2em;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.tmr .tl{font-size:.82em;color:var(--soft);margin-top:.3em;cursor:text}
+.tmr .tb{display:flex;gap:.4em;margin-top:.55em}
+.tmr .tb span{cursor:pointer;font-size:.75em;font-weight:600;padding:.3em .75em;border-radius:99px;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.tmr.run .tb span:first-child{color:var(--ink);background:var(--tint)}
+.tmr.done .tt{color:var(--hot)}
+
+#addmenu{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(420px,calc(100vw - 32px));padding:6px;border-radius:20px;z-index:11;
+  display:grid;grid-template-columns:1fr 1fr;gap:2px}
+#addmenu[hidden]{display:none}
+#addmenu .cap{grid-column:1/-1;font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);padding:10px 10px 4px}
+#addmenu button{all:unset;cursor:pointer;display:flex;gap:10px;align-items:center;padding:10px;border-radius:13px}
+#addmenu button:hover:not(:disabled){background:var(--tint)}
+#addmenu button:disabled{opacity:.38;cursor:default}
+#addmenu svg{width:18px;height:18px;flex:none;color:var(--accent)}
+#addmenu b{display:block;font-size:13.5px;font-weight:600}
+#addmenu small{display:block;font-size:11.5px;color:var(--soft);margin-top:1px}
+body.panning #vp,body.space #vp{cursor:grab}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#ink{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+#ink path{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;transition:opacity .6s}
+#ink path.open{stroke:var(--ink);opacity:.75}
+body.m-erase #ink path{pointer-events:visibleStroke}
+
+/* loose text — no boxes */
+.item{position:absolute;transition:opacity .7s,filter .7s}
+.frag{--s:1;font-size:calc(19px * var(--s));line-height:1.42;white-space:pre-wrap;width:max-content;max-width:24em;outline:none;cursor:text;user-select:none}
+.frag .h{font-size:2em;line-height:1.05;font-weight:650;letter-spacing:-.035em;margin-bottom:.18em}
+.frag .task{display:flex;gap:.5em;align-items:baseline}
+.frag .chk{flex:none;width:.92em;height:.92em;position:relative;top:.12em;cursor:pointer;color:var(--soft);transition:transform .15s}
+.frag .chk:hover{color:var(--accent);transform:scale(1.12)}
+.frag .task.done .tt{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--soft) 70%,transparent);color:var(--soft)}
+.frag .at{color:var(--accent);font-weight:550;font-size:.82em;padding:.05em .45em;border-radius:99px;background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.frag .at.due{color:var(--hot);background:color-mix(in srgb,var(--hot) 14%,transparent);animation:glow 1.8s ease-in-out infinite}
+@keyframes glow{50%{opacity:.55}}
+.frag.editing{user-select:text;cursor:text;opacity:1!important;filter:none!important;transform:none!important}
+.frag.editing::before{content:"";position:absolute;inset:-8px -12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);
+  pointer-events:none}
+.frag:empty::after{content:"Type…";color:var(--soft)}
+.is-focus::after{content:"";position:absolute;inset:-14px -18px;border-radius:20px;pointer-events:none;z-index:-1;
+  background:color-mix(in srgb,var(--accent) 7%,transparent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+
+/* images */
+.pic{cursor:grab}
+.pic img{display:block;width:100%;border-radius:var(--blob);pointer-events:none;transition:border-radius .8s cubic-bezier(.3,1.4,.5,1)}
+.pic:hover img{border-radius:20px}
+
+/* margin notes: small glass chips */
+.whisper{position:absolute;display:flex;align-items:center;gap:7px;padding:5px 6px 5px 10px;border-radius:14px;
+  font-size:12.5px;font-weight:500;line-height:1.3;color:var(--ink);white-space:nowrap;animation:rise .5s ease-out both}
+.whisper .dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--accent)}
+.whisper.hot .dot{background:var(--hot);animation:glow 1.8s infinite}
+.whisper.dim{opacity:.8;padding-right:10px}
+.whisper a{cursor:pointer;color:var(--accent);font-weight:600;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--accent) 13%,transparent)}
+.whisper a:hover{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.whisper.hot a{color:var(--hot);background:color-mix(in srgb,var(--hot) 13%,transparent)}
+@keyframes rise{from{opacity:0;transform:translateY(4px)}}
+
+/* brief */
+#brief{position:fixed;top:16px;left:16px;width:340px;max-width:calc(100vw - 32px);max-height:calc(100vh - 110px);overflow:auto;z-index:10;
+  border-radius:22px;padding:18px 16px 12px;scrollbar-width:thin;transition:box-shadow .3s}
+#brief.gulp{border-color:var(--accent)}
+#brief .hd{display:flex;align-items:center;justify-content:space-between}
+#brief .greet{font-size:24px;font-weight:650;letter-spacing:-.03em}
+#brief .greet::first-letter,#brief .pill::first-letter{text-transform:uppercase}
+#brief .min{all:unset;cursor:pointer;color:var(--soft);width:26px;height:26px;display:grid;place-items:center;border-radius:9px;font-size:18px}
+#brief .min:hover{background:var(--tint)}
+#brief .sub{font-size:12.5px;color:var(--soft);margin:4px 0 2px}
+#brief .say{font-size:13px;color:var(--accent);margin-top:8px;display:flex;gap:7px;font-weight:500}
+#brief .say::before{content:"✦"}
+#brief h3{font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);margin:18px 0 8px;display:flex;gap:7px;align-items:center}
+#brief h3 .n{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);border-radius:99px;padding:2px 7px;font-size:10.5px;letter-spacing:0}
+#brief h3.hot .n{background:color-mix(in srgb,var(--hot) 16%,transparent);color:var(--hot)}
+#brief h3.memh{cursor:pointer}
+#brief .row{padding:10px 12px;border-radius:14px;background:var(--tint);border:1px solid var(--edge);margin-bottom:6px;cursor:pointer;transition:background .15s}
+#brief .row:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+#brief .row.one{padding:13px 14px;background:color-mix(in srgb,var(--accent) 12%,transparent);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
+#brief .row.one .rt{font-size:16.5px;font-weight:600;letter-spacing:-.02em}
+#brief .rt{font-size:14px;font-weight:500;line-height:1.35}
+#brief .rs{font-size:12px;color:var(--soft);margin-top:2px}
+#brief .ra{display:flex;gap:6px;margin-top:8px}
+#brief .ra span{cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,transparent)}
+#brief .row.now .ra span:first-child{color:#fff;background:var(--hot)}
+#brief .ra span:hover{filter:brightness(1.1)}
+#brief .empty{border:1px dashed color-mix(in srgb,var(--soft) 45%,transparent);border-radius:14px;padding:11px 12px;font-size:13px;color:var(--soft);line-height:1.4}
+#brief .more{font-size:12px;color:var(--soft);cursor:pointer;padding:0 4px 4px}
+#brief .more:hover{color:var(--accent)}
+#brief .calm{font-size:13px;color:var(--soft);margin-top:14px}
+#brief ul{list-style:none;margin:0;padding:0}
+#brief li{font-size:13.5px;line-height:1.35;display:flex;gap:9px;padding:5px 0;align-items:baseline}
+#brief li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none;transform:translateY(-2px)}
+#brief li span:first-child{flex:1}
+#brief li .x{color:var(--soft);cursor:pointer;opacity:0;font-size:11.5px}
+#brief li:hover .x{opacity:1}
+#brief input{width:100%;font:inherit;font-size:13.5px;color:var(--ink);background:var(--tint);border:1px solid var(--edge);border-radius:11px;outline:none;padding:9px 11px;margin-top:6px}
+#brief input:focus{border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
+#brief .knobs{margin-top:16px;padding-top:10px;border-top:1px solid var(--edge);font-size:11.5px;color:var(--soft);display:flex;gap:12px;flex-wrap:wrap}
+#brief .knobs span{cursor:pointer}
+#brief .knobs span:hover{color:var(--accent)}
+#brief.mini{width:auto;padding:9px 16px;border-radius:99px;cursor:pointer}
+#brief .pill{display:flex;gap:10px;align-items:baseline;font-size:14px;font-weight:600}
+#brief .pill .c{font-size:12.5px;font-weight:500;color:var(--soft)}
+@media (max-width:640px){#brief{max-height:42vh}}
+
+/* toolbar */
+#toolbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:2px;padding:5px;border-radius:18px;z-index:10;
+  max-width:calc(100vw - 32px);overflow-x:auto;scrollbar-width:none}
+#toolbar button{all:unset;cursor:pointer;display:flex;align-items:center;gap:7px;padding:9px 12px;border-radius:13px;font-size:13.5px;font-weight:500;color:var(--ink);white-space:nowrap;transition:background .15s}
+#toolbar button:hover{background:var(--tint)}
+#toolbar button.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+#toolbar svg{width:17px;height:17px;flex:none}
+#toolbar .sep{width:1px;background:var(--edge);margin:7px 3px;flex:none}
+@media (max-width:760px){#toolbar .lbl{display:none}}
+#hint{position:fixed;left:50%;bottom:76px;transform:translate(-50%,6px);font-size:12.5px;font-weight:500;padding:7px 13px;border-radius:99px;
+  z-index:10;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s;white-space:nowrap}
+#hint.show{opacity:1;transform:translate(-50%,0)}
+#tips{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(520px,calc(100vw - 32px));border-radius:20px;padding:16px 18px;z-index:11;font-size:13.5px;line-height:1.5}
+#tips div{padding:3px 0;color:var(--soft)}
+#tips b{color:var(--ink);font-weight:600}
+#tips a{display:inline-block;margin-top:10px;cursor:pointer;color:#fff;background:var(--accent);font-weight:600;font-size:12.5px;padding:6px 14px;border-radius:99px}
+#tips[hidden]{display:none}
+
+.pop{position:fixed;font-size:13.5px;font-weight:700;color:#fff;padding:6px 13px;border-radius:99px;pointer-events:none;z-index:30;white-space:nowrap;
+  background:var(--accent)}
+.ghost{position:fixed;font-size:13px;font-weight:500;color:var(--accent);padding:6px 12px;border-radius:99px;pointer-events:none;z-index:30;white-space:nowrap}
+
+body.spot .item:not(.is-focus),body.spot #ink{opacity:.07!important;filter:blur(3px)!important}
+body.spot .whisper:not(.w-focus){display:none}
+
+</style>
+</head>
+<body class="m-write">
+<div id="vp">
+  <div id="world">
+    <svg id="ink">
+      <defs><filter id="pencil" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="1" result="t"/>
+        <feDisplacementMap in="SourceGraphic" in2="t" scale="1.6"/></filter></defs>
+      <g id="strokes"></g>
+      <path id="live" class="open" stroke-width="2.6"/>
+    </svg>
+    <div id="items"></div>
+    <div id="whispers"></div>
+  </div>
+</div>
+
+<aside id="brief"></aside>
+<div id="hint"></div>
+<div id="tips" hidden>
+  <div>Click anywhere and just type. No boxes.</div>
+  <div><b>[ ]</b> at the start of a line = a task · Enter keeps the list going</div>
+  <div><b>@3pm</b> <b>@tomorrow</b> <b>@fri</b> give a line a time and a reminder</div>
+  <div><b>remember: …</b> anywhere teaches the board something about you</div>
+  <div>Press and hold anything = <b>the one thing</b> (everything else dims)</div>
+  <div><b>Alt+scroll</b> resizes text &amp; images · <b>Shift+drag</b> draws · a closed loop makes a project</div>
+  <div>Keys: <b>V</b> move · <b>W</b> write · <b>T</b> task · <b>I</b> draw · <b>E</b> erase · <b>A</b> add · <b>B</b> brief · <b>F</b> fit · <b>Space</b>+drag pans</div>
+  <a id="tipsx">Got it</a>
+</div>
+<div id="addmenu" hidden></div>
+<div id="toolbar">
+  <button data-m="move" title="Move (V) — drag things around, double-click to edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5l13 6.3-5.7 1.9-1.9 5.8z"/></svg><span class="lbl">Move</span></button>
+  <button data-m="write" title="Write (W)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg><span class="lbl">Write</span></button>
+  <button data-m="task" title="Task (T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5c4.8 0 8.5 3.6 8.5 8.4s-3.8 8.6-8.6 8.6S3.5 16.7 3.5 12 7.3 3.5 12 3.5"/><path d="M8 12.5l3 3 5.5-6.5"/></svg><span class="lbl">Task</span></button>
+  <button data-m="ink" title="Draw (I) — close a loop to make a project"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c3-6 6-9 8-7s-3 7 0 8 6-6 10-9"/></svg><span class="lbl">Draw</span></button>
+  <button data-m="erase" title="Erase (E)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20h11"/><path d="M4.5 14.5l8-8 6 6-6.5 6.5h-4z"/></svg><span class="lbl">Erase</span></button>
+  <span class="sep"></span>
+  <button id="addBtn" title="Add something (A)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Add</span></button>
+  <span class="sep"></span>
+  <button id="briefBtn" title="Brief (B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg><span class="lbl">Brief</span></button>
+  <button id="fitBtn" title="See everything (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lbl">Fit</span></button>
+  <button id="helpBtn" title="How this works (?)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4M12 17.2v.1"/></svg></button>
+</div>
+
+<script>
+const KEY = "PROTOTYPE_loose_paper";
+const DAY = 864e5, H = 3600e3;
+const uid = () => Math.random().toString(36).slice(2, 9);
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const BLOBS = ["62% 38% 46% 54% / 60% 44% 56% 40%", "40% 60% 70% 30% / 40% 50% 50% 60%", "50% 50% 35% 65% / 55% 35% 65% 45%", "30% 70% 55% 45% / 45% 60% 40% 55%"];
+const HUES = [18, 150, 205, 275, 42, 330];
+
+/* ================= seed ================= */
+function loop(cx, cy, rx, ry, seed) {
+  const p = [];
+  for (let a = -0.25; a <= Math.PI * 2 + 0.2; a += 0.1) {
+    const j = 1 + 0.05 * Math.sin(a * 3 + seed) + 0.03 * Math.sin(a * 7 + seed * 2);
+    p.push([cx + Math.cos(a) * rx * j, cy + Math.sin(a) * ry * j]);
+  }
+  return p;
+}
+function moodImage() {
+  const c = document.createElement("canvas"); c.width = 420; c.height = 300;
+  const x = c.getContext("2d");
+  x.fillStyle = "#c9b8f5"; x.fillRect(0, 0, 420, 300);
+  [["#ffefd9", 120, 110, 90], ["#e0562f", 300, 190, 70], ["#2b2a6e", 210, 260, 50], ["#ffd34d", 340, 70, 34]].forEach(([col, cx, cy, r]) => {
+    x.globalAlpha = .85; x.fillStyle = col; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+  });
+  return c.toDataURL("image/jpeg", .85);
+}
+function hhmm(ts) { const d = new Date(ts); return d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); }
+function seed() {
+  const t = Date.now();
+  return {
+    v: 2, skew: 0, mode: "move", focus: null, lastVisit: t - 2 * DAY, tips: true,
+    view: { x: 0, y: 0, z: 1 },
+    memory: [
+      { t: "I work best before noon", at: t },
+      { t: "if I start a new project, ask me what I'm dropping", at: t },
+      { t: "nudge me to drink water & take breaks", at: t },
+    ],
+    strokes: [
+      { id: uid(), pts: loop(1050, 330, 390, 250, 1), closed: true, hue: 18, created: t - 9 * DAY, touched: t },
+      { id: uid(), pts: loop(200, 300, 210, 190, 4), closed: true, hue: 150, created: t - 20 * DAY, touched: t },
+      { id: uid(), pts: [[1170, 385], [1130, 410], [1060, 405], [1000, 360]], created: t, touched: t - DAY },
+      { id: uid(), pts: [[1003, 378], [1000, 360], [1018, 358]], created: t, touched: t - DAY },
+    ],
+    items: [
+      { id: uid(), type: "frag", x: 720, y: 130, s: 1, text: "# nustash v2", created: t - 9 * DAY, touched: t },
+      { id: uid(), type: "frag", x: 740, y: 230, s: 1, created: t - 3 * DAY, touched: t - DAY,
+        text: "[ ] sketch the freeform data model\n[ ] tldraw or my own canvas?\n[x] export old nustash data" },
+      { id: uid(), type: "frag", x: 1150, y: 250, s: .85, created: t - DAY, touched: t - DAY,
+        text: "the board should talk to me\nlike a friend in the margins,\nnot like a dashboard." },
+      { id: uid(), type: "frag", x: 760, y: 450, s: 1, created: t - 3 * H, touched: t - 3 * H,
+        text: "[ ] send invoice to client @" + hhmm(t - 40 * 60e3) },
+      { id: uid(), type: "frag", x: 70, y: 180, s: 1, text: "# life", created: t - 20 * DAY, touched: t - 6 * DAY },
+      { id: uid(), type: "frag", x: 80, y: 270, s: 1, created: t - 8 * DAY, touched: t - 6 * DAY,
+        text: "[ ] book dentist\n[ ] renew passport" },
+      { id: uid(), type: "frag", x: 90, y: 380, s: .8, created: t, touched: t, text: "call mom @tomorrow" },
+      { id: uid(), type: "timer", x: 90, y: 560, s: 1, mins: 25, label: "Focus block", created: t, touched: t },
+      { id: uid(), type: "frag", x: 560, y: 650, s: 2.6, created: t, touched: t, text: "breathe." },
+      { id: uid(), type: "pic", x: 1520, y: 110, w: 250, rot: 4, shape: 0, src: moodImage(), created: t, touched: t },
+      { id: uid(), type: "frag", x: 1530, y: 320, s: .75, created: t, touched: t, text: "colours for the new UI?\nwarm, not corporate." },
+    ],
+  };
+}
+
+/* ================= state ================= */
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch {}
+const fresh = !S || S.v !== 2;
+if (fresh) S = seed();
+const prevVisit = S.lastVisit;
+const session = Date.now();
+let saveT;
+const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }, 150); };
+const now = () => Date.now() + (S.skew || 0);
+const find = id => S.items.find(i => i.id === id);
+let editing = null, g = null, spot = false, spaceDown = false, lastWorld = { x: 300, y: 300 }, sel = null, lastClick = {};
+
+const vp = $("#vp"), world = $("#world"), itemsEl = $("#items"), wEl = $("#whispers"), strokesEl = $("#strokes"), live = $("#live");
+const applyView = () => {
+  world.style.transform = `translate(${S.view.x}px,${S.view.y}px) scale(${S.view.z})`;
+  if (spot) placeSpot();
+};
+const toWorld = (cx, cy) => ({ x: (cx - S.view.x) / S.view.z, y: (cy - S.view.y) / S.view.z });
+
+/* ================= parsing ================= */
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+function parseDue(tok, created) {
+  tok = tok.toLowerCase(); const d = new Date(created);
+  let m = tok.match(/^(\d{1,2})(?::(\d{2}))?(am|pm)?$/);
+  if (m) {
+    let h = +m[1]; if (m[3] === "pm" && h < 12) h += 12; if (m[3] === "am" && h === 12) h = 0;
+    if (h > 23) return null;
+    d.setHours(h, +(m[2] || 0), 0, 0); if (d.getTime() < created - H) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+  if (tok === "tonight") { d.setHours(20, 0, 0, 0); return d.getTime(); }
+  if (tok === "today") { d.setHours(17, 0, 0, 0); return d.getTime(); }
+  if (tok === "tomorrow" || tok === "tmr") { d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.getTime(); }
+  const wd = DAYS.indexOf(tok.slice(0, 3));
+  if (wd >= 0 && tok.length >= 3) { let n = (wd - d.getDay() + 7) % 7 || 7; d.setDate(d.getDate() + n); d.setHours(9, 0, 0, 0); return d.getTime(); }
+  return null;
+}
+const AT = /@([a-z]+|\d{1,2}(?::\d{2})?(?:am|pm)?)\b/gi;
+function lines(f) {
+  return f.text.split("\n").map((raw, i) => {
+    let kind = "p", done = false, body = raw;
+    let m = raw.match(/^\s*\[( |x|X)?\]\s?(.*)$/);
+    if (m) { kind = "task"; done = /x/i.test(m[1] || ""); body = m[2]; }
+    else if (/^#\s+/.test(raw)) { kind = "h"; body = raw.replace(/^#\s+/, ""); }
+    let due = null; AT.lastIndex = 0; const a = AT.exec(body);
+    if (a) due = parseDue(a[1], f.created);
+    return { i, raw, kind, done, body, due };
+  });
+}
+function label(it) {
+  if (!it) return "";
+  if (it.type === "pic") return "that image";
+  if (it.type === "timer") return it.label;
+  const l = lines(it).find(l => l.body.trim() && !(l.kind === "task" && l.done)) || lines(it)[0];
+  return l.body.replace(AT, "").trim().slice(0, 42);
+}
+const fade = it => clamp((now() - it.touched - 2 * DAY) / (5 * DAY), 0, 1);
+const ago = ms => { ms = Math.max(0, ms); const d = Math.floor(ms / DAY); if (d >= 1) return d + (d === 1 ? " day" : " days"); const h = Math.floor(ms / H); return h >= 1 ? h + "h" : Math.max(1, Math.floor(ms / 60e3)) + " min"; };
+const openTasks = f => f.type === "frag" && lines(f).some(l => l.kind === "task" && !l.done);
+
+/* ================= render ================= */
+const CHK = done => `<svg class="chk" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.2" fill="${done ? "var(--accent)" : "none"}" stroke="${done ? "var(--accent)" : "currentColor"}" stroke-width="1.5"/>${done ? `<path d="M6.2 10.4l2.6 2.6 5-5.4" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>` : ""}</svg>`;
+function fmt(body, l) {
+  const isDue = l.due && l.due <= now() && !l.done;
+  return esc(body).replace(AT, m => `<span class="at${isDue ? " due" : ""}">${m}</span>`);
+}
+function fragHTML(f) {
+  return lines(f).map(l => {
+    if (l.kind === "task") return `<div class="task${l.done ? " done" : ""}" data-line="${l.i}">${CHK(l.done)}<span class="tt">${fmt(l.body, l) || "&nbsp;"}</span></div>`;
+    if (l.kind === "h") return `<div class="h">${fmt(l.body, l)}</div>`;
+    return `<div>${fmt(l.body, l) || "&nbsp;"}</div>`;
+  }).join("");
+}
+function decorate(el, it) {
+  const k = fade(it);
+  el.style.opacity = 1 - .72 * k;
+  el.style.filter = k ? `blur(${(k * 1.3).toFixed(2)}px) grayscale(${k})` : "";
+  const sink = `translateY(${k * 14}px) rotate(${-k * 2}deg)`;
+  el.style.transform = it.type === "pic" ? `rotate(${it.rot}deg) ${sink}` : sink;
+}
+/* ================= item types — add new canvas things here =================
+   Each type: render(el, item) draws it · open(item) runs on click (double-click in Move)
+   · act(item, action) handles its own [data-tact] buttons. Unknown types are skipped,
+   so older saves never break when a type is added or removed. */
+const fmtMS = ms => { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
+function timerLeft(it) { return it.end ? Math.max(0, it.end - Date.now()) : (it.left ?? it.mins * 60e3); }
+function timerHTML(it) {
+  const rem = timerLeft(it), C = 163.4, off = C * (1 - rem / (it.mins * 60e3));
+  const run = !!it.end && rem > 0, done = !!it.end && rem === 0;
+  return `<div class="tmr${run ? " run" : ""}${done ? " done" : ""}"><svg viewBox="0 0 64 64"><circle class="trk" cx="32" cy="32" r="26"/>` +
+    `<circle class="prg" cx="32" cy="32" r="26" stroke-dasharray="${C}" stroke-dashoffset="${off.toFixed(1)}"/></svg>` +
+    `<div><div class="tt">${done ? "Done" : fmtMS(rem)}</div><div class="tl" data-tact="rename">${esc(it.label)}</div>` +
+    `<div class="tb"><span data-tact="toggle">${run ? "Pause" : done ? "Again" : it.left ? "Resume" : "Start"}</span><span data-tact="plus">+5 min</span></div></div></div>`;
+}
+const TYPES = {
+  frag: {
+    render(el, it) { el.style.setProperty("--s", it.s || 1); el.innerHTML = fragHTML(it); },
+    open: it => startEdit(it),
+  },
+  pic: {
+    render(el, it) { el.style.width = it.w + "px"; el.style.setProperty("--blob", BLOBS[it.shape % 4]); el.innerHTML = `<img src="${it.src}" alt="">`; },
+  },
+  timer: {
+    render(el, it) { el.style.setProperty("--s", it.s || 1); el.innerHTML = timerHTML(it); },
+    act(it, a) {
+      if (a === "toggle") {
+        if (it.end && timerLeft(it) > 0) { it.left = it.end - Date.now(); it.end = null; }
+        else { const left = it.left > 0 && !it.end ? it.left : it.mins * 60e3; it.end = Date.now() + left; it.left = null; it.fired = false; }
+      } else if (a === "plus") {
+        it.mins += 5;
+        if (it.end && timerLeft(it) > 0) it.end += 5 * 60e3; else { it.end = null; it.left = (it.left ?? 0) + 5 * 60e3; it.fired = false; }
+      } else if (a === "rename") { const v = prompt("What is this block for?", it.label); if (v) it.label = v.trim(); }
+      it.touched = now(); save(); render(); renderBrief();
+    },
+  },
+};
+const ICON = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ADD = [
+  { name: "Text", desc: "Type anywhere", icon: '<path d="M5 6h14M12 6v13"/>', run: p => newFrag(p) },
+  { name: "Task list", desc: "Enter adds the next one", icon: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12.5l3 3 5.5-6.5"/>', run: p => startEdit(newFrag(p, "[ ] ")) },
+  { name: "Image", desc: "Or paste / drop one", icon: '<rect x="3.5" y="5" width="17" height="14" rx="4"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4 4 3 3-2 4 3"/>', run: () => pickImage() },
+  { name: "Focus timer", desc: "See time passing", icon: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 2M10 2.5h4"/>',
+    run: p => { S.items.push({ id: uid(), type: "timer", x: p.x, y: p.y, s: 1, mins: 25, label: "Focus block", created: now(), touched: now() }); save(); render(); } },
+  { name: "Link", soon: true, icon: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>' },
+  { name: "Voice note", soon: true, icon: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>' },
+  { name: "Habit streak", soon: true, icon: '<path d="M4 19V11M9.5 19V6M15 19v-5M20.5 19V9"/>' },
+  { name: "Today's calendar", soon: true, icon: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>' },
+];
+
+function render() {
+  if (editing) { renderStrokes(); return; }
+  itemsEl.innerHTML = "";
+  for (const it of S.items) {
+    const el = document.createElement("div");
+    const T = TYPES[it.type]; if (!T) continue;
+    el.className = "item " + it.type + (S.focus === it.id ? " is-focus" : "") + (sel === it.id ? " is-sel" : "");
+    el.dataset.id = it.id;
+    el.style.left = it.x + "px"; el.style.top = it.y + "px";
+    T.render(el, it);
+    decorate(el, it);
+    itemsEl.append(el);
+  }
+  renderStrokes(); renderWhispers();
+  document.body.classList.toggle("spot", spot && !!S.focus);
+  if (spot) placeSpot();
+}
+function pathD(p, closed) {
+  if (p.length < 3) return `M${p[0][0]} ${p[0][1]}L${(p[1] || p[0])[0] + .1} ${(p[1] || p[0])[1]}`;
+  let d = `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const mx = (p[i][0] + p[i + 1][0]) / 2, my = (p[i][1] + p[i + 1][1]) / 2;
+    d += `Q${p[i][0].toFixed(1)} ${p[i][1].toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+  }
+  const l = p[p.length - 1]; d += `L${l[0].toFixed(1)} ${l[1].toFixed(1)}`;
+  return closed ? d + "Z" : d;
+}
+function renderStrokes() {
+  strokesEl.innerHTML = S.strokes.map(s => s.closed
+    ? `<path data-sid="${s.id}" d="${pathD(s.pts, true)}" stroke="hsl(${s.hue} 55% 52%)" stroke-width="2.4" fill="hsl(${s.hue} 75% 60% / .13)"/>`
+    : `<path data-sid="${s.id}" class="open" d="${pathD(s.pts)}" stroke-width="2.6" style="opacity:${1 - .7 * fade(s)}"/>`).join("");
+}
+
+/* ---- the margins: what the board tells me ---- */
+const ARROW = `<i class="dot"></i>`;
+function inPoly(x, y, p) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; } return c; }
+function territoryName(s) {
+  const h = S.items.find(i => i.type === "frag" && /^#\s/.test(i.text) && inPoly(i.x + 10, i.y + 10, s.pts));
+  return h ? h.text.split("\n")[0].replace(/^#\s+/, "") : null;
+}
+const memHas = re => S.memory.some(m => re.test(m.t));
+function renderWhispers() {
+  const out = [], t = now();
+  for (const f of S.items) {
+    const el = itemsEl.querySelector(`[data-id="${f.id}"]`); if (!el) continue;
+    let x = f.x + el.offsetWidth + 22, y = f.y - 4;
+    const add = (html, cls = "") => { out.push(`<div class="whisper ${cls}" style="left:${x}px;top:${y}px">${html}</div>`); y += 32; };
+    if (spot && S.focus === f.id) { add(`${ARROW} Just this. Everything else can wait. <a data-act="unspot">Exit · Esc</a>`, "w-focus"); continue; }
+    if (f.type !== "frag" || (f.snooze && f.snooze > t)) continue;
+    const ls = lines(f);
+    const due = ls.find(l => l.due && l.due <= t && !l.done && t - l.due < 3 * DAY);
+    if (due) add(`${ARROW} Due now${due.kind === "task" ? ` <a data-act="done" data-id="${f.id}" data-line="${due.i}">Done</a>` : ""}<a data-act="snooze" data-id="${f.id}">+1h</a>`, "hot");
+    const soon = ls.find(l => l.due && l.due > t && l.due - t < 4 * H && !l.done);
+    if (!due && soon) add(`${ARROW} In ${ago(soon.due - t)}`, "dim");
+    if (openTasks(f) && fade(f) > .2 && S.focus !== f.id)
+      add(`${ARROW} ${ago(t - f.touched)} quiet — still yours? <a data-act="keep" data-id="${f.id}">Keep</a><a data-act="letgo" data-id="${f.id}">Let go</a>`);
+  }
+  // territory rule from memory
+  const ter = S.strokes.filter(s => s.closed).sort((a, b) => a.created - b.created);
+  const newest = ter[ter.length - 1];
+  if (ter.length >= 3 && newest && t - newest.created < 30 * 60e3 && !newest.asked && memHas(/new project|dropping/i)) {
+    const xs = newest.pts.map(p => p[0]), ys = newest.pts.map(p => p[1]);
+    const nm = territoryName(newest);
+    out.push(`<div class="whisper" style="left:${Math.max(...xs) + 16}px;top:${Math.min(...ys)}px">${ARROW} That's ${ter.length} projects${nm ? " with " + esc(nm) : ""}.<br>You asked me to check: what are you putting down? <a data-act="asked" data-sid="${newest.id}">Got it</a></div>`);
+  }
+  wEl.innerHTML = out.join("");
+}
+
+/* ---- the brief: only what needs showing ---- */
+let memOpen = false;
+const moreOpen = {};
+function zoneOf(it) { const s = S.strokes.find(s => s.closed && inPoly(it.x + 10, it.y + 10, s.pts)); return s ? territoryName(s) : null; }
+function timeStr(ts) {
+  const d = new Date(ts), today = new Date(now()).toDateString() === d.toDateString();
+  const tm = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return today ? tm : d.toLocaleDateString([], { weekday: "short" }) + " " + tm;
+}
+function rowHTML(it, sub, acts = "", cls = "", text) {
+  const z = zoneOf(it);
+  return `<div class="row ${cls}" data-go="${it.id}"><div class="rt">${esc(text || label(it))}</div>` +
+    `<div class="rs">${[sub, z && esc(z)].filter(Boolean).join(" · ")}</div>${acts ? `<div class="ra">${acts}</div>` : ""}</div>`;
+}
+function section(title, rows, limit = 3) {
+  if (!rows.length) return "";
+  const shown = moreOpen[title] ? rows : rows.slice(0, limit);
+  return `<h3${title === "Now" ? ' class="hot"' : ""}>${title}<span class="n">${rows.length}</span></h3>${shown.join("")}` +
+    (rows.length > shown.length ? `<div class="more" data-act="more" data-k="${title}">+${rows.length - shown.length} more</div>` : "");
+}
+function renderBrief(force) {
+  if (!force && document.activeElement && document.activeElement.id === "memin") return;
+  const b = $("#brief"), t = now(), hr = new Date(t).getHours();
+  const greet = hr < 5 ? "still up?" : hr < 12 ? "morning." : hr < 17 ? "afternoon." : hr < 22 ? "evening." : "late one.";
+  const due = [], soon = [];
+  for (const f of S.items) {
+    if (f.type !== "frag") continue;
+    for (const l of lines(f)) {
+      if (!l.due || l.done) continue;
+      if (l.due <= t && t - l.due < 3 * DAY && !(f.snooze > t)) due.push({ f, l });
+      else if (l.due > t && l.due - t < 12 * H) soon.push({ f, l });
+    }
+  }
+  soon.sort((a, c) => a.l.due - c.l.due);
+  const quiet = S.items.filter(i => openTasks(i) && fade(i) > .2 && i.id !== S.focus).sort((a, c) => a.touched - c.touched);
+  $("#briefBtn").classList.toggle("on", !S.briefMin);
+  b.classList.toggle("mini", !!S.briefMin);
+  if (S.briefMin) {
+    const c = [due.length && due.length + " now", quiet.length && quiet.length + " going quiet"].filter(Boolean).join(" · ") || "all calm";
+    b.innerHTML = `<div class="pill" data-act="briefmax">${greet} <span class="c">${c}</span></div>`;
+    return;
+  }
+  const says = [];
+  const tm = S.items.find(i => i.type === "timer" && i.end && i.end > Date.now());
+  if (tm) says.push(`${esc(tm.label)} running — ${Math.ceil((tm.end - Date.now()) / 60e3)} min left`);
+  if (memHas(/noon|morning/i)) says.push(hr < 5 ? "It's late. Write it down, sleep, deal with it tomorrow." : hr < 12 ? "Your sharp hours — do the hard thing first." : "Past your sharp hours — small easy wins count.");
+  const mins = Math.floor((Date.now() - session) / 60e3);
+  if (memHas(/water|break/i) && mins >= 45) says.push(`${mins} min in. Water? Stand up?`);
+  const changed = S.items.filter(i => i.touched > prevVisit).length;
+  const gap = Date.now() - prevVisit;
+  const f = find(S.focus);
+  const label1 = l => l.body.replace(AT, "").trim();
+  b.innerHTML = `
+    <div class="hd"><div class="greet">${greet}</div><button class="min" data-act="briefmin" title="Fold (B)">–</button></div>
+    <div class="sub">${gap > 6 * H ? `Last here ${ago(gap)} ago · ` : ""}${changed} thing${changed === 1 ? "" : "s"} changed since</div>
+    ${says.map(x => `<div class="say">${x}</div>`).join("")}
+    <h3>The one thing</h3>
+    ${f ? rowHTML(f, "Hold it on the canvas again to release", "", "one")
+        : `<div class="empty">Nothing picked. Press and hold anything on the canvas — just one.</div>`}
+    ${section("Now",  due.map(({ f, l }) => rowHTML(f, "Due " + timeStr(l.due),
+        (l.kind === "task" ? `<span data-act="done" data-id="${f.id}" data-line="${l.i}">Done</span>` : "") + `<span data-act="snooze" data-id="${f.id}">+1h</span>`, "now", label1(l))))}
+    ${section("Later today", soon.map(({ f, l }) => rowHTML(f, timeStr(l.due), "", "", label1(l))))}
+    ${section("Going quiet", quiet.map(q => rowHTML(q, `untouched ${ago(t - q.touched)}`,
+        `<span data-act="keep" data-id="${q.id}">Keep</span><span data-act="letgo" data-id="${q.id}">Let go</span>`)))}
+    ${!due.length && !quiet.length ? `<div class="calm">Nothing's on fire. 🌿</div>` : ""}
+    <h3 class="memh" id="memhead" data-act="memtoggle">Memory <span class="n">${S.memory.length}</span><span style="font-weight:500;letter-spacing:0;text-transform:none">${memOpen ? "hide" : "show"}</span></h3>
+    ${memOpen ? `<ul>${S.memory.map((m, i) => `<li><span>${esc(m.t)}</span><span class="x" data-act="forget" data-i="${i}">forget</span></li>`).join("")}</ul>
+      <input id="memin" placeholder="Teach me something…">` : ""}
+    <div class="knobs"><span data-act="skip">Skip ahead a day</span><span data-act="real">Real time</span><span data-act="wipe">Reset canvas</span>${S.skew ? `<span>(+${Math.round(S.skew / DAY)}d)</span>` : ""}</div>`;
+}
+const renderOrb = () => {};
+
+/* ================= editing ================= */
+function startEdit(f) {
+  const el = itemsEl.querySelector(`[data-id="${f.id}"]`); if (!el) return;
+  editing = f.id;
+  el.classList.add("editing");
+  el.contentEditable = "plaintext-only";
+  if (el.contentEditable !== "plaintext-only") el.contentEditable = "true";
+  el.textContent = f.text;
+  el.focus();
+  const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+  const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  el.onkeydown = e => {
+    if (e.key === "Escape") { e.preventDefault(); el.blur(); return; }
+    if (e.key !== "Enter" || e.shiftKey) return;
+    const sel = getSelection(); if (!sel.rangeCount) return;
+    const r = document.createRange(); r.selectNodeContents(el);
+    r.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+    const line = r.toString().split("\n").pop(), m = line.match(/^(\s*)\[( |x|X)?\]\s*(.*)$/);
+    if (!m) return;
+    e.preventDefault();
+    if (m[3].trim()) document.execCommand("insertText", false, "\n" + m[1] + "[ ] ");
+    else { for (let k = 0; k < line.length; k++) document.execCommand("delete"); el.blur(); }
+  };
+  el.onblur = () => commit(f, el);
+}
+function commit(f, el) {
+  if (editing !== f.id) return;
+  editing = null;
+  let text = el.innerText.replace(/ /g, " ").replace(/\n+$/, "");
+  const rect = el.getBoundingClientRect();
+  const keep = [];
+  text.split("\n").forEach((ln, k) => {
+    const m = ln.match(/^\s*remember:?\s+(.+)/i);
+    if (m) { S.memory.push({ t: m[1].trim(), at: now() }); absorb(m[1].trim(), rect.left, rect.top + k * 26 * (f.s || 1)); }
+    else keep.push(ln);
+  });
+  text = keep.join("\n");
+  if (!text.trim()) S.items = S.items.filter(i => i !== f);
+  else if (text !== f.text) { f.text = text; f.touched = now(); }
+  save(); render(); renderBrief(); renderOrb();
+}
+function newFrag(p, text = "") {
+  const f = { id: uid(), type: "frag", x: p.x, y: p.y - 14, s: 1, text, created: now(), touched: now() };
+  S.items.push(f); render(); if (!text) startEdit(f); else save();
+  return f;
+}
+function toggleLine(f, i, cx, cy) {
+  const ls = f.text.split("\n");
+  const wasDone = /^\s*\[[xX]\]/.test(ls[i]);
+  ls[i] = ls[i].replace(/^(\s*)\[( |x|X)?\]/, wasDone ? "$1[ ]" : "$1[x]");
+  f.text = ls.join("\n"); f.touched = now(); save(); render(); renderBrief();
+  if (!wasDone) pop(cx, cy);
+}
+const CHEERS = ["Nice ✓", "Done!", "One less thing", "Look at you", "Brain: lighter"];
+function pop(cx, cy, text) {
+  const p = document.createElement("div"); p.className = "pop";
+  p.textContent = text || CHEERS[Math.floor(Math.random() * CHEERS.length)];
+  p.style.left = cx + 14 + "px"; p.style.top = cy - 30 + "px"; document.body.append(p);
+  p.animate([{ opacity: 0, transform: "translateY(8px) rotate(-6deg) scale(.7)" }, { opacity: 1, transform: "translateY(-10px) rotate(-4deg) scale(1.1)", offset: .25 }, { opacity: 0, transform: "translateY(-50px) rotate(-2deg)" }], { duration: 1300, easing: "ease-out" }).onfinish = () => p.remove();
+}
+function absorb(text, x, y) {
+  const gh = document.createElement("div"); gh.className = "ghost"; gh.textContent = text;
+  gh.style.left = x + "px"; gh.style.top = y + "px"; document.body.append(gh);
+  const o = ($("#memhead") || $("#brief")).getBoundingClientRect();
+  gh.animate([{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: `translate(${o.left + 40 - x}px,${o.top - y}px) scale(.15)`, opacity: .2 }], { duration: 900, easing: "cubic-bezier(.6,0,.4,1)" })
+    .onfinish = () => { gh.remove(); const b = $("#brief"); b.classList.add("gulp"); setTimeout(() => b.classList.remove("gulp"), 700); };
+}
+function dissolve(el, done) {
+  if (!el) return done();
+  el.animate([{ opacity: getComputedStyle(el).opacity, filter: "blur(0)" }, { opacity: 0, filter: "blur(8px)", transform: (el.style.transform || "") + " translateY(-16px) scale(1.06)" }], { duration: 550, easing: "ease-in" }).onfinish = done;
+}
+function removeItem(id) {
+  dissolve(itemsEl.querySelector(`[data-id="${id}"]`), () => {
+    S.items = S.items.filter(i => i.id !== id); if (S.focus === id) { S.focus = null; spot = false; }
+    save(); render(); renderBrief();
+  });
+}
+
+/* ================= focus spotlight ================= */
+function placeSpot() {
+  const el = itemsEl.querySelector(`[data-id="${S.focus}"]`); if (!el) return;
+  const r = el.getBoundingClientRect();
+  vp.style.setProperty("--sx", r.left + r.width / 2 + "px"); vp.style.setProperty("--sy", r.top + r.height / 2 + "px");
+}
+function holdFocus(it) {
+  if (S.focus === it.id && spot) { S.focus = null; spot = false; }
+  else { S.focus = it.id; spot = true; it.touched = now(); }
+  save(); render(); renderBrief();
+  if (navigator.vibrate) navigator.vibrate(15);
+}
+function goTo(id) {
+  const it = find(id); if (!it) return;
+  const el = itemsEl.querySelector(`[data-id="${id}"]`);
+  const w = el ? el.offsetWidth : 200;
+  S.view.z = Math.max(S.view.z, .85);
+  S.view.x = innerWidth / 2 - (it.x + w / 2) * S.view.z; S.view.y = innerHeight / 2 - (it.y + 30) * S.view.z;
+  world.style.transition = "transform .5s cubic-bezier(.3,.9,.3,1)"; applyView();
+  setTimeout(() => world.style.transition = "", 520); save();
+  el && el.animate([{ transform: el.style.transform + " scale(1.08)" }, { transform: el.style.transform }], { duration: 700, delay: 350, easing: "ease-out" });
+}
+
+/* ================= pointer: one gesture system ================= */
+function eraseAt(cx, cy) {
+  for (const [dx, dy] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]]) {
+    const t = document.elementFromPoint(cx + dx, cy + dy); if (!t) continue;
+    const sp = t.closest("[data-sid]");
+    if (sp) { const id = sp.dataset.sid; dissolve(sp, () => { S.strokes = S.strokes.filter(s => s.id !== id); save(); renderStrokes(); renderWhispers(); }); sp.removeAttribute("data-sid"); return; }
+    const it = t.closest(".item");
+    if (it && !it.dataset.dying) { it.dataset.dying = 1; removeItem(it.dataset.id); return; }
+  }
+}
+vp.addEventListener("pointerdown", e => {
+  const t = e.target;
+  if (t.closest(".whisper a")) return;
+  let itemEl = t.closest(".item");
+  if (editing && itemEl && itemEl.dataset.id === editing) return;
+  const wasEditing = !!editing;
+  if (wasEditing) { document.activeElement && document.activeElement.blur(); itemEl = document.elementFromPoint(e.clientX, e.clientY)?.closest(".item"); }
+  e.preventDefault();
+  vp.setPointerCapture(e.pointerId);
+  const p = toWorld(e.clientX, e.clientY);
+  const mode = e.button === 1 || spaceDown ? "pan" : (e.shiftKey || S.mode === "ink") ? "ink" : S.mode === "erase" ? "erase" : "write";
+  const base = { sx: e.clientX, sy: e.clientY, moved: false };
+  if (mode === "pan") g = { k: "pan", ...base, vx: S.view.x, vy: S.view.y };
+  else if (mode === "ink") { g = { k: "ink", ...base, pts: [[p.x, p.y]] }; live.setAttribute("d", ""); }
+  else if (mode === "erase") { g = { k: "erase" }; eraseAt(e.clientX, e.clientY); }
+  else if (itemEl) {
+    const it = find(itemEl.dataset.id); if (!it) return;
+    g = { k: "item", ...base, it, el: itemEl, ox: it.x, oy: it.y, target: t };
+    g.lp = setTimeout(() => { if (g && g.k === "item" && !g.moved) { g.k = "held"; holdFocus(it); } }, 550);
+  } else g = { k: "empty", ...base, vx: S.view.x, vy: S.view.y, wasEditing, p };
+});
+vp.addEventListener("pointermove", e => {
+  lastWorld = toWorld(e.clientX, e.clientY);
+  if (!g) return;
+  const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
+  if (Math.hypot(dx, dy) > 4) g.moved = true;
+  if ((g.k === "pan" || g.k === "empty") && g.moved) {
+    document.body.classList.add("panning");
+    S.view.x = g.vx + dx; S.view.y = g.vy + dy; applyView();
+  } else if (g.k === "item" && g.moved) {
+    clearTimeout(g.lp);
+    g.it.x = g.ox + dx / S.view.z; g.it.y = g.oy + dy / S.view.z;
+    g.el.style.left = g.it.x + "px"; g.el.style.top = g.it.y + "px";
+    g.el.style.opacity = 1; g.el.style.filter = "";
+  } else if (g.k === "ink") {
+    const l = g.pts[g.pts.length - 1];
+    if (Math.hypot(lastWorld.x - l[0], lastWorld.y - l[1]) > 1.6 / S.view.z) { g.pts.push([lastWorld.x, lastWorld.y]); live.setAttribute("d", pathD(g.pts)); }
+  } else if (g.k === "erase") eraseAt(e.clientX, e.clientY);
+});
+vp.addEventListener("pointerup", e => {
+  if (!g) return;
+  document.body.classList.remove("panning");
+  const G = g; g = null;
+  if (G.k === "empty" && !G.moved && !G.wasEditing) {
+    if (S.mode === "move") { if (sel) { sel = null; render(); } }
+    else if (S.mode === "task") startEdit(newFrag(G.p, "[ ] ")); else newFrag(G.p);
+  }
+  else if (G.k === "pan" || G.k === "empty") save();
+  else if (G.k === "item") {
+    clearTimeout(G.lp);
+    if (G.moved) { G.it.touched = now(); if (S.mode === "move") sel = G.it.id; save(); render(); }
+    else {
+      const task = G.target.closest(".chk") && G.target.closest(".task");
+      const tact = G.target.closest("[data-tact]");
+      const dbl = lastClick.id === G.it.id && Date.now() - lastClick.t < 400;
+      lastClick = { id: G.it.id, t: Date.now() };
+      if (task) toggleLine(G.it, +task.dataset.line, e.clientX, e.clientY);
+      else if (tact) TYPES[G.it.type].act?.(G.it, tact.dataset.tact, e);
+      else if (S.mode === "move" && !dbl) { sel = G.it.id; render(); }
+      else TYPES[G.it.type].open?.(G.it);
+    }
+  } else if (G.k === "ink") finishStroke(G.pts);
+});
+vp.addEventListener("pointercancel", () => { if (g) clearTimeout(g.lp); g = null; live.setAttribute("d", ""); });
+
+function finishStroke(pts) {
+  live.setAttribute("d", "");
+  if (pts.length < 2) return;
+  let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
+  const gap = Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]);
+  const closed = len > 320 && w > 110 && h > 80 && gap < Math.max(45, len * .12);
+  const used = new Set(S.strokes.filter(s => s.closed).map(s => s.hue));
+  const hue = HUES.find(h => !used.has(h)) ?? HUES[Math.floor(Math.random() * HUES.length)];
+  S.strokes.push({ id: uid(), pts, closed, hue: closed ? hue : null, created: now(), touched: now() });
+  save(); renderStrokes(); renderWhispers();
+}
+
+/* ================= wheel: pan, zoom, grow ================= */
+let wT;
+vp.addEventListener("wheel", e => {
+  if (editing && e.target.closest(".editing") && !e.altKey && !e.ctrlKey) return;
+  e.preventDefault();
+  const itemEl = e.target.closest(".item");
+  if (e.altKey && itemEl) {
+    const it = find(itemEl.dataset.id), k = Math.exp(-e.deltaY * .0025);
+    if (it.type !== "pic") { it.s = clamp((it.s || 1) * k, .45, 7); itemEl.style.setProperty("--s", it.s); }
+    else { it.w = clamp(it.w * k, 60, 1800); itemEl.style.width = it.w + "px"; }
+    it.touched = now(); save(); clearTimeout(wT); wT = setTimeout(() => render(), 250);
+    return;
+  }
+  if (e.ctrlKey || e.metaKey) {
+    const z0 = S.view.z, z1 = clamp(z0 * Math.exp(-e.deltaY * .01), .15, 3);
+    S.view.x = e.clientX - (e.clientX - S.view.x) * z1 / z0; S.view.y = e.clientY - (e.clientY - S.view.y) * z1 / z0; S.view.z = z1;
+  } else { S.view.x -= e.deltaX; S.view.y -= e.deltaY; }
+  applyView(); save();
+}, { passive: false });
+
+/* ================= clicks (whispers + brief) ================= */
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-act],[data-go]"); if (!a) return;
+  const act = a.dataset.act, id = a.dataset.id;
+  if (!act) return goTo(a.dataset.go);
+  switch (act) {
+    case "keep": find(id).touched = now(); break;
+    case "letgo": removeItem(id); return;
+    case "done": toggleLine(find(id), +a.dataset.line, e.clientX, e.clientY); return;
+    case "snooze": find(id).snooze = now() + H; break;
+    case "asked": S.strokes.find(s => s.id === a.dataset.sid).asked = true; break;
+    case "unspot": spot = false; break;
+    case "briefmin": S.briefMin = true; break;
+    case "briefmax": S.briefMin = false; break;
+    case "more": moreOpen[a.dataset.k] = true; break;
+    case "memtoggle": memOpen = !memOpen; break;
+    case "forget": S.memory.splice(+a.dataset.i, 1); break;
+    case "skip": S.skew = (S.skew || 0) + DAY; break;
+    case "real": S.skew = 0; break;
+    case "wipe": if (!confirm("Wipe this paper and start from the example?")) return; S = seed(); fitAll(); break;
+    default: return;
+  }
+  save(); render(); renderBrief(true);
+  if (act === "memtoggle" && memOpen) $("#memin").focus();
+});
+document.addEventListener("keydown", e => {
+  if (e.target.id !== "memin") return;
+  if (e.key === "Escape") e.target.blur();
+  if (e.key === "Enter" && e.target.value.trim()) {
+    S.memory.push({ t: e.target.value.trim(), at: now() }); save(); render(); renderBrief(true); $("#memin").focus();
+  }
+});
+
+/* ================= tools & keys ================= */
+const HINTS = { move: "Drag anything to move it · double-click to edit · Delete removes", write: "Click anywhere and type", task: "Click where the task goes · Enter adds the next one",
+  ink: "Draw anything · close a loop to make a project", erase: "Drag over anything to remove it" };
+let hintT;
+function hint(txt) { const h = $("#hint"); h.textContent = txt; h.classList.add("show"); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove("show"), 2400); }
+function setMode(m, quiet) {
+  S.mode = m; save();
+  document.body.className = document.body.className.replace(/m-\w+/, "m-" + m);
+  document.querySelectorAll("#toolbar [data-m]").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+  if (!quiet) hint(HINTS[m]);
+}
+document.querySelectorAll("#toolbar [data-m]").forEach(b => b.onclick = () => setMode(b.dataset.m));
+const pickImage = () => {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.multiple = true;
+  inp.onchange = () => [...inp.files].forEach((f, i) => { const p = toWorld(innerWidth / 2, innerHeight / 2); readImg(f, { x: p.x + i * 30, y: p.y + i * 30 }); });
+  inp.click();
+};
+const toggleBrief = () => { S.briefMin = !S.briefMin; save(); renderBrief(true); };
+const toggleTips = () => { $("#tips").hidden = !$("#tips").hidden; };
+$("#briefBtn").onclick = toggleBrief;
+const addMenu = $("#addmenu");
+addMenu.innerHTML = `<div class="cap">Add to canvas</div>` + ADD.map((a, i) =>
+  `<button data-add="${i}"${a.soon ? " disabled" : ""}>${ICON(a.icon)}<span><b>${a.name}</b><small>${a.soon ? "Coming soon" : a.desc}</small></span></button>`).join("");
+function toggleAdd() { addMenu.hidden = !addMenu.hidden; $("#addBtn").classList.toggle("on", !addMenu.hidden); }
+$("#addBtn").onclick = toggleAdd;
+addMenu.addEventListener("click", e => {
+  const b = e.target.closest("[data-add]"); if (!b || b.disabled) return;
+  toggleAdd(); ADD[+b.dataset.add].run(toWorld(innerWidth / 2 - 80, innerHeight / 2 - 40));
+});
+document.addEventListener("pointerdown", e => { if (!addMenu.hidden && !e.target.closest("#addmenu,#addBtn")) toggleAdd(); });
+$("#fitBtn").onclick = () => { fitAll(); save(); };
+$("#helpBtn").onclick = toggleTips;
+$("#tipsx").onclick = () => { S.tips = false; $("#tips").hidden = true; save(); };
+addEventListener("keydown", e => {
+  if (editing || e.target.tagName === "INPUT") return;
+  if (e.key === "Escape") { if (!$("#addmenu").hidden) $("#addmenu").hidden = true; else if (!$("#tips").hidden) $("#tips").hidden = true; else { spot = false; sel = null; render(); } }
+  else if (e.key === " ") { spaceDown = true; document.body.classList.add("space"); e.preventDefault(); }
+  else if (e.metaKey || e.ctrlKey || e.altKey) return;
+  else if ((e.key === "Delete" || e.key === "Backspace") && sel) { removeItem(sel); sel = null; }
+  else if (e.key === "v") setMode("move");
+  else if (e.key === "a") toggleAdd();
+  else if (e.key === "w") setMode("write");
+  else if (e.key === "t") setMode("task");
+  else if (e.key === "i" || e.key === "d") setMode("ink");
+  else if (e.key === "e") setMode("erase");
+  else if (e.key === "b") toggleBrief();
+  else if (e.key === "f") { fitAll(); save(); }
+  else if (e.key === "?") toggleTips();
+});
+addEventListener("keyup", e => { if (e.key === " ") { spaceDown = false; document.body.classList.remove("space"); } });
+
+/* ================= images & paste ================= */
+function readImg(file, p) {
+  const r = new FileReader();
+  r.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 900 / img.width), c = document.createElement("canvas");
+      c.width = img.width * k; c.height = img.height * k; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      S.items.push({ id: uid(), type: "pic", x: p.x - 130, y: p.y - 90, w: 260, rot: (Math.random() - .5) * 9, shape: Math.floor(Math.random() * 4),
+        src: c.toDataURL("image/jpeg", .82), created: now(), touched: now() });
+      save(); render();
+    };
+    img.src = r.result;
+  };
+  r.readAsDataURL(file);
+}
+addEventListener("paste", e => {
+  if (editing || e.target.tagName === "INPUT") return;
+  const f = [...e.clipboardData.files].find(f => f.type.startsWith("image/"));
+  if (f) return readImg(f, lastWorld);
+  const t = e.clipboardData.getData("text"); if (t) newFrag(lastWorld, t);
+});
+vp.addEventListener("dragover", e => e.preventDefault());
+vp.addEventListener("drop", e => {
+  e.preventDefault();
+  [...e.dataTransfer.files].filter(f => f.type.startsWith("image/")).forEach((f, i) => { const p = toWorld(e.clientX, e.clientY); readImg(f, { x: p.x + i * 30, y: p.y + i * 30 }); });
+});
+
+/* ================= boot ================= */
+function fitAll() {
+  const xs = [], ys = [];
+  S.items.forEach(i => { xs.push(i.x, i.x + (i.w || 300)); ys.push(i.y, i.y + 120); });
+  S.strokes.forEach(s => s.pts.forEach(p => { xs.push(p[0]); ys.push(p[1]); }));
+  if (!xs.length) return;
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const left = !S.briefMin && innerWidth > 900 ? 370 : 30, top = 30, w = innerWidth - left - 30, h = innerHeight - top - 100;
+  S.view.z = clamp(Math.min(w / (x1 - x0), h / (y1 - y0)), .3, 1.1);
+  S.view.x = left + (w - (x1 - x0) * S.view.z) / 2 - x0 * S.view.z;
+  S.view.y = top + (h - (y1 - y0) * S.view.z) / 2 - y0 * S.view.z;
+  applyView();
+}
+const stamp = () => { S.lastVisit = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+addEventListener("beforeunload", stamp);
+document.addEventListener("visibilitychange", () => document.hidden && stamp());
+setInterval(() => { if (!editing && !g) { renderBrief(); renderWhispers(); } }, 60e3);
+
+setInterval(() => {
+  for (const it of S.items) {
+    if (it.type !== "timer" || !it.end) continue;
+    const el = itemsEl.querySelector(`[data-id="${it.id}"]`); if (!el) continue;
+    el.innerHTML = timerHTML(it);
+    if (it.end <= Date.now() && !it.fired) {
+      it.fired = true; save();
+      const r = el.getBoundingClientRect(); pop(r.left, r.top, "Time's up — stand up, stretch, drink water");
+      if (window.Notification && Notification.permission === "granted") new Notification("Focus block done", { body: it.label });
+      renderBrief();
+    }
+  }
+}, 1000);
+setMode(S.mode || "move", true);
+$("#tips").hidden = !S.tips;
+if (fresh) fitAll(); else applyView();
+render(); renderBrief(); renderOrb();
+document.fonts && document.fonts.ready.then(() => render());
+</script>
+</body>
+</html>

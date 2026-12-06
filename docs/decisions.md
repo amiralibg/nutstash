@@ -55,3 +55,7 @@ Morning brief 09:00, evening shutdown 21:30, quiet hours 23:00 to 08:00, 3 picks
 - **Images:** GitHub Actions builds multi-arch images to GHCR on tags. Dokploy pulls the same images self-hosters use.
 - **Workflow:** one branch and PR per slice, squash-merged, conventional commits. Repo private until Phase 1 is deployed and documented, then public at v0.1.0.
 - **Look:** calm off-white canvas, warm amber accent, muted green for done. The dark theme is near black (`#0a0a0a`). Dropdowns are the shared Radix `Select`, styled with the tokens, not the browser's native control. Inside Telegram, colors come from `themeParams`.
+
+## Canvas (v0.2, decided 2026-12-06)
+
+Nutstash becomes **Wisp**, a freeform canvas. Every decision for it, with the reasons, lives in [canvas-plan.md](canvas-plan.md). Where it contradicts an entry above (Mini App, rituals, Telegram-only login, the amber look), the canvas plan wins from v0.2.0 on.
