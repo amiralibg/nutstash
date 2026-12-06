@@ -1,0 +1,49 @@
+/**
+ * @packageDocumentation
+ * A fast, framework-agnostic infinite canvas engine on Yjs. See README.md.
+ */
+export { createEditor, Editor } from "./editor.js";
+export type { EditorEvents, EditorOptions, Persistence } from "./editor.js";
+export { Camera, localStorageCameraStore, MAX_ZOOM, MIN_ZOOM } from "./camera.js";
+export type { CameraState, CameraStore, FitOptions } from "./camera.js";
+export { LOCAL_ORIGIN, MIGRATION_ORIGIN, SCHEMA_VERSION, Store } from "./store.js";
+export type { CreateItemInput, ItemGeometry, StoreChange, UpdateItemInput } from "./store.js";
+export { Selection } from "./selection.js";
+export { CAPTURE_TIMEOUT, History } from "./history.js";
+export { anyObject, defineItemType, validateSync } from "./item-type.js";
+export type {
+  AnyItemType,
+  ItemContext,
+  ItemLayer,
+  ItemSnapshot,
+  ItemType,
+  Lod,
+  ValidationResult,
+  Validator,
+} from "./item-type.js";
+export { hitTestInk, INK_TOLERANCE, inkFromPoints, inkPath, inkPoints, inkType } from "./ink.js";
+export type { InkData } from "./ink.js";
+export { decodePoints, encodePoints, pointsBounds, simplify } from "./ink-codec.js";
+export type { InkPoint } from "./ink-codec.js";
+export { keyBetween, keysBetween } from "./fractional-index.js";
+export { LOD_FULL, LOD_HYSTERESIS, LOD_SIMPLE, pickLod } from "./lod.js";
+export * from "./math.js";
+export { CORE_CSS, CULL_MARGIN, MOUNT_BUDGET_MS, Renderer } from "./renderer.js";
+export type { Decorate, Decoration, RenderStats } from "./renderer.js";
+export { domAdapter, renderFor } from "./render-adapter.js";
+export type { DomRender, DomRenderContext, RenderAdapter } from "./render-adapter.js";
+export { memoryBlobStore } from "./blobs.js";
+export type { BlobStore } from "./blobs.js";
+export {
+  coreTools,
+  defineTool,
+  drawTool,
+  DRAG_THRESHOLD,
+  ERASER_RADIUS,
+  eraseTool,
+  panTool,
+  selectTool,
+  ToolManager,
+} from "./tools/index.js";
+export type { CanvasPointer, ToolContext, ToolDefinition, ToolState } from "./tools/index.js";
+export { Emitter, Signal } from "./emitter.js";
