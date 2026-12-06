@@ -27,10 +27,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
+      - run: pnpm check:boundaries
       - run: pnpm typecheck
       # Integration tests start a real Postgres with Testcontainers (Docker is on the runner).
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm size
 
   e2e:
     name: Web smoke tests (Playwright)

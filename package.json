@@ -13,17 +13,39 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "size": "size-limit",
+    "check:boundaries": "node scripts/check-boundaries.mjs"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
+    "@size-limit/preset-small-lib": "catalog:",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
     "eslint-plugin-react-hooks": "catalog:",
     "globals": "catalog:",
     "prettier": "catalog:",
+    "size-limit": "catalog:",
     "turbo": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:"
-  }
+  },
+  "size-limit": [
+    {
+      "name": "canvas-core + canvas-react (gzip, without yjs and react)",
+      "path": [
+        "packages/canvas-core/dist/index.js",
+        "packages/canvas-react/dist/index.js"
+      ],
+      "ignore": [
+        "yjs",
+        "react",
+        "react-dom",
+        "react/jsx-runtime",
+        "@wisp/canvas-core"
+      ],
+      "limit": "40 KB",
+      "gzip": true
+    }
+  ]
 }
