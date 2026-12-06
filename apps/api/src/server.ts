@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { createAiProvider } from "@wisp/ai";
 import { createDb } from "@wisp/db";
 import { createApp } from "./app.js";
+import { CanvasService } from "./canvas/service.js";
 import { createBot } from "./bot/bot.js";
 import { startPollingMode, startWebhookMode } from "./bot/setup.js";
 import { aiConfig } from "./env.js";
@@ -31,6 +32,14 @@ async function start() {
 
   await bot.init(); // learns the bot's username for the Login Widget
   const ai = aiConfig(env);
+  const canvas = new CanvasService(db, logger);
+  // Nightly: fold every document's pending updates into its state.
+  const nightly = setInterval(
+    () =>
+      void canvas.compactAll().catch((err) => logger.error({ err }, "nightly compaction failed")),
+    24 * 3600_000,
+  );
+  nightly.unref();
   const webhook = env.TELEGRAM_MODE === "webhook";
   const app = createApp({
     ...(webhook &&
@@ -50,6 +59,7 @@ async function start() {
       aiProvider: ai.provider === "none" ? null : `${ai.provider} · ${ai.model}`,
       ai: aiProvider,
       jobs,
+      canvas,
     },
   });
 
@@ -68,6 +78,7 @@ async function start() {
     logger.info({ signal }, "shutting down");
     if (!webhook) await bot.stop();
     server.close();
+    canvas.close();
     await boss.stop({ graceful: false });
     await pool.end();
     process.exit(0);

@@ -42,7 +42,7 @@ export const requireUser: MiddlewareHandler<AppEnv> = async (c, next) => {
     return c.json({ error: "Session expired" }, 401);
   }
   const [user] = await deps.db.select().from(users).where(eq(users.id, userId));
-  if (!user || !deps.allowedTelegramIds.includes(user.telegramId)) {
+  if (!user || user.telegramId === null || !deps.allowedTelegramIds.includes(user.telegramId)) {
     endSession(c, deps);
     return c.json({ error: "Not signed in" }, 401);
   }

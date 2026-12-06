@@ -1,6 +1,7 @@
 import type { AiProvider } from "@wisp/ai";
 import type { Db, users } from "@wisp/db";
 import type { Logger } from "pino";
+import type { CanvasService } from "../canvas/service.js";
 import type { JobQueue } from "../jobs/queue.js";
 
 export type User = typeof users.$inferSelect;
@@ -23,6 +24,8 @@ export type WebDeps = {
   jobs?: JobQueue | undefined;
   /** Optional AI for interactive suggestions (splitting a task). */
   ai?: AiProvider | undefined;
+  /** Canvas sync and derived data. */
+  canvas?: CanvasService | undefined;
   now?: () => Date;
 };
 

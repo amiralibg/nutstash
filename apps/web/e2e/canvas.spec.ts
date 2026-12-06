@@ -75,7 +75,8 @@ test("write tasks, tick one, find it with ⌘K, let it go and restore it", async
   await page.keyboard.press("Enter");
   await expect(page.locator(".cv-item .text")).toHaveCount(1);
 
-  // It all survives a reload (IndexedDB).
+  // It all survives a reload (IndexedDB writes are async; give the last one a moment).
+  await page.waitForTimeout(300);
   await page.reload();
   await expect(page.locator(".cv-item .text .task")).toHaveCount(2);
 });
