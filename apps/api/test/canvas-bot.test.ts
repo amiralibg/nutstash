@@ -46,10 +46,10 @@ describe("the bot on the canvas", () => {
     expect(buttons).toContain("Make it a task");
     expect(buttons).toContain("https://wisp.example.com/");
 
-    const task = /"callback_data":"(ct:[^"]+)"/.exec(buttons)![1]!;
+    const task = /"callback_data":"(wt:[^"]+)"/.exec(buttons)![1]!;
     await t.press(me, task);
     expect(textBlocks(await doc(me))).toEqual(expect.arrayContaining([["[ ] buy oat milk"]]));
-    const undo = /"callback_data":"(cu:[^"]+)"/.exec(buttons)![1]!;
+    const undo = /"callback_data":"(wu:[^"]+)"/.exec(buttons)![1]!;
     await t.press(me, undo);
     expect(textBlocks(await doc(me)).flat()).not.toContain("[ ] buy oat milk");
   });
@@ -106,7 +106,7 @@ describe("the bot on the canvas", () => {
     const reply = t.lastCall("sendMessage")!;
     expect(reply.payload.text).toContain("<b>Now</b>");
     expect(reply.payload.text).toContain("call the bank");
-    const done = /"callback_data":"(nd:[^"]+)"/.exec(
+    const done = /"callback_data":"(wd:[^"]+)"/.exec(
       JSON.stringify(reply.payload.reply_markup),
     )![1]!;
     await t.press(me, done);

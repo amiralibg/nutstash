@@ -199,8 +199,8 @@ async function pocketBrief(ctx: BotContext): Promise<{ text: string; keyboard: I
         { userId: ctx.user.id, docId, line: { itemId: r.itemId, lineId: r.lineId! } },
         now,
       );
-      if (r.isTask) kb.text(`✅ ${short(r.label)}`, `nd:${id}`);
-      kb.text("+1h", `ns:${id}`).row();
+      if (r.isTask) kb.text(`✅ ${short(r.label)}`, `wd:${id}`);
+      kb.text("+1h", `ws:${id}`).row();
     }
   }
   if (brief.later.length) {
@@ -265,9 +265,9 @@ canvasBot.on("message", async (ctx, next) => {
   const kb = new InlineKeyboard();
   if (!r.onlyMemory) {
     const id = receipt({ userId: ctx.user.id, docId, capture: r }, nowMs(ctx));
-    kb.text(t("canvas.btn.undo"), `cu:${id}`);
+    kb.text(t("canvas.btn.undo"), `wu:${id}`);
     if (input.kind === "text" && !r.task && r.lineIds.length)
-      kb.text(t("canvas.btn.task"), `ct:${id}`);
+      kb.text(t("canvas.btn.task"), `wt:${id}`);
   }
   await ctx.reply(replyFor(r), {
     parse_mode: "HTML",
@@ -289,7 +289,7 @@ async function withReceipt(
   await ctx.answerCallbackQuery(toast ? { text: toast } : {});
 }
 
-canvasBot.callbackQuery(/^cu:(.+)$/, (ctx) =>
+canvasBot.callbackQuery(/^wu:(.+)$/, (ctx) =>
   withReceipt(ctx, async (r) => {
     if (!r.capture) return null;
     await ctx.deps.canvas!.change(r.docId, (doc) => void undoCapture(doc, r.capture!));
@@ -299,7 +299,7 @@ canvasBot.callbackQuery(/^cu:(.+)$/, (ctx) =>
   }),
 );
 
-canvasBot.callbackQuery(/^ct:(.+)$/, (ctx) =>
+canvasBot.callbackQuery(/^wt:(.+)$/, (ctx) =>
   withReceipt(ctx, async (r) => {
     if (!r.capture) return null;
     await ctx.deps.canvas!.change(
@@ -307,13 +307,13 @@ canvasBot.callbackQuery(/^ct:(.+)$/, (ctx) =>
       (doc) => void makeTask(doc, r.capture!, { now: nowMs(ctx), timeZone: ctx.user.timezone }),
     );
     await ctx.editMessageText(t("canvas.savedTask"), {
-      reply_markup: new InlineKeyboard().text(t("canvas.btn.undo"), `cu:${ctx.match[1]}`),
+      reply_markup: new InlineKeyboard().text(t("canvas.btn.undo"), `wu:${ctx.match[1]}`),
     });
     return null;
   }),
 );
 
-canvasBot.callbackQuery(/^nd:(.+)$/, (ctx) =>
+canvasBot.callbackQuery(/^wd:(.+)$/, (ctx) =>
   withReceipt(ctx, async (r) => {
     if (!r.line) return null;
     let outcome = "gone";
@@ -327,7 +327,7 @@ canvasBot.callbackQuery(/^nd:(.+)$/, (ctx) =>
   }),
 );
 
-canvasBot.callbackQuery(/^ns:(.+)$/, (ctx) =>
+canvasBot.callbackQuery(/^ws:(.+)$/, (ctx) =>
   withReceipt(ctx, async (r) => {
     if (!r.line) return null;
     await ctx.deps.canvas!.change(
