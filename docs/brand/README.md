@@ -26,7 +26,7 @@ The web icons, the manifest icons and `og-image.png` live in `apps/web/public`.
 After changing an SVG:
 
 ```sh
-pnpm --filter @nutstash/web brand
+pnpm --filter @wisp/web brand
 cd apps/web/public && magick favicon-32.png -define icon:auto-resize=32,16 favicon.ico && rm favicon-32.png
 ```
 

@@ -1,5 +1,5 @@
-import { exportUserData, users } from "@nutstash/db";
-import { settingsInputSchema } from "@nutstash/shared";
+import { exportUserData, users } from "@wisp/db";
+import { settingsInputSchema } from "@wisp/shared";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { toMe } from "./dto.js";
@@ -31,6 +31,6 @@ settingsRoutes.patch("/me", async (c) => {
 settingsRoutes.get("/export", async (c) => {
   const data = await exportUserData(c.get("deps").db, c.get("user").id);
   const date = new Date().toISOString().slice(0, 10);
-  c.header("content-disposition", `attachment; filename="nutstash-export-${date}.json"`);
+  c.header("content-disposition", `attachment; filename="wisp-export-${date}.json"`);
   return c.json(data);
 });

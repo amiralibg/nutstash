@@ -1,9 +1,9 @@
 {
-  "name": "@nutstash/api",
+  "name": "@wisp/api",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @nutstash/db migrate && NODE_ENV=development tsx watch --env-file-if-exists=../../.env src/server.ts",
+    "dev": "pnpm --filter @wisp/db migrate && NODE_ENV=development tsx watch --env-file-if-exists=../../.env src/server.ts",
     "build": "tsdown",
     "start": "node dist/server.mjs",
     "typecheck": "tsc -p tsconfig.json",
@@ -22,9 +22,9 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@nutstash/ai": "workspace:*",
-    "@nutstash/db": "workspace:*",
-    "@nutstash/shared": "workspace:*",
+    "@wisp/ai": "workspace:*",
+    "@wisp/db": "workspace:*",
+    "@wisp/shared": "workspace:*",
     "@types/node": "catalog:",
     "pino-pretty": "catalog:",
     "tsdown": "catalog:",

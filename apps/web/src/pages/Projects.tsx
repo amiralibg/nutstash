@@ -1,4 +1,4 @@
-import type { Project, ProjectsResponse } from "@nutstash/shared";
+import type { Project, ProjectsResponse } from "@wisp/shared";
 import clsx from "clsx";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";

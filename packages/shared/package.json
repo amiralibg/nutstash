@@ -1,5 +1,5 @@
 {
-  "name": "@nutstash/shared",
+  "name": "@wisp/shared",
   "private": true,
   "type": "module",
   "exports": {

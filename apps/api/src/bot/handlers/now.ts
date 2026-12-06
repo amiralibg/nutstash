@@ -10,8 +10,8 @@ import {
   snoozeItem,
   splitItem,
   type Item,
-} from "@nutstash/db";
-import type { Reason } from "@nutstash/shared";
+} from "@wisp/db";
+import type { Reason } from "@wisp/shared";
 import { Composer, InlineKeyboard } from "grammy";
 import { formatDue } from "../../services/format.js";
 import { parentOf, pickNext, snoozeUntil, today } from "../../services/now.js";

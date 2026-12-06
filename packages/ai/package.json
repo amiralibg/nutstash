@@ -1,5 +1,5 @@
 {
-  "name": "@nutstash/ai",
+  "name": "@wisp/ai",
   "private": true,
   "type": "module",
   "exports": {

@@ -1,4 +1,4 @@
-import type { AiProvider, TriageSuggestion } from "@nutstash/ai";
+import type { AiProvider, TriageSuggestion } from "@wisp/ai";
 import {
   getItem,
   items,
@@ -8,8 +8,8 @@ import {
   type AiSuggestion,
   type Db,
   type Item,
-} from "@nutstash/db";
-import { zonedTime } from "@nutstash/shared";
+} from "@wisp/db";
+import { zonedTime } from "@wisp/shared";
 import { and, eq } from "drizzle-orm";
 import type { Api } from "grammy";
 import type { Logger } from "pino";

@@ -1,6 +1,6 @@
 import { serve } from "@hono/node-server";
-import { createAiProvider } from "@nutstash/ai";
-import { createDb } from "@nutstash/db";
+import { createAiProvider } from "@wisp/ai";
+import { createDb } from "@wisp/db";
 import { createApp } from "./app.js";
 import { createBot } from "./bot/bot.js";
 import { startPollingMode, startWebhookMode } from "./bot/setup.js";

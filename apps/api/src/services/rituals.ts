@@ -1,5 +1,5 @@
-import { items, ritualLogs, setPendingAction, users, type Db } from "@nutstash/db";
-import { localDate, zonedTime } from "@nutstash/shared";
+import { items, ritualLogs, setPendingAction, users, type Db } from "@wisp/db";
+import { localDate, zonedTime } from "@wisp/shared";
 import { and, eq, gte, inArray } from "drizzle-orm";
 import { InlineKeyboard, type Api } from "grammy";
 import type { Logger } from "pino";

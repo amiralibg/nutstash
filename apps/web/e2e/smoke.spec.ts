@@ -56,7 +56,7 @@ test("shows the login screen without a session", async ({ page }) => {
     route.fulfill({ status: 401, json: { error: "Not signed in" } }),
   );
   await page.route("**/api/config", (route) =>
-    route.fulfill({ json: { botUsername: "nutstash_bot", devLogin: true } }),
+    route.fulfill({ json: { botUsername: "wisp_bot", devLogin: true } }),
   );
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Your second brain, on Telegram" })).toBeVisible();

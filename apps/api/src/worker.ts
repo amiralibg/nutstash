@@ -1,6 +1,6 @@
 // Entry point of the background worker: same image as the API, separate process.
-import { createAiProvider } from "@nutstash/ai";
-import { createDb } from "@nutstash/db";
+import { createAiProvider } from "@wisp/ai";
+import { createDb } from "@wisp/db";
 import { Api } from "grammy";
 import { aiConfig } from "./env.js";
 import { ensureQueues, QUEUES, type DropUndoJob, type ItemJob } from "./jobs/queue.js";

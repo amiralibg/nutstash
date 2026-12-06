@@ -1,5 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
-import { createDb } from "@nutstash/db";
+import { createDb } from "@wisp/db";
 import pino from "pino";
 import { inject, vi } from "vitest";
 import { createApp } from "../src/app.js";

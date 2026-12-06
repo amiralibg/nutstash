@@ -1,4 +1,4 @@
-import { setPendingAction, users } from "@nutstash/db";
+import { setPendingAction, users } from "@wisp/db";
 import { eq } from "drizzle-orm";
 import { Composer, InlineKeyboard } from "grammy";
 import { tzCb, tzPattern } from "../callbacks.js";

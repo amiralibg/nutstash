@@ -1,5 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
-import { createDb, findArea, getItem, learnedWords, users } from "@nutstash/db";
+import { createDb, findArea, getItem, learnedWords, users } from "@wisp/db";
 import { eq } from "drizzle-orm";
 import pino from "pino";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";

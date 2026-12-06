@@ -8,7 +8,7 @@ WORKDIR /repo
 COPY . .
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
-RUN pnpm --filter @nutstash/web build
+RUN pnpm --filter @wisp/web build
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime
 COPY docker/nginx.conf.template /etc/nginx/templates/default.conf.template

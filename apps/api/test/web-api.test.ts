@@ -1,5 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
-import { createDb, items, users } from "@nutstash/db";
+import { createDb, items, users } from "@wisp/db";
 import { desc, eq } from "drizzle-orm";
 import pino from "pino";
 import { afterAll, describe, expect, inject, it } from "vitest";
@@ -15,7 +15,7 @@ const deps = {
   db,
   logger: pino({ level: "silent" }),
   botToken: TOKEN,
-  botUsername: "nutstash_test_bot",
+  botUsername: "wisp_test_bot",
   allowedTelegramIds: ALLOWED,
   defaultTimezone: "UTC",
   sessionSecret: "x".repeat(32),
@@ -60,7 +60,7 @@ async function login(id: number) {
 describe("auth", () => {
   it("serves public config without a session", async () => {
     expect(await (await get("/config")).json()).toEqual({
-      botUsername: "nutstash_test_bot",
+      botUsername: "wisp_test_bot",
       devLogin: false,
     });
   });

@@ -2,3 +2,5 @@ pnpm-lock.yaml
 **/dist
 **/coverage
 packages/db/migrations
+# Throwaway spec, kept byte-for-byte as approved
+docs/canvas-prototype.html

@@ -1,4 +1,4 @@
-import { getDayPlan, listItemsByIds, setDayPicks, type Db, type Item } from "@nutstash/db";
+import { getDayPlan, listItemsByIds, setDayPicks, type Db, type Item } from "@wisp/db";
 import { rankTasks, today, type UserClock } from "./now.js";
 
 export type PlanUser = UserClock & { dailyPicks: number };

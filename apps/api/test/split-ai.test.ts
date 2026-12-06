@@ -1,5 +1,5 @@
-import type { AiProvider } from "@nutstash/ai";
-import { items, users } from "@nutstash/db";
+import type { AiProvider } from "@wisp/ai";
+import { items, users } from "@wisp/db";
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { nowCb } from "../src/bot/callbacks.js";

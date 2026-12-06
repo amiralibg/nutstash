@@ -94,11 +94,9 @@ describe("settings", () => {
   it("exports everything the user owns, and nothing else", async () => {
     const cookie = await t.login(ALLOWED[0]!);
     const res = await t.call(cookie, "GET", "/export");
-    expect(res.headers.get("content-disposition")).toMatch(
-      /attachment; filename="nutstash-export-/,
-    );
+    expect(res.headers.get("content-disposition")).toMatch(/attachment; filename="wisp-export-/);
     expect(res.body).toMatchObject({
-      format: "nutstash-export",
+      format: "wisp-export",
       version: 1,
       profile: { telegramId: ALLOWED[0] },
     });

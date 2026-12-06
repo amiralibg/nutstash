@@ -1,4 +1,4 @@
-import { setPendingAction } from "@nutstash/db";
+import { setPendingAction } from "@wisp/db";
 import { Composer } from "grammy";
 import { sendEveningShutdown } from "../../services/rituals.js";
 import { eveningPattern } from "../callbacks.js";

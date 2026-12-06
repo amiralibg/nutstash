@@ -8,7 +8,7 @@ import {
   listOpenProjects,
   updateItem,
   type Item,
-} from "@nutstash/db";
+} from "@wisp/db";
 import { Composer } from "grammy";
 import { learnFromCorrection, triageText } from "../../services/triage.js";
 import { cbPattern } from "../callbacks.js";

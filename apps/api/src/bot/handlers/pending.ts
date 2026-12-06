@@ -1,4 +1,4 @@
-import { getItem, items, setPendingAction, splitItem } from "@nutstash/db";
+import { getItem, items, setPendingAction, splitItem } from "@wisp/db";
 import { and, eq } from "drizzle-orm";
 import { Composer } from "grammy";
 import type { BotContext } from "../context.js";

@@ -19,7 +19,7 @@ async function registerMenus(bot: Bot<BotContext>, { publicUrl }: SetupOptions) 
   await bot.api.setMyCommands(COMMAND_MENU);
   if (publicUrl) {
     await bot.api.setChatMenuButton({
-      menu_button: { type: "web_app", text: "Nutstash", web_app: { url: publicUrl } },
+      menu_button: { type: "web_app", text: "Wisp", web_app: { url: publicUrl } },
     });
   }
 }

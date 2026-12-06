@@ -13,8 +13,8 @@ import {
   type Db,
   type Item,
   type ItemPatch,
-} from "@nutstash/db";
-import { inboxSchema, itemPatchSchema, itemsSchema } from "@nutstash/shared";
+} from "@wisp/db";
+import { inboxSchema, itemPatchSchema, itemsSchema } from "@wisp/shared";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { learnFromCorrection, triageText } from "../services/triage.js";

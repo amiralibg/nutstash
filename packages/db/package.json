@@ -1,5 +1,5 @@
 {
-  "name": "@nutstash/db",
+  "name": "@wisp/db",
   "private": true,
   "type": "module",
   "exports": {

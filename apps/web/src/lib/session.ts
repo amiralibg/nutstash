@@ -1,4 +1,4 @@
-import type { Me, PublicConfig } from "@nutstash/shared";
+import type { Me, PublicConfig } from "@wisp/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./api.js";
 import { telegram } from "./telegram.js";

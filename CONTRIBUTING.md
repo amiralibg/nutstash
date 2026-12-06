@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for wanting to help. Nutstash is small on purpose, so read [the design rules](#design-rules) before proposing a feature.
+Thanks for wanting to help. Wisp is small on purpose, so read [the design rules](#design-rules) before proposing a feature.
 
 ## Setup
 
@@ -9,7 +9,7 @@ You need Node 26, pnpm, Docker, and a separate Telegram bot for development (mak
 ```bash
 pnpm install
 cp .env.example .env    # set TELEGRAM_BOT_TOKEN (dev bot), ALLOWED_TELEGRAM_IDS, SESSION_SECRET,
-                        # and DATABASE_URL=postgres://nutstash:nutstash@localhost:54329/nutstash
+                        # and DATABASE_URL=postgres://wisp:wisp@localhost:54329/wisp
 docker compose -f docker-compose.dev.yml up -d
 pnpm dev                # api + bot (long polling) on :8000, worker, web on :5173
 ```
@@ -20,7 +20,7 @@ In development the web login page has a "Continue as developer" button, because 
 
 ```bash
 pnpm lint && pnpm typecheck && pnpm test     # tests need Docker (Testcontainers)
-pnpm --filter @nutstash/web e2e              # Playwright smoke tests
+pnpm --filter @wisp/web e2e              # Playwright smoke tests
 pnpm format
 ```
 
@@ -31,7 +31,7 @@ CI runs all of these on every pull request.
 Edit `packages/db/src/schema.ts`, then:
 
 ```bash
-pnpm --filter @nutstash/db generate --name what_changed
+pnpm --filter @wisp/db generate --name what_changed
 ```
 
 Commit the generated SQL in `packages/db/migrations`.

@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { createBot } from "../src/bot/bot.js";
-import { createDb } from "@nutstash/db";
+import { createDb } from "@wisp/db";
 import pino from "pino";
 import { inject } from "vitest";
 

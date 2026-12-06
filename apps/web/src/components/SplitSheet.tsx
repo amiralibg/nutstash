@@ -1,4 +1,4 @@
-import type { Task } from "@nutstash/shared";
+import type { Task } from "@wisp/shared";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../lib/api.js";
