@@ -1,0 +1,346 @@
+import "@fontsource-variable/geist";
+import "./canvas.css";
+import { localStorageCameraStore, type ItemSnapshot, type Point } from "@wisp/canvas-core";
+import { Canvas, useCanvasEditor } from "@wisp/canvas-react";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { IndexeddbPersistence } from "y-indexeddb";
+import * as Y from "yjs";
+import { useMe } from "../lib/session.js";
+import { idbBlobStore } from "./blobs.js";
+import { AddMenu } from "./chrome/AddMenu.js";
+import { absorb, pop } from "./chrome/effects.js";
+import { OneThingPill } from "./chrome/OneThing.js";
+import { Search } from "./chrome/Search.js";
+import { Tips } from "./chrome/Tips.js";
+import { Hint, TOOLS, Toolbar, useSetTool } from "./chrome/Toolbar.js";
+import { WispContext, tickClock, type WispContextValue } from "./context.js";
+import { wispDecorate, type DecorateState } from "./decorate.js";
+import { WispDoc } from "./doc.js";
+import { importLegacy } from "./legacy-import.js";
+import { isClosedLoop, makeLoop } from "./loops.js";
+import { startBlock, taskTool, writeTool } from "./tools.js";
+import { addImage, imageType } from "./types/image.js";
+import { newLineId, textType } from "./types/text.js";
+import { timerType } from "./types/timer.js";
+import { ui } from "./ui.js";
+import { linesFromText } from "@wisp/shared";
+
+/** What decorate() reads; updated outside React renders. */
+class DecorateHolder {
+  current: DecorateState = { now: Date.now(), spotlight: null, oneThing: null, flashId: null };
+  set(next: DecorateState): void {
+    this.current = next;
+  }
+  read = (): DecorateState => this.current;
+}
+
+const THEME_KEY = "wisp:theme";
+const readTheme = () => {
+  try {
+    return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+};
+
+/** The Wisp canvas at /canvas. Dark always, unless light is picked. */
+export default function CanvasPage() {
+  const me = useMe();
+  if (!me.data) return null;
+  return <WispCanvas userId={me.data.id} timeZone={me.data.timezone} />;
+}
+
+function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) {
+  const { t } = useTranslation();
+  const [doc] = useState(() => new Y.Doc());
+  const wisp = useMemo(() => new WispDoc(doc), [doc]);
+  // A mutable holder read by decorate() on every frame that re-decorates.
+  const [deco] = useState(() => new DecorateHolder());
+  const [theme, setTheme] = useState(readTheme);
+  const [importing, setImporting] = useState(false);
+  const [synced, setSynced] = useState(false);
+
+  const editor = useCanvasEditor({
+    doc,
+    types: [textType, imageType, timerType],
+    tools: [writeTool, taskTool],
+    initialTool: "write",
+    persistence: (d) => {
+      const idb = new IndexeddbPersistence(`wisp:canvas:${userId}`, d);
+      return { whenSynced: idb.whenSynced, destroy: () => idb.destroy() };
+    },
+    blobs: idbBlobStore,
+    camera: localStorageCameraStore(`wisp:camera:${userId}`),
+    decorate: wispDecorate(deco.read),
+    inkSize: 2.6,
+  });
+
+  // Theme on <html> while the canvas is open.
+  useEffect(() => {
+    const root = document.documentElement;
+    const prev = root.dataset.theme;
+    root.dataset.theme = theme;
+    root.dataset.wisp = "";
+    return () => {
+      if (prev) root.dataset.theme = prev;
+      delete root.dataset.wisp;
+    };
+  }, [theme]);
+
+  const refresh = () => {
+    const one = wisp.todaysOneThing(timeZone);
+    const s = ui.get();
+    deco.set({
+      now: Date.now(),
+      oneThing: one?.itemId ?? null,
+      spotlight: s.spotlight && one ? one.itemId : null,
+      flashId: s.flashId,
+    });
+    editor.redecorate();
+  };
+
+  const go = (id: string) => {
+    editor.commands.zoomToItem(id);
+    editor.selection.set([id]);
+    ui.set({ flashId: id });
+    setTimeout(() => ui.get().flashId === id && ui.set({ flashId: null }), 1200);
+  };
+
+  const center = (): Point => {
+    const c = editor.viewportCenter();
+    return { x: c.x - 80, y: c.y - 40 };
+  };
+
+  const pickImages = (at?: Point) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.multiple = true;
+    input.onchange = () => {
+      const p = at ?? editor.viewportCenter();
+      [...(input.files ?? [])].forEach(
+        (f, i) => void addImage(editor, f, { x: p.x + i * 30, y: p.y + i * 30 }),
+      );
+    };
+    input.click();
+  };
+
+  useEffect(() => {
+    const offs: (() => void)[] = [];
+    // Loading: purge old Let go entries; first visit shows the tips.
+    void editor.persistence?.whenSynced.then(() => {
+      wisp.purgeArchive();
+      setSynced(true);
+      if (!wisp.pref("tipsSeen", false)) ui.set({ tipsOpen: true });
+      refresh();
+    });
+
+    offs.push(
+      editor.on("strokeCommit", ({ id, points }) => {
+        editor.store.update(id, { meta: { touched: Date.now() } });
+        if (isClosedLoop(points)) makeLoop(editor, id);
+      }),
+      editor.on("transformEnd", ({ ids }) => {
+        const now = Date.now();
+        editor.store.transact(() =>
+          ids.forEach((id) => editor.store.update(id, { meta: { touched: now } })),
+        );
+      }),
+      editor.on("itemDelete", ({ items }) => {
+        // Everything removed on purpose goes to Let go, restorable for 30 days.
+        const keep = items.filter(
+          (it: ItemSnapshot) =>
+            !(it.type === "text" && !(it.data as { lines?: unknown[] }).lines?.length),
+        );
+        if (keep.length) wisp.archiveItems(keep);
+      }),
+      editor.on("itemCreate", ({ ids }) => {
+        // Undoing a delete brings the item back; drop its archive copy.
+        const back = ids.filter((id) => wisp.archive.has(id));
+        if (back.length) doc.transact(() => back.forEach((id) => wisp.archive.delete(id)));
+      }),
+      editor.on("hold", ({ id }) => {
+        const one = wisp.todaysOneThing(timeZone);
+        if (one?.itemId === id) {
+          wisp.setOneThing(null);
+          ui.set({ spotlight: false });
+        } else {
+          wisp.setOneThing(id);
+          editor.store.update(id, { meta: { touched: Date.now() } });
+          ui.set({ spotlight: true });
+          navigator.vibrate?.(15);
+        }
+      }),
+      editor.on("paste", ({ text, files, world }) => {
+        const images = files.filter((f) => f.type.startsWith("image/"));
+        if (images.length)
+          images.forEach(
+            (f, i) => void addImage(editor, f, { x: world.x + i * 30, y: world.y + i * 30 }),
+          );
+        else if (text.trim()) {
+          const lines = linesFromText(text.replace(/\r\n?/g, "\n").replace(/\n+$/, ""), {
+            now: Date.now(),
+            timeZone,
+            newId: newLineId,
+          });
+          editor.createItems([
+            {
+              type: "text",
+              x: world.x,
+              y: world.y,
+              data: { lines },
+              meta: { touched: Date.now() },
+            },
+          ]);
+        }
+      }),
+    );
+
+    const onState = () => refresh();
+    wisp.state.observe(onState);
+    offs.push(() => wisp.state.unobserve(onState));
+    offs.push(
+      ui.subscribe(() => {
+        const s = ui.get();
+        const one = deco.current.oneThing;
+        const want = s.spotlight && one ? one : null;
+        if (want !== deco.current.spotlight || s.flashId !== deco.current.flashId) refresh();
+      }),
+    );
+    const minute = setInterval(() => {
+      tickClock();
+      refresh();
+    }, 60_000);
+    offs.push(() => clearInterval(minute));
+
+    const root = editor.view?.root;
+    const over = (e: DragEvent) => e.preventDefault();
+    const drop = (e: DragEvent) => {
+      e.preventDefault();
+      const rect = root?.getBoundingClientRect();
+      const p = editor.screenToWorld({
+        x: e.clientX - (rect?.left ?? 0),
+        y: e.clientY - (rect?.top ?? 0),
+      });
+      [...(e.dataTransfer?.files ?? [])]
+        .filter((f) => f.type.startsWith("image/"))
+        .forEach((f, i) => void addImage(editor, f, { x: p.x + i * 30, y: p.y + i * 30 }));
+    };
+    root?.addEventListener("dragover", over);
+    root?.addEventListener("drop", drop);
+    offs.push(() => {
+      root?.removeEventListener("dragover", over);
+      root?.removeEventListener("drop", drop);
+    });
+    return () => offs.forEach((off) => off());
+    // The editor and doc live as long as this component.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, wisp]);
+
+  const pick = useSetTool((id) => editor.tools.set(id));
+
+  // Keyboard: tools, add, fit, tips, search. Ignored while typing.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        ui.set({ searchOpen: !ui.get().searchOpen });
+        return;
+      }
+      const target = e.target as Element;
+      if (
+        target.closest("input, textarea, [contenteditable]:not([contenteditable=false])") ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey
+      )
+        return;
+      const tool = TOOLS.find((x) => x.key === e.key || (x.id === "draw" && e.key === "d"));
+      if (tool) return pick(tool.id);
+      if (e.key === "a") ui.set({ addOpen: !ui.get().addOpen });
+      else if (e.key === "f") editor.commands.fitContent({ insets: { bottom: 70 } });
+      else if (e.key === "?") ui.set({ tipsOpen: !ui.get().tipsOpen });
+      else if (e.key === "Escape") {
+        const s = ui.get();
+        if (s.addOpen) ui.set({ addOpen: false });
+        else if (s.tipsOpen) ui.set({ tipsOpen: false });
+        else if (s.spotlight) ui.set({ spotlight: false });
+      }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  });
+
+  const ctx: WispContextValue = useMemo(
+    () => ({
+      editor,
+      wisp,
+      timeZone,
+      onRemember: (facts, from) => {
+        for (const f of facts) {
+          wisp.remember(f);
+          absorb(f, from, document.querySelector(".brief"));
+        }
+      },
+      onTick: (x, y) => pop(x, y),
+    }),
+    [editor, wisp, timeZone],
+  );
+
+  const doImport = async () => {
+    setImporting(true);
+    try {
+      const n = await importLegacy(editor, wisp);
+      ui.set({ tipsOpen: false });
+      pop(innerWidth / 2 - 60, innerHeight / 2, t("canvas.import.done", { count: n }));
+    } catch {
+      pop(innerWidth / 2 - 60, innerHeight / 2, t("canvas.import.failed"));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  return (
+    <WispContext.Provider value={ctx}>
+      <main className="wisp" aria-busy={!synced}>
+        <Canvas editor={editor} className="wisp-canvas" label={t("canvas.label")}>
+          <OneThingPill editor={editor} wisp={wisp} timeZone={timeZone} onGo={go} />
+          <Hint />
+          <AddMenu
+            center={center}
+            actions={{
+              text: (p) => startBlock(editor, p),
+              task: (p) => startBlock(editor, p, "[ ] "),
+              image: () => pickImages(),
+              timer: (p) =>
+                editor.createItems([
+                  { type: "timer", x: p.x, y: p.y, data: {}, meta: { touched: Date.now() } },
+                ]),
+            }}
+          />
+          <Tips
+            onDone={() => wisp.setPref("tipsSeen", true)}
+            onImport={wisp.pref("importedAt", 0) ? null : () => void doImport()}
+            importing={importing}
+            theme={theme}
+            onTheme={() => {
+              const next = theme === "dark" ? "light" : "dark";
+              try {
+                localStorage.setItem(THEME_KEY, next);
+              } catch {
+                /* private mode */
+              }
+              setTheme(next);
+            }}
+          />
+          <Search editor={editor} wisp={wisp} onGo={go} />
+          <Toolbar
+            setTool={pick}
+            onFit={() => editor.commands.fitContent({ insets: { bottom: 70 } })}
+          />
+        </Canvas>
+      </main>
+    </WispContext.Provider>
+  );
+}

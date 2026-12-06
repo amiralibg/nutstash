@@ -12,18 +12,23 @@
     "brand": "node scripts/render-brand.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "catalog:",
     "@fontsource-variable/inter": "catalog:",
-    "@wisp/shared": "workspace:*",
     "@radix-ui/react-popover": "catalog:",
     "@radix-ui/react-select": "catalog:",
     "@tanstack/react-query": "catalog:",
+    "@wisp/canvas-core": "workspace:*",
+    "@wisp/canvas-react": "workspace:*",
+    "@wisp/shared": "workspace:*",
     "clsx": "catalog:",
     "i18next": "catalog:",
     "lucide-react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-i18next": "catalog:",
-    "react-router": "catalog:"
+    "react-router": "catalog:",
+    "y-indexeddb": "catalog:",
+    "yjs": "catalog:"
   },
   "devDependencies": {
     "@playwright/test": "catalog:",

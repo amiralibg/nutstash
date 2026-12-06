@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { Shell } from "./components/Shell.js";
 import i18n from "./i18n/index.js";
@@ -12,12 +13,19 @@ import { Login } from "./pages/Login.js";
 import { Projects } from "./pages/Projects.js";
 import { Settings } from "./pages/Settings.js";
 
+// The canvas is its own full-screen page with its own look, loaded on demand.
+const CanvasPage = lazy(() => import("./canvas/CanvasPage.js"));
+
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: true, retry: 1 } },
 });
 
 function Gate() {
   const me = useMe();
+  const location = useLocation();
+  const onCanvas = location.pathname.startsWith("/canvas");
+  if (me.isPending && onCanvas)
+    return <div style={{ position: "fixed", inset: 0, background: "#000" }} />;
   if (me.isPending) {
     return (
       <div className="mx-auto max-w-xl p-5">
@@ -42,6 +50,15 @@ function Gate() {
           {i18n.t("crash.retry")}
         </button>
       </div>
+    );
+  }
+  if (onCanvas) {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<div style={{ position: "fixed", inset: 0, background: "#000" }} />}>
+          <CanvasPage />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
   return (

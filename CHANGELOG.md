@@ -4,6 +4,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- `@wisp/canvas-core` and `@wisp/canvas-react`: the canvas engine (Yjs document, culling, level of detail, ink, tools, undo, clipboard), with a playground and a performance suite in CI.
+- The Wisp canvas at `/canvas` (preview): loose text and tasks, `@time`, `remember:`, images, loops, focus timer, fading, the one thing, ⌘K search, Let go archive, import from Nutstash. Stored in the browser until sync arrives.
+
 ### Changed
 
 - Nutstash is now **Wisp**. Packages are `@wisp/*`, images are `ghcr.io/amiralibg/wisp-api` and `wisp-web`, and the image variables are `WISP_IMAGE_PREFIX` and `WISP_VERSION` (the `NUTSTASH_*` names still work). Exports are named `wisp-export-<date>.json`. See [docs/deployment.md](docs/deployment.md) for the upgrade note.

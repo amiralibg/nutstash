@@ -138,6 +138,7 @@ export const selectTool = defineTool<
       exit(ctx) {
         ctx.editor.history.end();
         ctx.editor.view?.root.classList.remove("cv-dragging");
+        ctx.editor.emit("transformEnd", { ids: [...ctx.data.origins.keys()], kind: "move" });
       },
     },
     marquee: {
@@ -189,6 +190,11 @@ export const selectTool = defineTool<
       cancel: () => "idle",
       exit(ctx) {
         ctx.editor.history.end();
+        if (ctx.data.resize)
+          ctx.editor.emit("transformEnd", {
+            ids: ctx.data.resize.items.map((i) => i.id),
+            kind: "resize",
+          });
         ctx.data.resize = null;
       },
     },
