@@ -388,6 +388,9 @@ importers:
       hono:
         specifier: 'catalog:'
         version: 4.13.23
+      perfect-freehand:
+        specifier: 'catalog:'
+        version: 1.2.3
       pg:
         specifier: 'catalog:'
         version: 8.23.1
@@ -397,6 +400,9 @@ importers:
       pino:
         specifier: 'catalog:'
         version: 10.4.0
+      rbush:
+        specifier: 'catalog:'
+        version: 4.0.1
       yjs:
         specifier: 'catalog:'
         version: 13.6.33
@@ -410,6 +416,9 @@ importers:
       '@wisp/ai':
         specifier: workspace:*
         version: link:../../packages/ai
+      '@wisp/canvas-core':
+        specifier: workspace:*
+        version: link:../../packages/canvas-core
       '@wisp/db':
         specifier: workspace:*
         version: link:../../packages/db

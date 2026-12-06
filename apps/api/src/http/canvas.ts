@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
+import { fetchPreview } from "../canvas/link-preview.js";
 import { CanvasError } from "../canvas/service.js";
 import { requireUser } from "./session.js";
 import type { AppEnv } from "./types.js";
@@ -98,4 +99,12 @@ canvasRoutes.get("/canvas/:id/events", async (c) => {
     }
     off();
   });
+});
+
+/** Title and Open Graph data for Add → Link. Fetched server-side with SSRF guards. */
+canvasRoutes.get("/link-preview", requireUser, async (c) => {
+  const url = c.req.query("url") ?? "";
+  const preview = await fetchPreview(url);
+  if (!preview) return c.json({ error: "Couldn't read that page" }, 422);
+  return c.json(preview);
 });

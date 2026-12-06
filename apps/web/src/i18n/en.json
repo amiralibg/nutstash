@@ -315,7 +315,8 @@
       "voice": "Voice note",
       "habit": "Habit streak",
       "calendar": "Today's calendar",
-      "soon": "Coming soon"
+      "soon": "Coming soon",
+      "linkDesc": "Paste a URL, get a preview"
     },
     "tips": {
       "title": "How this works",

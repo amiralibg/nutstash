@@ -28,7 +28,9 @@ import { isClosedLoop, makeLoop } from "./loops.js";
 import { startBlock, taskTool, writeTool } from "./tools.js";
 import { addImage, imageType } from "./types/image.js";
 import { newLineId, textType } from "./types/text.js";
+import { addLink, linkType } from "./types/link.js";
 import { timerType } from "./types/timer.js";
+import { voiceType } from "./types/voice.js";
 import { ui } from "./ui.js";
 import { linesFromText } from "@wisp/shared";
 
@@ -81,7 +83,7 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
 
   const editor = useCanvasEditor({
     doc,
-    types: [textType, imageType, timerType],
+    types: [textType, imageType, timerType, voiceType, linkType],
     tools: [writeTool, taskTool],
     initialTool: "write",
     persistence: (d) => {
@@ -415,6 +417,7 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
               text: (p) => startBlock(editor, p),
               task: (p) => startBlock(editor, p, "[ ] "),
               image: () => pickImages(),
+              link: (p) => void addLink(editor, p),
               timer: (p) =>
                 editor.createItems([
                   { type: "timer", x: p.x, y: p.y, data: {}, meta: { touched: clockNow() } },

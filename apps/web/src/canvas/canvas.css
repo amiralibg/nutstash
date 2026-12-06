@@ -1052,3 +1052,57 @@
     transform: translateY(4px);
   }
 }
+
+/* ---- voice and links ---- */
+.voice,
+.link {
+  width: 300px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--w-edge);
+  background: var(--w-tint);
+  font-size: 14px;
+}
+.voice-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--w-accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.voice audio {
+  width: 100%;
+  margin-top: 8px;
+  height: 32px;
+}
+.voice-text {
+  margin: 8px 0 0;
+  line-height: 1.4;
+}
+.link-site {
+  font-size: 11.5px;
+  color: var(--w-soft);
+  text-transform: lowercase;
+}
+.link-title {
+  display: block;
+  color: var(--w-ink);
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 2px;
+  text-decoration: none;
+}
+.link-title:hover {
+  color: var(--w-accent);
+}
+.link-desc {
+  margin: 6px 0 0;
+  color: var(--w-soft);
+  font-size: 12.5px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

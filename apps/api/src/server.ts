@@ -21,6 +21,7 @@ async function start() {
 
   const aiProvider = createAiProvider(aiConfig(env));
   const jobs = createJobQueue(boss);
+  const canvas = new CanvasService(db, logger);
   // Telegram is optional: the bot and Telegram login run only with a token.
   const bot = env.TELEGRAM_BOT_TOKEN
     ? createBot(env.TELEGRAM_BOT_TOKEN, {
@@ -30,12 +31,14 @@ async function start() {
         defaultTimezone: env.DEFAULT_TIMEZONE,
         jobs,
         ai: aiProvider,
+        canvas,
+        blobsDir: env.BLOBS_DIR,
+        publicUrl: env.PUBLIC_URL,
       })
     : null;
 
   await bot?.init(); // learns the bot's username for the Login Widget
   const ai = aiConfig(env);
-  const canvas = new CanvasService(db, logger);
   // Nightly: fold every document's pending updates into its state.
   const nightly = setInterval(
     () =>

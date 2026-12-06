@@ -10,6 +10,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./headless": {
+      "types": "./src/headless.ts",
+      "default": "./src/headless.ts"
     }
   },
   "publishConfig": {
@@ -17,6 +21,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./headless": {
+        "types": "./dist/headless.d.ts",
+        "default": "./dist/headless.js"
       }
     }
   },

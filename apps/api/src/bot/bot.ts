@@ -1,6 +1,7 @@
 import { ensureUser } from "@wisp/db";
 import { Bot, type BotConfig } from "grammy";
 import type { BotContext, BotDeps } from "./context.js";
+import { canvasBot } from "./canvas.js";
 import { capture } from "./handlers/capture.js";
 import { commands } from "./handlers/commands.js";
 import { evening } from "./handlers/evening.js";
@@ -35,6 +36,7 @@ export function createBot(token: string, deps: BotDeps, config?: BotConfig<BotCo
       ctx.user = user;
       await next();
     })
+    .use(canvasBot)
     .use(commands)
     .use(timezone)
     .use(now)
