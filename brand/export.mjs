@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global document */
 // Exports every Wisp brand asset from the SVG sources in brand/src.
 // Run: pnpm brand   (needs Playwright's Chromium: pnpm --filter @wisp/web exec playwright install chromium)
 //
