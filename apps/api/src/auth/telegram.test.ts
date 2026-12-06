@@ -15,17 +15,6 @@ function signWidget(fields: Record<string, string | number>) {
   return { ...fields, hash: createHmac("sha256", secret).update(dcs).digest("hex") };
 }
 
-function signInitData(fields: Record<string, string>) {
-  const params = new URLSearchParams(fields);
-  const dcs = [...params.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([k, v]) => `${k}=${v}`)
-    .join("\n");
-  const secret = createHmac("sha256", "WebAppData").update(TOKEN).digest();
-  params.set("hash", createHmac("sha256", secret).update(dcs).digest("hex"));
-  return params.toString();
-}
-
 describe("verifyLoginWidget", () => {
   const valid = signWidget({ id: 42, first_name: "Sam", username: "sam", auth_date: authDate });
 

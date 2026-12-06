@@ -1,11 +1,11 @@
 import type { Me } from "@wisp/shared";
 // The subpath keeps zod and the triage code out of the web bundle.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Select } from "../components/Select.js";
 import { useToast } from "../components/Toast.js";
-import { Button, Skeleton } from "../components/ui.js";
+import { Button } from "../components/ui.js";
 import { api } from "../lib/api.js";
 import { useSaveSettings } from "../lib/settings.js";
 import { useMe } from "../lib/session.js";
