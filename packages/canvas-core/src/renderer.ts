@@ -241,11 +241,22 @@ export class Renderer {
     if (!this.raf) this.raf = requestAnimationFrame(this.frame);
   }
 
-  /** Runs a frame synchronously. Tests use this instead of waiting for rAF. */
-  flushNow(): void {
-    if (this.raf) cancelAnimationFrame(this.raf);
-    this.raf = 0;
-    this.frame(performance.now());
+  /** True while mounts are still queued for later frames. */
+  get busy(): boolean {
+    return this.mountQueue.size > 0;
+  }
+
+  /**
+   * Runs frames synchronously until nothing is queued (at most `maxFrames`). Tests use this
+   * instead of waiting for requestAnimationFrame.
+   */
+  flushNow(maxFrames = 50): void {
+    for (let i = 0; i < maxFrames; i++) {
+      if (this.raf) cancelAnimationFrame(this.raf);
+      this.raf = 0;
+      this.frame(performance.now());
+      if (!this.busy) return;
+    }
   }
 
   destroy(): void {
@@ -694,7 +705,7 @@ function div(cls: string): HTMLDivElement {
 const STYLE_ID = "cv-core-styles";
 /** Structural CSS only; colours come from the host through custom properties. */
 export const CORE_CSS = `
-.cv-root{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;outline:none;contain:strict}
+:where(.cv-root){position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;outline:none;contain:layout paint}
 .cv-world{position:absolute;left:0;top:0;transform-origin:0 0}
 .cv-ink{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
 .cv-items,.cv-annotations{position:absolute;left:0;top:0}
