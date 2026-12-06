@@ -5,6 +5,7 @@ import type { Update } from "grammy/types";
 import pino from "pino";
 import { inject } from "vitest";
 import { createBot } from "../src/bot/bot.js";
+import { CanvasService } from "../src/canvas/service.js";
 import type { BotContext } from "../src/bot/context.js";
 import type { JobQueue } from "../src/jobs/queue.js";
 
@@ -31,9 +32,16 @@ let messageId = 1000;
  * recorded instead of sent, and answered with a plausible result.
  */
 export function createTestBot(
-  options: { allowed?: number[]; now?: () => Date; jobs?: JobQueue; ai?: AiProvider } = {},
+  options: {
+    allowed?: number[];
+    now?: () => Date;
+    jobs?: JobQueue;
+    ai?: AiProvider;
+    canvas?: boolean;
+  } = {},
 ) {
   const { db, pool } = createDb(inject("databaseUrl"));
+  const canvas = options.canvas ? new CanvasService(db, pino({ level: "silent" })) : undefined;
   const calls: ApiCall[] = [];
   const bot = createBot(
     "1:test",
@@ -45,6 +53,7 @@ export function createTestBot(
       ...(options.now && { now: options.now }),
       ...(options.jobs && { jobs: options.jobs }),
       ...(options.ai && { ai: options.ai }),
+      ...(canvas && { canvas, publicUrl: "https://wisp.example.com" }),
     },
     { botInfo: BOT_INFO },
   );
@@ -64,7 +73,11 @@ export function createTestBot(
   return {
     db,
     calls,
-    close: () => pool.end(),
+    canvas,
+    close: () => {
+      canvas?.close();
+      return pool.end();
+    },
     lastCall: (method: string) => calls.filter((c) => c.method === method).at(-1),
     clear: () => calls.splice(0),
 

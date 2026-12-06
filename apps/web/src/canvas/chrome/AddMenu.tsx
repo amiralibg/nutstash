@@ -8,6 +8,7 @@ export interface AddActions {
   text(at: Point): void;
   task(at: Point): void;
   image(): void;
+  link(at: Point): void;
   timer(at: Point): void;
 }
 
@@ -16,7 +17,7 @@ const ENTRIES = [
   { key: "task", icon: icons.task },
   { key: "image", icon: icons.image },
   { key: "timer", icon: icons.timer },
-  { key: "link", icon: icons.link, soon: true },
+  { key: "link", icon: icons.link },
   { key: "voice", icon: icons.voice, soon: true },
   { key: "habit", icon: icons.habit, soon: true },
   { key: "calendar", icon: icons.calendar, soon: true },
@@ -52,6 +53,7 @@ export function AddMenu({ actions, center }: { actions: AddActions; center: () =
             else if (e.key === "task") actions.task(at);
             else if (e.key === "image") actions.image();
             else if (e.key === "timer") actions.timer(at);
+            else if (e.key === "link") actions.link(at);
           }}
         >
           <Icon size={18}>{e.icon}</Icon>

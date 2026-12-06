@@ -1,0 +1,339 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { blobs } from "@wisp/db";
+import { ago, blockTouched, buildBrief, type BriefBlock, type LineRecord } from "@wisp/shared";
+import { Composer, InlineKeyboard } from "grammy";
+import type { Message, PhotoSize } from "grammy/types";
+import type * as Y from "yjs";
+import {
+  captureInto,
+  makeTask,
+  snoozeLine,
+  tickLine,
+  undoCapture,
+  type CaptureInput,
+  type CaptureResult,
+} from "../canvas/capture.js";
+import { bareUrl, fetchPreview } from "../canvas/link-preview.js";
+import type { BotContext } from "./context.js";
+import { originName, originUrl } from "./forward.js";
+import { t } from "./i18n/index.js";
+
+/** Undo and "Make it a task" stay on the reply for a day. */
+const RECEIPT_MS = 24 * 3600_000;
+
+interface Receipt {
+  userId: number;
+  docId: string;
+  capture?: Pick<CaptureResult, "itemId" | "lineIds" | "merged">;
+  line?: { itemId: string; lineId: string };
+  expires: number;
+}
+
+/** Button payloads are capped at 64 bytes, so buttons carry a short id into this map. */
+const receipts = new Map<string, Receipt>();
+function receipt(r: Omit<Receipt, "expires">, now: number): string {
+  if (receipts.size > 5000) for (const [k, v] of receipts) if (v.expires < now) receipts.delete(k);
+  const id = randomBytes(6).toString("base64url");
+  receipts.set(id, { ...r, expires: now + RECEIPT_MS });
+  return id;
+}
+
+const nowMs = (ctx: BotContext) => (ctx.deps.now?.() ?? new Date()).getTime();
+const onCanvas = (ctx: BotContext) => !!ctx.deps.canvas && !!ctx.user.canvasMigratedAt;
+
+function openCanvas(ctx: BotContext, kb: InlineKeyboard): InlineKeyboard {
+  return ctx.deps.publicUrl
+    ? kb.row().url(t("canvas.open"), `${ctx.deps.publicUrl.replace(/\/$/, "")}/`)
+    : kb;
+}
+
+async function download(ctx: BotContext, fileId: string): Promise<Uint8Array> {
+  const file = await ctx.api.getFile(fileId);
+  const res = await fetch(`https://api.telegram.org/file/bot${ctx.api.token}/${file.file_path}`);
+  if (!res.ok) throw new Error(`telegram file ${res.status}`);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+async function storeBlob(ctx: BotContext, bytes: Uint8Array, mime: string): Promise<string> {
+  const dir = ctx.deps.blobsDir;
+  if (!dir) throw new Error("BLOBS_DIR not set");
+  const key = randomUUID();
+  await mkdir(join(dir, String(ctx.user.id)), { recursive: true });
+  await writeFile(join(dir, String(ctx.user.id), key), bytes);
+  await ctx.deps.db
+    .insert(blobs)
+    .values({ key, userId: ctx.user.id, mime, size: bytes.byteLength });
+  return key;
+}
+
+/** Telegram sends several sizes; keep one per canvas variant (256, 1024, original). */
+async function photoInput(
+  ctx: BotContext,
+  photos: PhotoSize[],
+  caption: string,
+  source: string,
+): Promise<CaptureInput> {
+  const sorted = [...photos].sort((a, b) => a.width - b.width);
+  const pick = (px: number) =>
+    sorted.find((p) => Math.max(p.width, p.height) >= px) ?? sorted.at(-1)!;
+  const wanted = [256, 1024, 2560].map((px) => ({
+    px,
+    photo: px === 2560 ? sorted.at(-1)! : pick(px),
+  }));
+  const byFile = new Map<string, string>();
+  const variants: { px: number; key: string }[] = [];
+  for (const w of wanted) {
+    let key = byFile.get(w.photo.file_unique_id);
+    if (!key) {
+      key = await storeBlob(ctx, await download(ctx, w.photo.file_id), "image/jpeg");
+      byFile.set(w.photo.file_unique_id, key);
+    }
+    variants.push({ px: w.px, key });
+  }
+  const big = sorted.at(-1)!;
+  return { kind: "image", variants, w: big.width, h: big.height, caption, source };
+}
+
+/** Text of a message plus, for forwards, where it came from. */
+function textOf(message: Message): string {
+  const text = message.text ?? message.caption ?? "";
+  const origin = message.forward_origin;
+  if (!origin) return text;
+  const url = originUrl(origin);
+  const from = `↪ ${originName(origin)}${url ? ` ${url}` : ""}`;
+  return text ? `${text}\n${from}` : from;
+}
+
+async function inputFor(
+  ctx: BotContext,
+  message: Message,
+  source: string,
+): Promise<CaptureInput | null> {
+  const caption = message.caption ?? "";
+  if (message.photo?.length) return photoInput(ctx, message.photo, caption, source);
+  if (message.voice) {
+    const key = await storeBlob(
+      ctx,
+      await download(ctx, message.voice.file_id),
+      message.voice.mime_type ?? "audio/ogg",
+    );
+    return {
+      kind: "voice",
+      key,
+      mime: message.voice.mime_type ?? "audio/ogg",
+      seconds: message.voice.duration,
+      caption,
+      source,
+    };
+  }
+  const text = textOf(message);
+  if (!text.trim()) return null;
+  const url = !message.forward_origin ? bareUrl(text) : null;
+  if (url) {
+    const p = await fetchPreview(url);
+    if (p) return { kind: "link", ...p, source };
+  }
+  return { kind: "text", text, source };
+}
+
+function replyFor(r: CaptureResult): string {
+  if (r.onlyMemory) return t("canvas.remembered", { fact: r.remembered.join("; ") });
+  const parts = [
+    r.merged ? t("canvas.addedToLast") : r.task ? t("canvas.savedTask") : t("canvas.saved"),
+  ];
+  if (r.remembered.length) parts.push(t("canvas.remembered", { fact: r.remembered.join("; ") }));
+  return parts.join("\n");
+}
+
+/** Text blocks of a canvas doc in brief form. Loops are not named here. */
+function blocksOf(doc: Y.Doc): BriefBlock[] {
+  const out: BriefBlock[] = [];
+  for (const [id, y] of doc.getMap<Y.Map<unknown>>("items").entries()) {
+    if (y.get("type") !== "text") continue;
+    const lines =
+      ((y.get("data") as Y.Map<unknown>).get("lines") as LineRecord[] | undefined) ?? [];
+    const own = Number((y.get("meta") as Y.Map<unknown> | undefined)?.get("touched") ?? 0);
+    out.push({ id, lines, touched: blockTouched(lines, own), loop: null });
+  }
+  return out;
+}
+
+/** The pocket brief for /now: the one thing, what's due, later today, how much is going quiet. */
+async function pocketBrief(ctx: BotContext): Promise<{ text: string; keyboard: InlineKeyboard }> {
+  const canvas = ctx.deps.canvas!;
+  const docId = await canvas.docIdFor(ctx.user.id);
+  const doc = await canvas.doc(docId);
+  const now = nowMs(ctx);
+  const blocks = blocksOf(doc);
+  const one = doc.getMap("wisp").get("oneThing") as { itemId: string; setAt: number } | undefined;
+  const label = (id: string) => {
+    const b = blocks.find((x) => x.id === id);
+    return b?.lines.find((l) => l.text.trim())?.text.replace(/^\s*(\[[ xX]?\]|#)\s*/, "") ?? "";
+  };
+  const brief = buildBrief({
+    now,
+    timeZone: ctx.user.timezone,
+    blocks,
+    timers: [],
+    memory: [],
+    oneThing:
+      one && blocks.some((b) => b.id === one.itemId) && now - one.setAt < 24 * 3600_000
+        ? { itemId: one.itemId, label: label(one.itemId) }
+        : null,
+    lastVisit: null,
+    sessionStart: now,
+    changedSince: 0,
+  });
+  const lines: string[] = [];
+  const kb = new InlineKeyboard();
+  if (brief.oneThing) lines.push(t("canvas.now.one", { label: brief.oneThing.label }));
+  if (brief.now.length) {
+    lines.push(t("canvas.now.due"));
+    for (const r of brief.now.slice(0, 5)) {
+      lines.push(
+        `• ${esc(r.label)}${r.moved ? ` <i>(${t("canvas.now.moved", { n: r.moved })})</i>` : ""}`,
+      );
+      const id = receipt(
+        { userId: ctx.user.id, docId, line: { itemId: r.itemId, lineId: r.lineId! } },
+        now,
+      );
+      if (r.isTask) kb.text(`✅ ${short(r.label)}`, `wd:${id}`);
+      kb.text("+1h", `ws:${id}`).row();
+    }
+  }
+  if (brief.later.length) {
+    lines.push(t("canvas.now.later"));
+    for (const r of brief.later.slice(0, 5)) {
+      const time = new Date(r.due ?? 0).toLocaleTimeString("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: ctx.user.timezone,
+      });
+      lines.push(`• ${time} ${esc(r.label)}`);
+    }
+  }
+  if (brief.quiet.length)
+    lines.push(
+      t("canvas.now.quiet", { n: brief.quiet.length, oldest: ago(brief.quiet[0]?.quietFor ?? 0) }),
+    );
+  if (!lines.length) lines.push(t("canvas.now.calm"));
+  return { text: lines.join("\n"), keyboard: openCanvas(ctx, kb) };
+}
+
+const esc = (s: string) =>
+  s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
+const short = (s: string) => (s.length > 24 ? `${s.slice(0, 23)}…` : s);
+
+/**
+ * The bot for users whose data lives on the canvas: everything sent becomes a block in the
+ * Inbox loop; /now is the pocket brief. Users not on the canvas yet fall through to the
+ * v0.1 handlers.
+ */
+export const canvasBot = new Composer<BotContext>();
+
+canvasBot.command("now", async (ctx, next) => {
+  if (!onCanvas(ctx)) return next();
+  const { text, keyboard } = await pocketBrief(ctx);
+  await ctx.reply(text, { parse_mode: "HTML", reply_markup: keyboard });
+});
+
+canvasBot.command("help", async (ctx, next) => {
+  if (!onCanvas(ctx)) return next();
+  await ctx.reply(t("canvas.help"), {
+    parse_mode: "HTML",
+    reply_markup: openCanvas(ctx, new InlineKeyboard()),
+  });
+});
+
+canvasBot.on("message", async (ctx, next) => {
+  if (!onCanvas(ctx)) return next();
+  const message = ctx.message;
+  if (!message.forward_origin && (message.text ?? "").startsWith("/")) return next();
+  const source = `tg:${message.chat.id}`;
+  const input = await inputFor(ctx, message, source);
+  if (!input) return next();
+  const canvas = ctx.deps.canvas!;
+  const docId = await canvas.docIdFor(ctx.user.id);
+  let result: CaptureResult | null = null;
+  await canvas.change(docId, (doc) => {
+    result = captureInto(doc, input, { now: nowMs(ctx), timeZone: ctx.user.timezone });
+  });
+  const r = result as CaptureResult | null;
+  if (!r) return;
+  const kb = new InlineKeyboard();
+  if (!r.onlyMemory) {
+    const id = receipt({ userId: ctx.user.id, docId, capture: r }, nowMs(ctx));
+    kb.text(t("canvas.btn.undo"), `wu:${id}`);
+    if (input.kind === "text" && !r.task && r.lineIds.length)
+      kb.text(t("canvas.btn.task"), `wt:${id}`);
+  }
+  await ctx.reply(replyFor(r), {
+    parse_mode: "HTML",
+    reply_markup: openCanvas(ctx, kb),
+    reply_parameters: { message_id: message.message_id },
+  });
+});
+
+async function withReceipt(
+  ctx: BotContext,
+  fn: (r: Receipt) => Promise<string | null>,
+): Promise<void> {
+  const r = receipts.get(String(ctx.match?.[1]));
+  if (!r || r.userId !== ctx.user.id || r.expires < nowMs(ctx)) {
+    await ctx.answerCallbackQuery({ text: t("canvas.expired") });
+    return;
+  }
+  const toast = await fn(r);
+  await ctx.answerCallbackQuery(toast ? { text: toast } : {});
+}
+
+canvasBot.callbackQuery(/^wu:(.+)$/, (ctx) =>
+  withReceipt(ctx, async (r) => {
+    if (!r.capture) return null;
+    await ctx.deps.canvas!.change(r.docId, (doc) => void undoCapture(doc, r.capture!));
+    receipts.delete(String(ctx.match[1]));
+    await ctx.editMessageText(t("canvas.undone"));
+    return null;
+  }),
+);
+
+canvasBot.callbackQuery(/^wt:(.+)$/, (ctx) =>
+  withReceipt(ctx, async (r) => {
+    if (!r.capture) return null;
+    await ctx.deps.canvas!.change(
+      r.docId,
+      (doc) => void makeTask(doc, r.capture!, { now: nowMs(ctx), timeZone: ctx.user.timezone }),
+    );
+    await ctx.editMessageText(t("canvas.savedTask"), {
+      reply_markup: new InlineKeyboard().text(t("canvas.btn.undo"), `wu:${ctx.match[1]}`),
+    });
+    return null;
+  }),
+);
+
+canvasBot.callbackQuery(/^wd:(.+)$/, (ctx) =>
+  withReceipt(ctx, async (r) => {
+    if (!r.line) return null;
+    let outcome = "gone";
+    await ctx.deps.canvas!.change(r.docId, (doc) => {
+      outcome = tickLine(doc, r.line!.itemId, r.line!.lineId, {
+        now: nowMs(ctx),
+        timeZone: ctx.user.timezone,
+      });
+    });
+    return outcome === "gone" ? t("canvas.lineGone") : t("canvas.done");
+  }),
+);
+
+canvasBot.callbackQuery(/^ws:(.+)$/, (ctx) =>
+  withReceipt(ctx, async (r) => {
+    if (!r.line) return null;
+    await ctx.deps.canvas!.change(
+      r.docId,
+      (doc) => void snoozeLine(doc, r.line!.itemId, r.line!.lineId, nowMs(ctx)),
+    );
+    return t("canvas.snoozed");
+  }),
+);
