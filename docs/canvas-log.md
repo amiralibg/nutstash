@@ -24,3 +24,45 @@ One entry per phase of the [canvas plan](canvas-plan.md): how to demo it, benchm
 4. Final v0.1.x under the old image names: from the `v0.1.0` tag, cut a `release/0.1` branch whose API logs, at startup, "Nutstash is now Wisp: switch to ghcr.io/amiralibg/wisp-api and wisp-web", keep the old `nutstash-*` image names in `release.yml` there, and tag `v0.1.1`. Then add a note to the old GHCR package pages.
 
 **Open questions:** none yet. Brand mark options are waiting for a pick (below, once shown).
+
+## Phase 1: engine core
+
+**Done** (PR #31): `packages/canvas-core` and `packages/canvas-react` as specified in plan sections 5 and 6, `apps/canvas-playground` with a stress mode, and the Playwright performance suite with baselines and a 15 % regression gate in CI.
+
+**Demo:**
+
+```sh
+pnpm --filter @wisp/canvas-playground dev
+# http://localhost:5180                         small board
+# http://localhost:5180/?stress=5000&strokes=2000   stress mode
+# http://localhost:5180/?stress=5000&strokes=2000&db=mine   persisted in IndexedDB
+```
+
+Drag items, Shift+drag to draw, `D` draw, `E` erase, marquee on empty canvas, corner handles resize, ⌘Z/⇧⌘Z, ⌘C/⌘V/⌘D, arrows nudge, Shift+1 fit, pinch or ⌘+scroll to zoom, Alt+scroll resizes the item under the cursor. The stats line (top right) shows fps, mounted items, level of detail and React commits.
+
+**Benchmarks** (production build, headless Chromium, 1280×800, 5,000 items + 2,000 strokes):
+
+| Metric                                  | Budget    | Dev machine (M4 Air) | CI (ubuntu-latest) |
+| --------------------------------------- | --------- | -------------------- | ------------------ |
+| Pan/zoom p95 frame                      | 60 fps    | 16.8 ms              | 16.7 ms            |
+| Pan/zoom main thread per frame          | (tracked) | 0.62 ms              | 0.85 ms            |
+| Zoom 1 → 0.06 → 1 p95 frame (every LOD) | 60 fps    | 16.8 ms              | 16.8 ms (worst 33) |
+| React commits while panning in margin   | 0         | 0                    | 0                  |
+| Drag one item, scripting per frame      | < 4 ms    | 0.65 ms              | 0.29 ms            |
+| Open 7,000 items from IndexedDB         | < 300 ms  | 83 ms                | 248 ms             |
+| core + react, gzip, without Yjs         | < 40 KB   | 23.6 KB              | 23.6 KB            |
+
+Frame times are capped by vsync, so p95 near 16.7 ms means no dropped frames at 60 Hz.
+
+**Decisions made while building:**
+
+- "Zero React commits during pan/zoom" is measured while panning and zooming inside the culling margin. Panning far enough to bring new items into the margin mounts them, and mounting React items is a commit. The engine batches those into one commit per frame.
+- The regression gate adds a small absolute floor per metric (1 ms for frame times, 0.3–0.5 ms for scripting, 20 ms for open) on top of the 15 %, so sub-millisecond metrics don't fail on noise.
+- Snapshots keep `data` identity when only geometry changes, so a drag doesn't re-render the item's component.
+- Pointer capture starts only once a press becomes a drag, so plain clicks still reach buttons inside items.
+- Core CSS uses `:where(.cv-root)` so the host's own classes win.
+
+**Open questions:**
+
+- The plan asks for absolute budgets measured on the owner's M1 Air. This machine is an M4 Air. Run `PERF_BUDGETS=1 pnpm --filter @wisp/canvas-playground perf` on the M1 and paste the numbers here.
+- Phase 1 has nothing user-facing to deploy; the first deploy is Phase 2's `/canvas`.
