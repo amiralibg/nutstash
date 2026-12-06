@@ -9,10 +9,12 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "dev:worker": "NODE_ENV=development tsx watch --env-file-if-exists=../../.env src/worker.ts",
-    "start:worker": "node dist/worker.mjs"
+    "start:worker": "node dist/worker.mjs",
+    "hash-password": "tsx src/hash-password.ts"
   },
   "dependencies": {
     "@hono/node-server": "catalog:",
+    "@node-rs/argon2": "catalog:",
     "drizzle-orm": "catalog:",
     "grammy": "catalog:",
     "hono": "catalog:",

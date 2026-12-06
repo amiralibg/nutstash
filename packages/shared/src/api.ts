@@ -61,8 +61,11 @@ export const meSchema = z.object({
 export type Me = z.infer<typeof meSchema>;
 
 export const configSchema = z.object({
-  botUsername: z.string(),
+  /** Null when Telegram is off on this server. */
+  botUsername: z.string().nullable(),
   devLogin: z.boolean(),
+  /** Email and password sign-in for the owner. */
+  ownerLogin: z.boolean().default(false),
 });
 export type PublicConfig = z.infer<typeof configSchema>;
 

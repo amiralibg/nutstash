@@ -11,7 +11,11 @@ export const TOKEN = "123456:TEST-token";
 export function createTestApi(
   allowed: number[],
   now = new Date("2026-12-04T10:00:00Z"),
-  opts: { canvas?: boolean } = {},
+  opts: {
+    canvas?: boolean;
+    owner?: { email: string; passwordHash: string };
+    blobsDir?: string;
+  } = {},
 ) {
   const { db, pool } = createDb(inject("databaseUrl"));
   const canvas = opts.canvas ? new CanvasService(db, pino({ level: "silent" })) : undefined;
@@ -30,6 +34,8 @@ export function createTestApi(
       jobs: { triageItem: vi.fn(async () => {}), dropUndo: vi.fn(async () => {}) },
       now: () => now,
       canvas,
+      owner: opts.owner ?? null,
+      blobsDir: opts.blobsDir,
     },
   });
 

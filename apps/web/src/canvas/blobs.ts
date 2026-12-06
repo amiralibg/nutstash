@@ -26,15 +26,46 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
   );
 }
 
-/** Image bytes in IndexedDB. The server store (`/api/blobs`) arrives with sync in Phase 4. */
+async function upload(key: string, blob: Blob): Promise<void> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const r = await fetch(`/api/blobs/${key}`, {
+        method: "PUT",
+        body: blob,
+        headers: { "content-type": blob.type || "image/webp" },
+        credentials: "same-origin",
+      });
+      if (r.ok || r.status === 409 || r.status === 415 || r.status === 413) return;
+    } catch {
+      /* offline: retry */
+    }
+    await new Promise((r) => setTimeout(r, 2000 * 2 ** attempt));
+  }
+}
+
+/**
+ * Image bytes: IndexedDB on this device first, uploaded to `/api/blobs` in the background so
+ * other devices can fetch them; a miss locally falls back to the server and caches the result.
+ */
 export const idbBlobStore: BlobStore = {
   async put(blob, key) {
     const k = key ?? crypto.randomUUID();
     await tx("readwrite", (s) => s.put(blob, k));
+    void upload(k, blob);
     return k;
   },
   async get(key) {
-    return ((await tx("readonly", (s) => s.get(key))) as Blob | undefined) ?? null;
+    const local = ((await tx("readonly", (s) => s.get(key))) as Blob | undefined) ?? null;
+    if (local) return local;
+    try {
+      const r = await fetch(`/api/blobs/${key}`, { credentials: "same-origin" });
+      if (!r.ok) return null;
+      const blob = await r.blob();
+      await tx("readwrite", (s) => s.put(blob, key));
+      return blob;
+    } catch {
+      return null;
+    }
   },
   async delete(key) {
     await tx("readwrite", (s) => s.delete(key));

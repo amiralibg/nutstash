@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "./client.js";
 import { areas, users } from "./schema.js";
 
@@ -38,5 +38,40 @@ export async function ensureUser(db: Db, profile: TelegramProfile, defaultTimezo
       .insert(areas)
       .values(DEFAULT_AREAS.map((area, sort) => ({ ...area, sort, userId: created.id })));
     return { user: created, isNew: true };
+  });
+}
+
+export type OwnerProfile = { email: string; firstName: string };
+
+/**
+ * The owner's account for email sign-in. On first sign-in it takes over the account of
+ * `linkTelegramId` (the first allowed Telegram user) if that exists and has no email yet,
+ * so the owner keeps their v0.1 data; otherwise it creates a fresh user with the default areas.
+ */
+export async function ensureOwner(
+  db: Db,
+  profile: OwnerProfile,
+  defaultTimezone: string,
+  linkTelegramId?: number,
+) {
+  return db.transaction(async (tx) => {
+    const [byEmail] = await tx.select().from(users).where(eq(users.email, profile.email));
+    if (byEmail) return { user: byEmail, isNew: false };
+    if (linkTelegramId !== undefined) {
+      const [linked] = await tx
+        .update(users)
+        .set({ email: profile.email })
+        .where(and(eq(users.telegramId, linkTelegramId), isNull(users.email)))
+        .returning();
+      if (linked) return { user: linked, isNew: false };
+    }
+    const [created] = await tx
+      .insert(users)
+      .values({ email: profile.email, firstName: profile.firstName, timezone: defaultTimezone })
+      .returning();
+    await tx
+      .insert(areas)
+      .values(DEFAULT_AREAS.map((area, sort) => ({ ...area, sort, userId: created!.id })));
+    return { user: created!, isNew: true };
   });
 }

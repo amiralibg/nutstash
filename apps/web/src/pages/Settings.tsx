@@ -1,7 +1,7 @@
 import type { Me, ProjectsResponse } from "@wisp/shared";
 // The subpath keeps zod and the triage code out of the web bundle.
 import { MAX_DAILY_PICKS } from "@wisp/shared/limits";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -188,6 +188,8 @@ export function Settings() {
 
       <TelegramSection />
 
+      <Devices />
+
       <Areas />
 
       <Section title={t("settings.data")}>
@@ -330,6 +332,71 @@ function TelegramSection() {
           {t("settings.homeScreenAdded")}
         </div>
       )}
+    </Section>
+  );
+}
+
+interface DeviceRow {
+  id: number;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string | null;
+}
+
+/** Settings → Devices: a pairing code for the desktop app or another browser, and the list. */
+function Devices() {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const list = useQuery({
+    queryKey: ["devices"],
+    queryFn: () => api<{ devices: DeviceRow[] }>("/devices"),
+  });
+  const [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null);
+  const remove = useMutation({
+    mutationFn: (id: number) => api(`/devices/${id}`, { method: "DELETE" }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["devices"] }),
+  });
+  return (
+    <Section title={t("settings.devices.title")} note={t("settings.devices.note")}>
+      {(list.data?.devices ?? []).map((d) => (
+        <div key={d.id} className="flex min-h-13 items-center justify-between gap-4 px-4 py-2">
+          <span className="text-body">
+            {d.name}
+            <span className="block text-micro text-ink-3">
+              {d.lastSeenAt
+                ? t("settings.devices.lastSeen", {
+                    date: new Date(d.lastSeenAt).toLocaleDateString(),
+                  })
+                : t("settings.devices.never")}
+            </span>
+          </span>
+          <button type="button" className="text-ui text-ink-2" onClick={() => remove.mutate(d.id)}>
+            {t("settings.devices.remove")}
+          </button>
+        </div>
+      ))}
+      <div className="flex min-h-13 items-center justify-between gap-4 px-4 py-2">
+        {code ? (
+          <span className="text-body">
+            <span className="font-mono text-hero tracking-wider" aria-live="polite">
+              {code.code}
+            </span>
+            <span className="block text-micro text-ink-3">{t("settings.devices.codeNote")}</span>
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="text-body"
+            onClick={() =>
+              void api<{ code: string; expiresAt: string }>("/devices/code", {
+                method: "POST",
+              }).then(setCode)
+            }
+          >
+            {t("settings.devices.add")}
+          </button>
+        )}
+      </div>
     </Section>
   );
 }

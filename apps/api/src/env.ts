@@ -32,8 +32,25 @@ export const envSchema = z
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
 
-    TELEGRAM_BOT_TOKEN: z.string().regex(/^\d+:[\w-]+$/, "Expected a token from @BotFather"),
-    ALLOWED_TELEGRAM_IDS: telegramIds,
+    /** Optional: the bot and Telegram login are on when set. */
+    TELEGRAM_BOT_TOKEN: z
+      .string()
+      .regex(/^\d+:[\w-]+$/, "Expected a token from @BotFather")
+      .optional(),
+    /** Required with TELEGRAM_BOT_TOKEN. */
+    ALLOWED_TELEGRAM_IDS: telegramIds.optional(),
+    /** Owner sign-in with email and password. */
+    OWNER_EMAIL: z
+      .email()
+      .transform((e) => e.toLowerCase())
+      .optional(),
+    /** argon2id hash: docker compose run --rm api node dist/hash-password.mjs */
+    OWNER_PASSWORD_HASH: z
+      .string()
+      .startsWith("$argon2id$", "Expected an argon2id hash from hash-password")
+      .optional(),
+    /** Where image bytes are stored. A volume in Compose. */
+    BLOBS_DIR: z.string().optional(),
     /** webhook in production, polling for local development. Defaults by NODE_ENV. */
     TELEGRAM_MODE: z.enum(["webhook", "polling"]).optional(),
     /** Public https origin of this instance, e.g. https://wisp.example.com */
@@ -55,10 +72,31 @@ export const envSchema = z
   })
   .transform((env) => ({
     ...env,
+    ALLOWED_TELEGRAM_IDS: env.ALLOWED_TELEGRAM_IDS ?? [],
+    BLOBS_DIR: env.BLOBS_DIR ?? (env.NODE_ENV === "production" ? "/data/blobs" : ".data/blobs"),
     TELEGRAM_MODE:
       env.TELEGRAM_MODE ?? (env.NODE_ENV === "production" ? "webhook" : ("polling" as const)),
   }))
   .superRefine((env, ctx) => {
+    if (!env.TELEGRAM_BOT_TOKEN && !env.OWNER_EMAIL)
+      ctx.addIssue({
+        code: "custom",
+        path: ["OWNER_EMAIL"],
+        message:
+          "Set OWNER_EMAIL and OWNER_PASSWORD_HASH, or TELEGRAM_BOT_TOKEN, so someone can sign in",
+      });
+    if (env.OWNER_EMAIL && !env.OWNER_PASSWORD_HASH)
+      ctx.addIssue({
+        code: "custom",
+        path: ["OWNER_PASSWORD_HASH"],
+        message: "Required with OWNER_EMAIL. Generate it with hash-password",
+      });
+    if (env.TELEGRAM_BOT_TOKEN && !env.ALLOWED_TELEGRAM_IDS.length)
+      ctx.addIssue({
+        code: "custom",
+        path: ["ALLOWED_TELEGRAM_IDS"],
+        message: "List at least one Telegram user ID, comma-separated",
+      });
     if (env.AI_PROVIDER === "anthropic" && !env.ANTHROPIC_API_KEY)
       ctx.addIssue({
         code: "custom",
@@ -71,7 +109,7 @@ export const envSchema = z
         path: ["AI_MODEL"],
         message: "Required when AI_PROVIDER=openai, e.g. gpt-5-mini or llama3.2",
       });
-    if (env.TELEGRAM_MODE !== "webhook") return;
+    if (!env.TELEGRAM_BOT_TOKEN || env.TELEGRAM_MODE !== "webhook") return;
     if (!env.PUBLIC_URL)
       ctx.addIssue({ code: "custom", path: ["PUBLIC_URL"], message: "Required in webhook mode" });
     if (!env.TELEGRAM_WEBHOOK_SECRET)

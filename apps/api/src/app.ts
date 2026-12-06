@@ -4,7 +4,9 @@ import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import type { BotContext } from "./bot/context.js";
 import { authRoutes } from "./http/auth.js";
+import { blobRoutes } from "./http/blobs.js";
 import { canvasRoutes } from "./http/canvas.js";
+import { deviceRoutes } from "./http/devices.js";
 import { inboxRoutes } from "./http/inbox.js";
 import { meRoutes } from "./http/me.js";
 import { projectRoutes } from "./http/projects.js";
@@ -54,6 +56,8 @@ export function createApp(options: AppOptions = {}) {
       await next();
     });
     api.route("/", authRoutes);
+    // Before meRoutes: its catch-all requireUser would guard /devices/pair too.
+    api.route("/", deviceRoutes);
     api.route("/", meRoutes);
     api.route("/", taskRoutes);
     api.route("/", inboxRoutes);
@@ -61,6 +65,7 @@ export function createApp(options: AppOptions = {}) {
     api.route("/", projectRoutes);
     api.route("/", settingsRoutes);
     api.route("/", canvasRoutes);
+    api.route("/", blobRoutes);
     api.onError((err, c) => {
       deps.logger.error({ err, path: c.req.path }, "api request failed");
       return c.json({ error: "Something went wrong on our side. Try again in a moment." }, 500);

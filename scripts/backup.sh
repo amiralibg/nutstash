@@ -29,8 +29,22 @@ fi
 mv "$FILE.partial" "$FILE"
 echo "Backup written: $FILE ($(du -h "$FILE" | cut -f1))"
 
+# Canvas images live on the blobs volume, next to the database.
+BLOBS="$DEST/wisp-blobs-$STAMP.tar.gz"
+if docker compose exec -T api sh -c 'tar -C /data/blobs -czf - .' > "$BLOBS.partial" 2>/dev/null && [ -s "$BLOBS.partial" ]; then
+  mv "$BLOBS.partial" "$BLOBS"
+  echo "Blobs written: $BLOBS ($(du -h "$BLOBS" | cut -f1))"
+else
+  rm -f "$BLOBS.partial"
+  echo "No blobs backed up (api not running, or no images yet)."
+fi
+
 # Keep only the newest $KEEP backups in this directory.
-ls -1t "$DEST"/wisp-*.sql.gz 2>/dev/null | tail -n "+$((KEEP + 1))" | while read -r old; do
+ls -1t "$DEST"/wisp-2*.sql.gz 2>/dev/null | tail -n "+$((KEEP + 1))" | while read -r old; do
+  rm -f "$old"
+  echo "Removed old backup: $old"
+done
+ls -1t "$DEST"/wisp-blobs-*.tar.gz 2>/dev/null | tail -n "+$((KEEP + 1))" | while read -r old; do
   rm -f "$old"
   echo "Removed old backup: $old"
 done
