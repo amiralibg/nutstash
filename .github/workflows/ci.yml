@@ -55,6 +55,28 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
+  perf:
+    name: Canvas performance (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @wisp/canvas-playground exec playwright install --with-deps chromium
+      # Fails on a >15 % regression against apps/canvas-playground/e2e/perf-baseline.json ("ci").
+      - run: pnpm --filter @wisp/canvas-playground perf
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: perf-results
+          path: apps/canvas-playground/test-results
+          retention-days: 30
+
   images:
     name: Docker images build
     runs-on: ubuntu-latest

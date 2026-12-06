@@ -163,3 +163,21 @@ describe("store", () => {
     expect(doc.getMap<Y.Map<unknown>>("items").get("n")?.get("v")).toBe(2);
   });
 });
+
+describe("snapshot identity", () => {
+  it("keeps data identity when only geometry changes", () => {
+    const s = new Store(types());
+    const id = s.create({ type: "note", data: { text: "a" } });
+    const a = s.get(id)!;
+    s.update(id, { x: 5, y: 9, scale: 2 });
+    const b = s.get(id)!;
+    expect(b).not.toBe(a);
+    expect(b.data).toBe(a.data);
+    expect(b).toMatchObject({ x: 5, y: 9, scale: 2 });
+    s.update(id, { data: { text: "b" } });
+    expect(s.get(id)!.data).not.toBe(a.data);
+    expect(s.get(id)!.data).toEqual({ text: "b" });
+    s.update(id, { meta: { k: 1 } });
+    expect(s.get(id)!.meta).toEqual({ k: 1 });
+  });
+});

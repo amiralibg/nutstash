@@ -1,0 +1,10 @@
+{
+  "local": {
+    "panZoomP95FrameMs": 16.8,
+    "panZoomMainThreadMsPerFrame": 0.62,
+    "zoomOutP95FrameMs": 16.8,
+    "reactCommitsDuringPanZoom": 0,
+    "dragScriptMsPerFrame": 0.65,
+    "openFromIndexedDbMs": 82.7
+  }
+}

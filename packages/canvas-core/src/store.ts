@@ -81,6 +81,8 @@ export class Store {
   readonly meta: Y.Map<unknown>;
 
   private readonly cache = new Map<string, ItemSnapshot>();
+  /** Previous snapshots whose data and meta are still valid (geometry-only changes). */
+  private readonly reuse = new Map<string, ItemSnapshot>();
   private readonly tree = new RBush<IndexEntry>();
   private readonly entries = new Map<string, IndexEntry>();
   private readonly measured = new Map<string, Size>();
@@ -123,7 +125,8 @@ export class Store {
     if (!snap) {
       const y = this.items.get(id);
       if (!y) return undefined;
-      snap = this.snapshot(id, y);
+      snap = this.snapshot(id, y, this.reuse.get(id));
+      this.reuse.delete(id);
       this.cache.set(id, snap);
     }
     return snap as ItemSnapshot<D>;
@@ -294,8 +297,12 @@ export class Store {
 
   // ---- internals ----
 
-  private snapshot(id: string, y: Y.Map<unknown>): ItemSnapshot {
+  private snapshot(id: string, y: Y.Map<unknown>, prev?: ItemSnapshot): ItemSnapshot {
     const typeName = y.get("type") as string;
+    if (prev && prev.type === typeName) {
+      // Geometry-only change: keep data and meta identity so renderers can skip work.
+      return Object.freeze({ ...prev, ...this.geometry(y) });
+    }
     const yData = y.get("data") as Y.Map<unknown> | undefined;
     let data: Record<string, unknown> = {};
     if (yData) for (const [k, v] of yData.entries()) data[k] = plain(v);
@@ -306,6 +313,14 @@ export class Store {
     return Object.freeze({
       id,
       type: typeName,
+      ...this.geometry(y),
+      data: Object.freeze(data),
+      meta: Object.freeze(yMeta ? (yMeta.toJSON() as Record<string, unknown>) : {}),
+    });
+  }
+
+  private geometry(y: Y.Map<unknown>) {
+    return {
       x: (y.get("x") as number) ?? 0,
       y: (y.get("y") as number) ?? 0,
       w: (y.get("w") as number) ?? 0,
@@ -313,9 +328,7 @@ export class Store {
       rotation: (y.get("rotation") as number) ?? 0,
       scale: (y.get("scale") as number) ?? 1,
       z: (y.get("z") as string) ?? "a0",
-      data: Object.freeze(data),
-      meta: Object.freeze(yMeta ? (yMeta.toJSON() as Record<string, unknown>) : {}),
-    });
+    };
   }
 
   private migrateAll(): void {
@@ -382,6 +395,8 @@ export class Store {
     const added = new Set<string>(),
       updated = new Set<string>(),
       removed = new Set<string>();
+    /** Ids whose data or meta changed (not just geometry). */
+    const content = new Set<string>();
     for (const ev of events) {
       if (ev.target === this.items) {
         for (const [key, change] of ev.changes.keys) {
@@ -391,19 +406,41 @@ export class Store {
         }
       } else {
         const id = ev.path[0];
-        if (typeof id === "string") updated.add(id);
+        if (typeof id !== "string") continue;
+        updated.add(id);
+        if (
+          ev.path.length > 1 ||
+          ev.changes.keys.has("data") ||
+          ev.changes.keys.has("meta") ||
+          ev.changes.keys.has("v")
+        ) {
+          content.add(id);
+        }
       }
     }
     for (const id of added) removed.delete(id);
     for (const id of [...added, ...removed]) updated.delete(id);
     let zChanged = added.size > 0 || removed.size > 0;
-    for (const id of [...added, ...updated, ...removed]) {
-      const oldZ = this.cache.get(id)?.z;
-      this.cache.delete(id);
-      if (removed.has(id)) this.measured.delete(id);
-      else if (updated.has(id) && (oldZ === undefined || this.get(id)?.z !== oldZ)) zChanged = true;
-      this.reindex(id);
-    }
+    if (added.size > 500) {
+      // Loading a document or a big paste: one bulk load beats thousands of inserts.
+      for (const id of [...added, ...updated, ...removed]) {
+        this.cache.delete(id);
+        this.reuse.delete(id);
+        this.measured.delete(id);
+      }
+      this.rebuildIndex();
+      zChanged = true;
+    } else
+      for (const id of [...added, ...updated, ...removed]) {
+        const prev = this.cache.get(id);
+        const oldZ = prev?.z;
+        this.cache.delete(id);
+        if (prev && updated.has(id) && !content.has(id)) this.reuse.set(id, prev);
+        if (removed.has(id)) this.measured.delete(id);
+        else if (updated.has(id) && (oldZ === undefined || this.get(id)?.z !== oldZ))
+          zChanged = true;
+        this.reindex(id);
+      }
     if (zChanged) {
       this.sorted = null;
       this.maxZ = null;
