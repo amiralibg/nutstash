@@ -23,7 +23,9 @@ One entry per phase of the [canvas plan](canvas-plan.md): how to demo it, benchm
 3. In Dokploy: if the env sets `NUTSTASH_VERSION` or `NUTSTASH_IMAGE_PREFIX`, rename them to `WISP_*` (the old names keep working for now). To follow the canvas phases, set `WISP_VERSION=next`.
 4. Final v0.1.x under the old image names: from the `v0.1.0` tag, cut a `release/0.1` branch whose API logs, at startup, "Nutstash is now Wisp: switch to ghcr.io/amiralibg/wisp-api and wisp-web", keep the old `nutstash-*` image names in `release.yml` there, and tag `v0.1.1`. Then add a note to the old GHCR package pages.
 
-**Open questions:** none yet. Brand mark options are waiting for a pick (below, once shown).
+**Open questions:** none yet.
+
+**Brand (picked 2026-12-06: A + B).** The owner chose mark A (one stroke that loops and thins away) for large sizes and B (a dot with a fading trail) for tiny ones. `brand/src` holds both marks; `pnpm brand` exports the web icons, macOS ICNS, Windows ICO, Linux PNGs, menu bar template, tray icons, bot avatar, GitHub social preview, README header and wordmark. Manual: upload `brand/out/bot-avatar.png` in @BotFather and `brand/out/github-social.png` in the repo settings.
 
 ## Phase 1: engine core
 

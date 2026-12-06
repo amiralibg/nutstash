@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "size": "size-limit",
-    "check:boundaries": "node scripts/check-boundaries.mjs"
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "brand": "node brand/export.mjs"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
