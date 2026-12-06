@@ -1,3 +1,4 @@
+import { now as clockNow } from "./clock.js";
 import type { Editor } from "@wisp/canvas-core";
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { WispDoc } from "./doc.js";
@@ -22,10 +23,10 @@ export function useWisp(): WispContextValue {
 }
 
 // A shared minute clock, so fading and "due" chips update without per-item timers.
-let now = Date.now();
+let now = clockNow();
 const subs = new Set<() => void>();
 setInterval(() => {
-  now = Date.now();
+  now = clockNow();
   for (const cb of [...subs]) cb();
 }, 60_000);
 
@@ -41,7 +42,13 @@ export function useMinute(): number {
 }
 
 /** Forces the minute clock forward (tests and dev controls). */
-export function tickClock(t = Date.now()): void {
+export function tickClock(t = clockNow()): void {
   now = t;
   for (const cb of [...subs]) cb();
+}
+
+/** Called on every clock tick (each minute, and when dev controls move time). */
+export function subscribeClock(cb: () => void): () => void {
+  subs.add(cb);
+  return () => subs.delete(cb);
 }

@@ -1,3 +1,4 @@
+import { now as clockNow } from "./clock.js";
 import type { Editor, ItemSnapshot } from "@wisp/canvas-core";
 import { DAY, sameDay } from "@wisp/shared";
 import type * as Y from "yjs";
@@ -42,7 +43,7 @@ export class WispDoc {
     this.state = doc.getMap("wisp");
   }
 
-  remember(text: string, at = Date.now()): void {
+  remember(text: string, at = clockNow()): void {
     this.memory.push([{ id: newId(), text, at }]);
   }
 
@@ -52,7 +53,7 @@ export class WispDoc {
   }
 
   /** Keeps a deleted item in the Let go archive. */
-  archiveItems(items: readonly ItemSnapshot[], at = Date.now()): void {
+  archiveItems(items: readonly ItemSnapshot[], at = clockNow()): void {
     this.doc.transact(() => {
       for (const it of items)
         this.archive.set(it.id, {
@@ -79,14 +80,14 @@ export class WispDoc {
         rotation: item.rotation,
         scale: item.scale,
         data: item.data as Record<string, unknown>,
-        meta: { ...item.meta, touched: Date.now() },
+        meta: { ...item.meta, touched: clockNow() },
       } as Parameters<Editor["createItems"]>[0][number],
     ]);
     return newIdOut ?? null;
   }
 
   /** Drops archive entries older than 30 days. */
-  purgeArchive(now = Date.now()): void {
+  purgeArchive(now = clockNow()): void {
     const old = [...this.archive.entries()]
       .filter(([, v]) => now - v.archivedAt > ARCHIVE_DAYS * DAY)
       .map(([k]) => k);
@@ -98,12 +99,12 @@ export class WispDoc {
   }
 
   /** The one thing if it was picked today (4am to 4am). */
-  todaysOneThing(timeZone: string, now = Date.now()): OneThing | null {
+  todaysOneThing(timeZone: string, now = clockNow()): OneThing | null {
     const o = this.oneThing;
     return o && sameDay(timeZone, o.setAt, now) ? o : null;
   }
 
-  setOneThing(itemId: string | null, now = Date.now()): void {
+  setOneThing(itemId: string | null, now = clockNow()): void {
     if (itemId) this.state.set("oneThing", { itemId, setAt: now } satisfies OneThing);
     else this.state.delete("oneThing");
   }

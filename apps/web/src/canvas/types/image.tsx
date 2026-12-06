@@ -1,3 +1,4 @@
+import { now as clockNow } from "../clock.js";
 import { defineItemType, type Editor, type Point } from "@wisp/canvas-core";
 import type { ItemComponent } from "@wisp/canvas-react";
 import { useEffect, useState } from "react";
@@ -115,7 +116,7 @@ export async function addImage(editor: Editor, file: File, at: Point): Promise<s
         shape: Math.floor(Math.random() * 4),
         alt: file.name.replace(/\.[^.]+$/, ""),
       },
-      meta: { touched: Date.now() },
+      meta: { touched: clockNow() },
     },
   ]);
   return id ?? null;

@@ -1,0 +1,261 @@
+import type { Editor } from "@wisp/canvas-core";
+import { ago, type Brief as BriefData, type BriefRow } from "@wisp/shared";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { keepBlock, letGo, snoozeLine, toggleLine } from "../actions.js";
+import { now } from "../clock.js";
+import type { MemoryEntry, WispDoc } from "../doc.js";
+import { ui, useUi } from "../ui.js";
+import { pop } from "./effects.js";
+
+const timeStr = (t: number, timeZone: string) => {
+  const d = new Date(t);
+  const same =
+    new Intl.DateTimeFormat("en-CA", { timeZone }).format(d) ===
+    new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(now()));
+  const tm = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone });
+  return same ? tm : `${d.toLocaleDateString([], { weekday: "short", timeZone })} ${tm}`;
+};
+
+/** useSyncExternalStore needs a stable snapshot: cache toArray() per Y.Array version. */
+function stableMemory(wisp: WispDoc) {
+  let cache: MemoryEntry[] = [];
+  let len = -1;
+  let last: MemoryEntry | undefined;
+  return () => {
+    const arr = wisp.memory;
+    const tail = arr.length ? arr.get(arr.length - 1) : undefined;
+    if (arr.length !== len || tail !== last) {
+      cache = arr.toArray();
+      len = arr.length;
+      last = tail;
+    }
+    return cache;
+  };
+}
+
+function Section({
+  title,
+  rows,
+  hot,
+  render,
+}: {
+  title: string;
+  rows: BriefRow[];
+  hot?: boolean;
+  render: (r: BriefRow) => ReactNode;
+}) {
+  const { t } = useTranslation();
+  const [all, setAll] = useState(false);
+  if (!rows.length) return null;
+  const shown = all ? rows : rows.slice(0, 3);
+  return (
+    <section>
+      <h3 className={hot ? "hot" : ""}>
+        {title}
+        <span className="n">{rows.length}</span>
+      </h3>
+      {shown.map(render)}
+      {rows.length > shown.length && (
+        <button type="button" className="more" onClick={() => setAll(true)}>
+          {t("canvas.brief.more", { count: rows.length - shown.length })}
+        </button>
+      )}
+    </section>
+  );
+}
+
+export interface BriefProps {
+  brief: BriefData;
+  editor: Editor;
+  wisp: WispDoc;
+  timeZone: string;
+  onGo: (id: string) => void;
+  dev: { skewDays: number; skip: () => void; real: () => void; reset: () => void } | null;
+}
+
+/** The brief: only what needs showing. Folds to a pill (B). A bottom sheet on phones. */
+export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) {
+  const { t } = useTranslation();
+  const open = useUi("briefOpen");
+  const [memOpen, setMemOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [memSnap] = useState(() => stableMemory(wisp));
+  const memory = useSyncExternalStore((cb) => {
+    wisp.memory.observe(cb);
+    return () => wisp.memory.unobserve(cb);
+  }, memSnap);
+
+  if (!open) {
+    const parts = [
+      brief.now.length && t("canvas.brief.pillNow", { count: brief.now.length }),
+      brief.quiet.length && t("canvas.brief.pillQuiet", { count: brief.quiet.length }),
+    ].filter(Boolean);
+    return (
+      <button
+        type="button"
+        className="wisp-glass brief mini"
+        onClick={() => ui.set({ briefOpen: true })}
+        aria-expanded={false}
+      >
+        <span className="greet">{brief.greeting}</span>
+        <span className="c">{parts.join(" · ") || t("canvas.brief.allCalm")}</span>
+      </button>
+    );
+  }
+
+  const row = (r: BriefRow, sub: string, actions: ReactNode, cls = "") => (
+    <div key={`${r.itemId}:${r.lineId}`} className={`row ${cls}`}>
+      <button type="button" className="go" onClick={() => onGo(r.itemId)}>
+        <span className="rt">{r.label}</span>
+        <span className="rs">{[sub, r.loop].filter(Boolean).join(" · ")}</span>
+      </button>
+      {actions && <div className="ra">{actions}</div>}
+    </div>
+  );
+
+  return (
+    <aside className="wisp-glass brief" aria-label={t("canvas.brief.title")}>
+      <div className="hd">
+        <h2 className="greet">{brief.greeting}</h2>
+        <button
+          type="button"
+          className="min"
+          aria-label={t("canvas.brief.fold")}
+          title={`${t("canvas.brief.fold")} (B)`}
+          onClick={() => ui.set({ briefOpen: false })}
+        >
+          –
+        </button>
+      </div>
+      {brief.sub && <div className="sub">{brief.sub}</div>}
+      {brief.says.map((s) => (
+        <div key={s} className="say">
+          {s}
+        </div>
+      ))}
+
+      <h3>{t("canvas.one.title")}</h3>
+      {brief.oneThing ? (
+        <div className="row one">
+          <button type="button" className="go" onClick={() => onGo(brief.oneThing!.itemId)}>
+            <span className="rt">{brief.oneThing.label}</span>
+            <span className="rs">{t("canvas.brief.holdAgain")}</span>
+          </button>
+        </div>
+      ) : (
+        <div className="empty">{t("canvas.brief.noOne")}</div>
+      )}
+
+      <Section
+        title={t("canvas.brief.now")}
+        hot
+        rows={brief.now}
+        render={(r) =>
+          row(
+            r,
+            [
+              t("canvas.brief.due", { time: timeStr(r.due ?? 0, timeZone) }),
+              r.moved ? t("canvas.brief.moved", { count: r.moved }) : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            <>
+              {r.isTask && r.lineId && (
+                <button
+                  type="button"
+                  className="hot"
+                  onClick={(e) => {
+                    if (toggleLine(editor, r.itemId, r.lineId!, timeZone))
+                      pop(e.clientX, e.clientY);
+                  }}
+                >
+                  {t("canvas.brief.done")}
+                </button>
+              )}
+              {r.lineId && (
+                <button type="button" onClick={() => snoozeLine(editor, r.itemId, r.lineId!)}>
+                  {t("canvas.brief.plus1h")}
+                </button>
+              )}
+            </>,
+            "now",
+          )
+        }
+      />
+      <Section
+        title={t("canvas.brief.later")}
+        rows={brief.later}
+        render={(r) => row(r, timeStr(r.due ?? 0, timeZone), null)}
+      />
+      <Section
+        title={t("canvas.brief.quiet")}
+        rows={brief.quiet}
+        render={(r) =>
+          row(
+            r,
+            t("canvas.brief.untouched", { ago: ago(r.quietFor ?? 0) }),
+            <>
+              <button type="button" onClick={() => keepBlock(editor, r.itemId)}>
+                {t("canvas.brief.keep")}
+              </button>
+              <button type="button" onClick={() => letGo(editor, r.itemId)}>
+                {t("canvas.brief.letGo")}
+              </button>
+            </>,
+          )
+        }
+      />
+      {brief.calm && <div className="calm">{t("canvas.brief.calm")}</div>}
+
+      <h3 className="memh">
+        <button type="button" onClick={() => setMemOpen((o) => !o)} aria-expanded={memOpen}>
+          {t("canvas.brief.memory")} <span className="n">{memory.length}</span>
+          <span className="toggle">
+            {memOpen ? t("canvas.brief.hide") : t("canvas.brief.show")}
+          </span>
+        </button>
+      </h3>
+      {memOpen && (
+        <>
+          <ul>
+            {memory.map((m) => (
+              <li key={m.id}>
+                <span>{m.text}</span>
+                <button type="button" className="x" onClick={() => wisp.forget(m.id)}>
+                  {t("canvas.brief.forget")}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <input
+            value={draft}
+            placeholder={t("canvas.brief.teach")}
+            aria-label={t("canvas.brief.teach")}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && draft.trim()) {
+                wisp.remember(draft.trim());
+                setDraft("");
+              } else if (e.key === "Escape") (e.target as HTMLInputElement).blur();
+            }}
+          />
+        </>
+      )}
+      {dev && (
+        <div className="knobs" aria-label="Dev controls">
+          <button type="button" onClick={dev.skip}>
+            {t("canvas.dev.skip")}
+          </button>
+          <button type="button" onClick={dev.real}>
+            {t("canvas.dev.real")}
+          </button>
+          <button type="button" onClick={dev.reset}>
+            {t("canvas.dev.reset")}
+          </button>
+          {dev.skewDays > 0 && <span>+{dev.skewDays}d</span>}
+        </div>
+      )}
+    </aside>
+  );
+}

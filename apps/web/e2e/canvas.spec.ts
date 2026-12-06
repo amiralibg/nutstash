@@ -107,8 +107,8 @@ test("a closed stroke becomes a loop; an open one stays ink", async ({ page }) =
 test("press and hold makes the one thing and dims everything else", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Got it" }).click();
-  await write(page, 300, 250, "[ ] the big report");
-  await write(page, 700, 450, "[ ] small stuff");
+  await write(page, 520, 250, "[ ] the big report");
+  await write(page, 800, 450, "[ ] small stuff");
   await page.keyboard.press("v");
   const target = page.locator(".cv-item", { hasText: "the big report" });
   const box = (await target.boundingBox())!;
@@ -116,8 +116,55 @@ test("press and hold makes the one thing and dims everything else", async ({ pag
   await page.mouse.down();
   await page.waitForTimeout(700);
   await page.mouse.up();
-  await expect(page.getByText("The one thing")).toBeVisible();
+  await expect(page.locator(".onething")).toContainText("the big report");
+  await expect(page.locator(".brief .row.one")).toContainText("the big report");
   await expect(page.locator(".cv-item", { hasText: "small stuff" })).toHaveClass(/is-dimmed/);
   await page.keyboard.press("Escape");
   await expect(page.locator(".cv-item", { hasText: "small stuff" })).not.toHaveClass(/is-dimmed/);
+});
+
+test("the brief: due lines in Now with Done and +1h, quiet blocks with Keep", async ({ page }) => {
+  await page.route("https://telegram.org/**", (route) => route.fulfill({ body: "" }));
+  await page.route("**/api/me", (route) => route.fulfill({ json: me }));
+  await page.goto("/canvas?dev");
+  await page.getByRole("button", { name: "Got it" }).click();
+  const brief = page.getByRole("complementary", { name: "Brief" });
+  await expect(brief.getByText("Nothing's on fire.")).toBeVisible();
+
+  await write(page, 600, 250, "[ ] pay rent @today");
+  await write(page, 600, 450, "[ ] renew passport");
+  // Two days and a bit later: rent is overdue, the passport is going quiet.
+  for (let i = 0; i < 4; i++) await brief.getByRole("button", { name: "Skip ahead a day" }).click();
+  await expect(brief.getByRole("heading", { name: /Going quiet/ })).toBeVisible();
+  await expect(brief.locator(".row").filter({ hasText: "renew passport" })).toBeVisible();
+  // the note in the margin says the same
+  await expect(
+    page.locator(".whisper").filter({ hasText: "quiet. Still yours?" }).first(),
+  ).toBeVisible();
+
+  await brief
+    .locator(".row")
+    .filter({ hasText: "renew passport" })
+    .getByRole("button", { name: "Keep" })
+    .click();
+  await expect(brief.locator(".row").filter({ hasText: "renew passport" })).toHaveCount(0);
+
+  // "@today" was 4 days ago: older than the Now window, so it doesn't nag. Write a fresh one.
+  await brief.getByRole("button", { name: "Real time" }).click();
+  await write(page, 600, 600, "[ ] call the bank @today");
+  await brief.getByRole("button", { name: "Skip ahead a day" }).click();
+  const row = brief.locator(".row.now").filter({ hasText: "call the bank" });
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: "+1h" }).click();
+  await expect(row).toHaveCount(0);
+
+  // Memory: remember: lines arrive in the brief.
+  await write(page, 900, 650, "remember: I work best before noon");
+  await brief.getByRole("button", { name: /Memory/ }).click();
+  await expect(brief.getByText("I work best before noon")).toBeVisible();
+  await expect(brief.getByText(/sharp hours/)).toBeVisible();
+
+  // B folds the brief into a pill.
+  await page.keyboard.press("b");
+  await expect(page.locator(".brief.mini")).toBeVisible();
 });

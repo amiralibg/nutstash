@@ -7,9 +7,7 @@ Wisp was called Nutstash until v0.1.x. It is turning into a freeform black canva
 I built it because things fell out of my head constantly, switching projects cost me twenty minutes each time, and long task lists made me freeze. Wisp is the part of my brain that remembers.
 
 <p>
-  <img src="docs/images/now.png" alt="Now screen: one task with its first step and a Done button" width="260">
-  <img src="docs/images/inbox.png" alt="Inbox in dark mode: guessed areas as chips, area buttons and Accept" width="260">
-  <img src="docs/images/today.png" alt="Today: three numbered tasks with swap buttons and an energy picker" width="260">
+  <img src="docs/images/canvas.png" alt="The Wisp canvas: a brief on the left with Now and Going quiet, loose text and tasks on black, a periwinkle loop around a project, notes in the margin" width="820">
 </p>
 
 ## How it works

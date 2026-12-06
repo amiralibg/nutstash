@@ -1,3 +1,4 @@
+import { now as clockNow } from "./clock.js";
 import "@fontsource-variable/geist";
 import "./canvas.css";
 import { localStorageCameraStore, type ItemSnapshot, type Point } from "@wisp/canvas-core";
@@ -8,7 +9,11 @@ import { IndexeddbPersistence } from "y-indexeddb";
 import * as Y from "yjs";
 import { useMe } from "../lib/session.js";
 import { idbBlobStore } from "./blobs.js";
+import { useBrief } from "./brief-data.js";
+import { setSkewDays, skewDays } from "./clock.js";
 import { AddMenu } from "./chrome/AddMenu.js";
+import { Brief } from "./chrome/Brief.js";
+import { Notes } from "./chrome/Notes.js";
 import { absorb, pop } from "./chrome/effects.js";
 import { OneThingPill } from "./chrome/OneThing.js";
 import { Search } from "./chrome/Search.js";
@@ -28,7 +33,7 @@ import { linesFromText } from "@wisp/shared";
 
 /** What decorate() reads; updated outside React renders. */
 class DecorateHolder {
-  current: DecorateState = { now: Date.now(), spotlight: null, oneThing: null, flashId: null };
+  current: DecorateState = { now: clockNow(), spotlight: null, oneThing: null, flashId: null };
   set(next: DecorateState): void {
     this.current = next;
   }
@@ -60,6 +65,18 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
   const [theme, setTheme] = useState(readTheme);
   const [importing, setImporting] = useState(false);
   const [synced, setSynced] = useState(false);
+  const [visit] = useState(() => {
+    const key = `wisp:lastVisit:${userId}`;
+    let last: number | null = null;
+    try {
+      last = Number(localStorage.getItem(key)) || null;
+    } catch {
+      /* storage blocked */
+    }
+    return { key, last, start: clockNow() };
+  });
+  const [skew, setSkew] = useState(0);
+  const dev = import.meta.env.DEV || new URLSearchParams(location.search).has("dev");
 
   const editor = useCanvasEditor({
     doc,
@@ -92,7 +109,7 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
     const one = wisp.todaysOneThing(timeZone);
     const s = ui.get();
     deco.set({
-      now: Date.now(),
+      now: clockNow(),
       oneThing: one?.itemId ?? null,
       spotlight: s.spotlight && one ? one.itemId : null,
       flashId: s.flashId,
@@ -138,11 +155,12 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
 
     offs.push(
       editor.on("strokeCommit", ({ id, points }) => {
-        editor.store.update(id, { meta: { touched: Date.now() } });
+        const t = clockNow();
+        editor.store.update(id, { meta: { touched: t, created: t } });
         if (isClosedLoop(points)) makeLoop(editor, id);
       }),
       editor.on("transformEnd", ({ ids }) => {
-        const now = Date.now();
+        const now = clockNow();
         editor.store.transact(() =>
           ids.forEach((id) => editor.store.update(id, { meta: { touched: now } })),
         );
@@ -167,7 +185,7 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
           ui.set({ spotlight: false });
         } else {
           wisp.setOneThing(id);
-          editor.store.update(id, { meta: { touched: Date.now() } });
+          editor.store.update(id, { meta: { touched: clockNow() } });
           ui.set({ spotlight: true });
           navigator.vibrate?.(15);
         }
@@ -180,7 +198,7 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
           );
         else if (text.trim()) {
           const lines = linesFromText(text.replace(/\r\n?/g, "\n").replace(/\n+$/, ""), {
-            now: Date.now(),
+            now: clockNow(),
             timeZone,
             newId: newLineId,
           });
@@ -190,7 +208,7 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
               x: world.x,
               y: world.y,
               data: { lines },
-              meta: { touched: Date.now() },
+              meta: { touched: clockNow() },
             },
           ]);
         }
@@ -240,6 +258,33 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
 
   const pick = useSetTool((id) => editor.tools.set(id));
 
+  // Remember when this visit ended, for "Last here … ago".
+  useEffect(() => {
+    const stamp = () => {
+      try {
+        localStorage.setItem(visit.key, String(clockNow()));
+      } catch {
+        /* storage blocked */
+      }
+    };
+    const hidden = () => document.hidden && stamp();
+    addEventListener("pagehide", stamp);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      stamp();
+      removeEventListener("pagehide", stamp);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, [visit]);
+
+  const brief = useBrief({
+    editor,
+    wisp,
+    timeZone,
+    lastVisit: visit.last,
+    sessionStart: visit.start,
+  });
+
   // Keyboard: tools, add, fit, tips, search. Ignored while typing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -259,6 +304,7 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
       const tool = TOOLS.find((x) => x.key === e.key || (x.id === "draw" && e.key === "d"));
       if (tool) return pick(tool.id);
       if (e.key === "a") ui.set({ addOpen: !ui.get().addOpen });
+      else if (e.key === "b") ui.set({ briefOpen: !ui.get().briefOpen });
       else if (e.key === "f") editor.commands.fitContent({ insets: { bottom: 70 } });
       else if (e.key === "?") ui.set({ tipsOpen: !ui.get().tipsOpen });
       else if (e.key === "Escape") {
@@ -280,7 +326,11 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
       onRemember: (facts, from) => {
         for (const f of facts) {
           wisp.remember(f);
-          absorb(f, from, document.querySelector(".brief"));
+          absorb(
+            f,
+            from,
+            document.querySelector(".brief .memh") ?? document.querySelector(".brief"),
+          );
         }
       },
       onTick: (x, y) => pop(x, y),
@@ -304,7 +354,49 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
   return (
     <WispContext.Provider value={ctx}>
       <main className="wisp" aria-busy={!synced}>
-        <Canvas editor={editor} className="wisp-canvas" label={t("canvas.label")}>
+        <Canvas
+          editor={editor}
+          className="wisp-canvas"
+          label={t("canvas.label")}
+          annotations={<Notes editor={editor} wisp={wisp} timeZone={timeZone} />}
+        >
+          <Brief
+            brief={brief}
+            editor={editor}
+            wisp={wisp}
+            timeZone={timeZone}
+            onGo={go}
+            dev={
+              dev
+                ? {
+                    skewDays: skew,
+                    skip: () => {
+                      setSkewDays(skewDays() + 1);
+                      setSkew(skewDays());
+                      tickClock();
+                      refresh();
+                    },
+                    real: () => {
+                      setSkewDays(0);
+                      setSkew(0);
+                      tickClock();
+                      refresh();
+                    },
+                    reset: () => {
+                      if (!confirm(t("canvas.dev.resetConfirm"))) return;
+                      doc.transact(() => {
+                        for (const k of [...editor.store.items.keys()])
+                          editor.store.items.delete(k);
+                        wisp.memory.delete(0, wisp.memory.length);
+                        for (const k of [...wisp.archive.keys()]) wisp.archive.delete(k);
+                        for (const k of [...wisp.state.keys()]) wisp.state.delete(k);
+                      });
+                      editor.history.clear();
+                    },
+                  }
+                : null
+            }
+          />
           <OneThingPill editor={editor} wisp={wisp} timeZone={timeZone} onGo={go} />
           <Hint />
           <AddMenu
@@ -315,7 +407,7 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
               image: () => pickImages(),
               timer: (p) =>
                 editor.createItems([
-                  { type: "timer", x: p.x, y: p.y, data: {}, meta: { touched: Date.now() } },
+                  { type: "timer", x: p.x, y: p.y, data: {}, meta: { touched: clockNow() } },
                 ]),
             }}
           />

@@ -82,3 +82,20 @@ Frame times are capped by vsync, so p95 near 16.7 ms means no dropped frames at 
 **Not yet:** snapping, alignment guides and keyboard navigation between items (a later slice); the brief and notes beside items (Phase 3); the phone layout beyond the compact toolbar (Phase 3, with the brief as a bottom sheet).
 
 **Open questions:** none blocking.
+
+## Phase 3: the brief and notes beside items
+
+**Done:**
+
+- `buildBrief`, `notesFor` and `territoryCheck` in `packages/shared/src/canvas/brief.ts`, all rule-based and unit-tested: greeting by the hour, "Last here … ago · N things changed since", lines from memory (sharp hours, water and breaks after 45 minutes, a running timer), the one thing, **Now** (due, not snoozed, less than 3 days late), **Later today** (next 12 hours), **Going quiet** (open tasks in blocks faded past 20 %), and the territory rule (a new loop while memory asks to be checked about dropping a project).
+- The brief panel (glass, top left; a bottom sheet on phones; `B` folds it into a pill) with Done, +1h, Keep and Let go, "Moved N times", "+N more", the memory list with forget and "Teach me something…".
+- Notes beside items in the engine's world-space annotation layer, so they pan and zoom without re-rendering: "Due now" with Done/+1h, "In 2h", "5 days quiet. Still yours?" with Keep/Let go, "Just this" next to the spotlit one thing.
+- Dev controls (in dev builds, or with `?dev`): skip ahead a day, real time, reset canvas. The canvas clock is skewable; timers stay on real time.
+- `remember:` lines fly into the brief's Memory heading.
+- New README screenshots: `docs/images/canvas.png`, `canvas-search.png`, made by `SCREENSHOTS=1 pnpm --filter @wisp/web exec playwright test screenshots`.
+
+**Demo:** `/canvas?dev`. Write `[ ] pay rent @today` and `[ ] renew passport`, then "Skip ahead a day" a few times: rent shows in Now (and "Due now" beside it), the passport block fades and shows in Going quiet. Keep brings it back.
+
+**Deployed:** Phase 2 as `v0.2.0-alpha.1` (`:next`). Phase 3 ships as `v0.2.0-alpha.2`.
+
+**Open questions:** none.

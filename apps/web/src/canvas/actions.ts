@@ -1,0 +1,92 @@
+import type { Editor } from "@wisp/canvas-core";
+import {
+  blockText,
+  HOUR,
+  parseLine,
+  reconcileLines,
+  toggleTaskText,
+  type LineRecord,
+} from "@wisp/shared";
+import { now } from "./clock.js";
+import type { TextData } from "./types/text.js";
+import { newLineId } from "./types/text.js";
+
+function lines(editor: Editor, itemId: string): LineRecord[] | null {
+  const it = editor.store.get<TextData>(itemId);
+  return it?.type === "text" ? [...it.data.lines] : null;
+}
+
+function save(editor: Editor, itemId: string, next: LineRecord[], meta?: Record<string, unknown>) {
+  editor.store.update<TextData>(itemId, { data: { lines: next }, ...(meta ? { meta } : {}) });
+}
+
+/** Ticks a task line (or unticks it). Returns true when it became done. */
+export function toggleLine(
+  editor: Editor,
+  itemId: string,
+  lineId: string,
+  timeZone: string,
+): boolean {
+  const ls = lines(editor, itemId);
+  const i = ls?.findIndex((l) => l.id === lineId) ?? -1;
+  if (!ls || i < 0) return false;
+  const line = ls[i]!;
+  const wasDone = parseLine(line.text).done;
+  const text = toggleTaskText(line.text);
+  const next = reconcileLines(ls, blockText(ls.map((l, k) => (k === i ? { ...l, text } : l))), {
+    now: now(),
+    timeZone,
+    newId: newLineId,
+  });
+  save(editor, itemId, next);
+  return !wasDone;
+}
+
+/** "+1h": hides the line from Now for an hour and counts a postponement. */
+export function snoozeLine(editor: Editor, itemId: string, lineId: string): void {
+  const ls = lines(editor, itemId);
+  if (!ls) return;
+  const t = now();
+  save(
+    editor,
+    itemId,
+    ls.map((l) =>
+      l.id === lineId ? { ...l, snoozeUntil: t + HOUR, postpones: (l.postpones ?? 0) + 1 } : l,
+    ),
+  );
+}
+
+/** "Keep": the block is fresh again; each open task counts a postponement. */
+export function keepBlock(editor: Editor, itemId: string): void {
+  const ls = lines(editor, itemId);
+  const t = now();
+  if (!ls) {
+    editor.store.update(itemId, { meta: { touched: t } });
+    return;
+  }
+  const next = ls.map((l) => {
+    const p = parseLine(l.text);
+    return p.kind === "task" && !p.done
+      ? { ...l, touched: t, postpones: (l.postpones ?? 0) + 1 }
+      : l;
+  });
+  save(editor, itemId, next, { touched: t });
+}
+
+/** "Let go": out of the canvas, into the archive (via the editor's itemDelete). */
+export function letGo(editor: Editor, itemId: string): void {
+  const el = editor.view?.elementFor(itemId);
+  const done = () => editor.deleteItems([itemId]);
+  if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
+  el.animate(
+    [
+      { opacity: getComputedStyle(el).opacity, filter: "blur(0)" },
+      {
+        opacity: 0,
+        filter: "blur(8px)",
+        transform: `${el.style.transform} translateY(-16px) scale(1.06)`,
+      },
+    ],
+    { duration: 550, easing: "ease-in" },
+  ).onfinish = done;
+}

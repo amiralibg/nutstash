@@ -1,3 +1,4 @@
+import { now as clockNow } from "./clock.js";
 import {
   DRAG_THRESHOLD,
   defineTool,
@@ -104,7 +105,7 @@ function writeLike(id: "write" | "task", prefix: string) {
 
 /** Creates a text block at a world point and opens it for typing. */
 export function startBlock(editor: Editor, at: Point, prefix = ""): string | undefined {
-  const now = Date.now();
+  const now = clockNow();
   const lines = prefix
     ? [
         {
