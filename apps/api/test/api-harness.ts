@@ -3,12 +3,18 @@ import { createDb } from "@wisp/db";
 import pino from "pino";
 import { inject, vi } from "vitest";
 import { createApp } from "../src/app.js";
+import { CanvasService } from "../src/canvas/service.js";
 
 export const TOKEN = "123456:TEST-token";
 
 /** The web API on the shared test database, plus helpers to sign in and call it. */
-export function createTestApi(allowed: number[], now = new Date("2026-12-04T10:00:00Z")) {
+export function createTestApi(
+  allowed: number[],
+  now = new Date("2026-12-04T10:00:00Z"),
+  opts: { canvas?: boolean } = {},
+) {
   const { db, pool } = createDb(inject("databaseUrl"));
+  const canvas = opts.canvas ? new CanvasService(db, pino({ level: "silent" })) : undefined;
   const app = createApp({
     web: {
       db,
@@ -23,6 +29,7 @@ export function createTestApi(allowed: number[], now = new Date("2026-12-04T10:0
       aiProvider: null,
       jobs: { triageItem: vi.fn(async () => {}), dropUndo: vi.fn(async () => {}) },
       now: () => now,
+      canvas,
     },
   });
 
@@ -57,5 +64,14 @@ export function createTestApi(allowed: number[], now = new Date("2026-12-04T10:0
     return { status: res.status, headers: res.headers, body: (await res.json()) as T };
   }
 
-  return { db, app, login, call, close: () => pool.end() };
+  return {
+    db,
+    app,
+    login,
+    call,
+    close: () => {
+      canvas?.close();
+      return pool.end();
+    },
+  };
 }

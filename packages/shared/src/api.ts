@@ -44,7 +44,7 @@ export type NowResponse = z.infer<typeof nowSchema>;
 
 export const meSchema = z.object({
   id: z.number(),
-  telegramId: z.number(),
+  telegramId: z.number().nullable(),
   firstName: z.string(),
   timezone: z.string(),
   timezoneConfirmed: z.boolean(),

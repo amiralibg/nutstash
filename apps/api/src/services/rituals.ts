@@ -123,10 +123,11 @@ export async function runRitualsTick(deps: RitualDeps) {
     .where(deps.onlyUserIds ? inArray(users.id, deps.onlyUserIds) : undefined);
   for (const user of all) {
     const kind = dueRitual(user, now);
-    if (!kind) continue;
+    if (!kind || user.telegramId === null) continue;
+    const chatId = user.telegramId;
     const date = localDate(user.timezone, now);
     if (!(await claim(deps.db, user.id, kind, date))) continue;
-    const send: Send = (text, options) => deps.telegram.sendMessage(user.telegramId, text, options);
+    const send: Send = (text, options) => deps.telegram.sendMessage(chatId, text, options);
     try {
       await (kind === "morning"
         ? sendMorningBrief(deps.db, user, now, send)

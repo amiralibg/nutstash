@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   bigint,
+  customType,
   boolean,
   date,
   index,
@@ -16,7 +17,15 @@ import {
   timestamp,
   unique,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
+
+/** Raw bytes (Yjs updates and state). */
+const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
+  dataType: () => "bytea",
+  toDriver: (v) => Buffer.from(v.buffer, v.byteOffset, v.byteLength),
+  fromDriver: (v) => new Uint8Array(v),
+});
 
 const id = () => integer().primaryKey().generatedAlwaysAsIdentity();
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
@@ -41,7 +50,12 @@ export const ritualKind = pgEnum("ritual_kind", ["morning", "evening"]);
 
 export const users = pgTable("users", {
   id: id(),
-  telegramId: bigint({ mode: "number" }).notNull().unique(),
+  /** Null for accounts that only sign in with email (the owner without Telegram). */
+  telegramId: bigint({ mode: "number" }).unique(),
+  /** The owner's login email (OWNER_EMAIL). */
+  email: text().unique(),
+  /** Set once the v0.1 data was laid out on the canvas (v0.2.0 migration). */
+  canvasMigratedAt: timestamp({ withTimezone: true }),
   firstName: text().notNull(),
   timezone: text().notNull(),
   /** False until the Mini App detects it or the user picks one. */
@@ -251,5 +265,101 @@ export const triageWords = pgTable(
   },
   (t) => [
     unique("triage_words_key").on(t.userId, t.word, t.areaId, t.projectId).nullsNotDistinct(),
+  ],
+);
+
+// ---- Canvas (v0.2) ----
+
+/** One Yjs document per canvas. `state` is the compacted update; newer ones are in canvas_updates. */
+export const canvasDocs = pgTable(
+  "canvas_docs",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: userId(),
+    name: text().notNull().default("main"),
+    state: bytea().notNull(),
+    /** Highest update seq folded into `state`. */
+    stateSeq: bigint({ mode: "number" }).notNull().default(0),
+    /** Highest update seq stored. */
+    seq: bigint({ mode: "number" }).notNull().default(0),
+    /** Parsed lines, no Yjs: for AI and backups. Refreshed after 5 minutes of activity. */
+    snapshotJson: jsonb(),
+    snapshotAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("canvas_docs_user_name_idx").on(t.userId, t.name)],
+);
+
+/** Updates appended on every write; folded into canvas_docs.state past 500 or nightly. */
+export const canvasUpdates = pgTable(
+  "canvas_updates",
+  {
+    docId: uuid()
+      .notNull()
+      .references(() => canvasDocs.id, { onDelete: "cascade" }),
+    seq: bigint({ mode: "number" }).notNull(),
+    update: bytea().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.docId, t.seq] })],
+);
+
+/** Paired devices (desktop app, other browsers) with long-lived bearer tokens. */
+export const devices = pgTable("devices", {
+  id: id(),
+  userId: userId(),
+  name: text().notNull(),
+  /** sha256 of the token; the token itself is shown once. */
+  tokenHash: text().notNull().unique(),
+  createdAt: createdAt(),
+  lastSeenAt: timestamp({ withTimezone: true }),
+});
+
+/** Short pairing codes shown in Settings → Add a device. */
+export const pairingCodes = pgTable("pairing_codes", {
+  codeHash: text().primaryKey(),
+  userId: userId(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+});
+
+/** Image and file bytes stored on the blobs volume. */
+export const blobs = pgTable("blobs", {
+  key: text().primaryKey(),
+  userId: userId(),
+  mime: text().notNull(),
+  size: integer().notNull(),
+  createdAt: createdAt(),
+});
+
+/** Mirror of the canvas memory map, for AI. */
+export const memoryEntries = pgTable(
+  "memory_entries",
+  {
+    userId: userId(),
+    id: text().notNull(),
+    text: text().notNull(),
+    at: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.id] })],
+);
+
+/** Due lines derived from the canvas, recomputed within ~10 s of a change. */
+export const reminders = pgTable(
+  "reminders",
+  {
+    id: id(),
+    userId: userId(),
+    itemId: text().notNull(),
+    lineId: text().notNull(),
+    dueAt: timestamp({ withTimezone: true }).notNull(),
+    label: text().notNull(),
+    isTask: boolean().notNull(),
+    /** A timer end rather than a line. */
+    kind: text().notNull().default("line"),
+  },
+  (t) => [
+    uniqueIndex("reminders_key").on(t.userId, t.itemId, t.lineId, t.dueAt),
+    index("reminders_due_idx").on(t.dueAt),
   ],
 );

@@ -23,6 +23,7 @@ import { WispContext, tickClock, type WispContextValue } from "./context.js";
 import { wispDecorate, type DecorateState } from "./decorate.js";
 import { WispDoc } from "./doc.js";
 import { importLegacy } from "./legacy-import.js";
+import { HttpSync } from "./sync.js";
 import { isClosedLoop, makeLoop } from "./loops.js";
 import { startBlock, taskTool, writeTool } from "./tools.js";
 import { addImage, imageType } from "./types/image.js";
@@ -84,8 +85,17 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
     tools: [writeTool, taskTool],
     initialTool: "write",
     persistence: (d) => {
+      // IndexedDB first (works offline), then the server in the background.
       const idb = new IndexeddbPersistence(`wisp:canvas:${userId}`, d);
-      return { whenSynced: idb.whenSynced, destroy: () => idb.destroy() };
+      const sync = new HttpSync(d);
+      void idb.whenSynced.then(() => sync.start());
+      return {
+        whenSynced: idb.whenSynced,
+        destroy: () => {
+          sync.destroy();
+          return idb.destroy();
+        },
+      };
     },
     blobs: idbBlobStore,
     camera: localStorageCameraStore(`wisp:camera:${userId}`),
