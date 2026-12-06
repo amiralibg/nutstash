@@ -8,8 +8,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "e2e": "playwright test",
-    "brand": "node scripts/render-brand.mjs"
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/geist": "catalog:",

@@ -1,3 +1,5 @@
+<p><img src="brand/out/readme-header.png" alt="wisp" width="800"></p>
+
 # wisp
 
 A self-hosted second brain for people with ADHD. You throw thoughts at a Telegram bot, it holds them, and it hands you back one thing to do at a time.
