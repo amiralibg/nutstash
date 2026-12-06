@@ -15,13 +15,10 @@ type SetupOptions = {
 };
 
 /** Registers commands and the menu button. Runs on every start, so config changes apply. */
-async function registerMenus(bot: Bot<BotContext>, { publicUrl }: SetupOptions) {
+async function registerMenus(bot: Bot<BotContext>, _options: SetupOptions) {
   await bot.api.setMyCommands(COMMAND_MENU);
-  if (publicUrl) {
-    await bot.api.setChatMenuButton({
-      menu_button: { type: "web_app", text: "Wisp", web_app: { url: publicUrl } },
-    });
-  }
+  // The Mini App is gone; the menu lists commands, and replies carry an "Open the canvas" link.
+  await bot.api.setChatMenuButton({ menu_button: { type: "commands" } });
 }
 
 export async function startWebhookMode(bot: Bot<BotContext>, options: SetupOptions) {

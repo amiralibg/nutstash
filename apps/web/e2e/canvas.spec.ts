@@ -22,7 +22,7 @@ const me = {
 async function open(page: Page) {
   await page.route("https://telegram.org/**", (route) => route.fulfill({ body: "" }));
   await page.route("**/api/me", (route) => route.fulfill({ json: me }));
-  await page.goto("/canvas");
+  await page.goto("/");
   await expect(page.getByRole("application", { name: "Your canvas" })).toBeVisible();
 }
 
@@ -127,7 +127,7 @@ test("press and hold makes the one thing and dims everything else", async ({ pag
 test("the brief: due lines in Now with Done and +1h, quiet blocks with Keep", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.fulfill({ body: "" }));
   await page.route("**/api/me", (route) => route.fulfill({ json: me }));
-  await page.goto("/canvas?dev");
+  await page.goto("/?dev");
   await page.getByRole("button", { name: "Got it" }).click();
   const brief = page.getByRole("complementary", { name: "Brief" });
   await expect(brief.getByText("Nothing's on fire.")).toBeVisible();

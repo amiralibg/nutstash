@@ -15,6 +15,8 @@ The `migrate` service runs first and exits. `api` and `worker` start after it. W
 
 To pin a version instead of `latest`, set `WISP_VERSION=0.1.0`. To try the canvas before v0.2.0, set `WISP_VERSION=next`: every pre-release tag (`v0.2.0-alpha.N`) publishes there.
 
+Upgrading to v0.2.0 (the canvas): on the first start the API lays out every user's tasks, areas, projects and notes on their canvas, once. The old tables stay untouched and read-only for one release, so a backup taken before the upgrade is still a full v0.1 backup. New things to set: a `blobs-data` volume is created for canvas images (back it up, `scripts/backup.sh` does), and you can add `OWNER_EMAIL` + `OWNER_PASSWORD_HASH` to sign in without Telegram. The Mini App menu button is replaced by the command list.
+
 Upgrading from Nutstash (v0.1.x): the images are now `wisp-api` and `wisp-web`, and the variables are `WISP_IMAGE_PREFIX` and `WISP_VERSION` (the old `NUTSTASH_*` names still work for now). The Postgres role and database keep their old `nutstash` names, so your data stays put. With plain Compose, the project name changed from `nutstash` to `wisp`, which would start an empty database volume; add `COMPOSE_PROJECT_NAME=nutstash` to `.env` to keep using the old one. Dokploy sets its own project name, so nothing changes there.
 
 ## Plain Compose behind your own proxy

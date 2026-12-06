@@ -71,6 +71,7 @@ function topZ(doc: Y.Doc): string | null {
 export function addItem(
   doc: Y.Doc,
   input: {
+    id?: string;
     type: string;
     x: number;
     y: number;
@@ -81,7 +82,7 @@ export function addItem(
     meta?: Record<string, unknown>;
   },
 ): string {
-  const id = randomUUID();
+  const id = input.id ?? randomUUID();
   const y = new Y.Map<unknown>();
   const data = new Y.Map<unknown>();
   for (const [k, v] of Object.entries(input.data)) data.set(k, v ?? null);
@@ -118,10 +119,11 @@ export function findInbox(doc: Y.Doc): { id: string; x: number; y: number } | nu
   return null;
 }
 
-function loopPoints(x: number, y: number, w: number, h: number): InkPoint[] {
+/** A hand-drawn-looking loop around a box (same shape as the canvas's imported loops). */
+export function loopPoints(x: number, y: number, w: number, h: number, seed = 1): InkPoint[] {
   const out: InkPoint[] = [];
   for (let a = -0.25; a <= Math.PI * 2 + 0.2; a += 0.08) {
-    const j = 1 + 0.035 * Math.sin(a * 3 + 1) + 0.02 * Math.sin(a * 7 + 2);
+    const j = 1 + 0.035 * Math.sin(a * 3 + seed) + 0.02 * Math.sin(a * 7 + seed * 2);
     out.push({
       x: x + w / 2 + Math.cos(a) * (w / 2) * j,
       y: y + h / 2 + Math.sin(a) * (h / 2) * j,

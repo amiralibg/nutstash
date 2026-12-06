@@ -1,6 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
-import { createDb, items, users } from "@wisp/db";
-import { desc, eq } from "drizzle-orm";
+import { createDb } from "@wisp/db";
 import pino from "pino";
 import { afterAll, describe, expect, inject, it } from "vitest";
 import { createApp } from "../src/app.js";
@@ -80,7 +79,6 @@ describe("auth", () => {
       401,
     );
     expect((await post("/auth/widget", widget(999))).status).toBe(403);
-    expect((await post("/auth/mini-app", { initData: "user=1&hash=00" })).status).toBe(401);
   });
 
   it("keeps the dev login closed unless enabled", async () => {
@@ -99,40 +97,5 @@ describe("auth", () => {
       morningAt: "09:00",
       aiProvider: null,
     });
-  });
-});
-
-describe("now", () => {
-  it("shows one task and completes it", async () => {
-    const cookie = await login(ALLOWED[2]!);
-    const [user] = await db.select().from(users).where(eq(users.telegramId, ALLOWED[2]!));
-    await db
-      .insert(items)
-      .values({ userId: user!.id, rawText: "water plants", title: "water plants", source: "web" });
-    const [item] = await db
-      .select()
-      .from(items)
-      .where(eq(items.userId, user!.id))
-      .orderBy(desc(items.id));
-
-    const now = await (await get("/now", cookie)).json();
-    expect(now).toMatchObject({
-      task: { id: item!.id, title: "water plants" },
-      reasons: ["fresh"],
-    });
-
-    const done = await post(`/items/${item!.id}/done`, {}, cookie);
-    expect(await done.json()).toMatchObject({ task: { status: "done" }, parentDone: false });
-    expect(((await (await get("/now", cookie)).json()) as { task: unknown }).task).toBeNull();
-  });
-
-  it("cannot act on another user's item", async () => {
-    const mine = await login(ALLOWED[0]!);
-    const [other] = await db.select().from(users).where(eq(users.telegramId, ALLOWED[2]!));
-    const [item] = await db
-      .insert(items)
-      .values({ userId: other!.id, rawText: "theirs", title: "theirs", source: "web" })
-      .returning();
-    expect((await post(`/items/${item!.id}/done`, {}, mine)).status).toBe(404);
   });
 });

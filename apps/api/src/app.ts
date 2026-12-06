@@ -7,12 +7,8 @@ import { authRoutes } from "./http/auth.js";
 import { blobRoutes } from "./http/blobs.js";
 import { canvasRoutes } from "./http/canvas.js";
 import { deviceRoutes } from "./http/devices.js";
-import { inboxRoutes } from "./http/inbox.js";
 import { meRoutes } from "./http/me.js";
-import { projectRoutes } from "./http/projects.js";
 import { settingsRoutes } from "./http/settings.js";
-import { taskRoutes } from "./http/tasks.js";
-import { todayRoutes } from "./http/today.js";
 import type { AppEnv, WebDeps } from "./http/types.js";
 
 type AppOptions = {
@@ -59,10 +55,6 @@ export function createApp(options: AppOptions = {}) {
     // Before meRoutes: its catch-all requireUser would guard /devices/pair too.
     api.route("/", deviceRoutes);
     api.route("/", meRoutes);
-    api.route("/", taskRoutes);
-    api.route("/", inboxRoutes);
-    api.route("/", todayRoutes);
-    api.route("/", projectRoutes);
     api.route("/", settingsRoutes);
     api.route("/", canvasRoutes);
     api.route("/", blobRoutes);

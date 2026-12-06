@@ -17,11 +17,16 @@ export async function importLegacy(editor: Editor, wisp: WispDoc): Promise<numbe
   const dx = existing ? existing.x + existing.w + 400 : 0;
   const dy = existing ? existing.y : 0;
   const inputs: Parameters<Editor["createItems"]>[0][number][] = [];
-  canvas.loops.forEach((l, i) =>
-    inputs.push({ ...loopItem(l.x + dx, l.y + dy, l.w, l.h, l.hue, i + 1, l.touched) }),
-  );
+  // Ids are the legacy ones, the same the server migration uses, so both meeting through sync
+  // merge instead of doubling.
+  canvas.loops.forEach((l, i) => {
+    if (!editor.store.has(l.id))
+      inputs.push({ id: l.id, ...loopItem(l.x + dx, l.y + dy, l.w, l.h, l.hue, i + 1, l.touched) });
+  });
   for (const b of canvas.blocks) {
+    if (editor.store.has(b.id)) continue;
     inputs.push({
+      id: b.id,
       type: "text",
       x: b.x + dx,
       y: b.y + dy,
@@ -31,7 +36,8 @@ export async function importLegacy(editor: Editor, wisp: WispDoc): Promise<numbe
     });
   }
   editor.history.group(() => editor.createItems(inputs));
-  for (const m of canvas.memory) wisp.remember(m, now);
+  const known = new Set(wisp.memory.toArray().map((m) => m.text));
+  for (const m of canvas.memory) if (!known.has(m)) wisp.remember(m, now);
   wisp.setPref("importedAt", now);
   editor.commands.fitContent();
   return canvas.blocks.reduce((n, b) => n + b.lines.length, 0);

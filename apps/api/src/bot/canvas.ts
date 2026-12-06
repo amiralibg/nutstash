@@ -16,6 +16,7 @@ import {
   type CaptureResult,
 } from "../canvas/capture.js";
 import { bareUrl, fetchPreview } from "../canvas/link-preview.js";
+import { migrateUser } from "../canvas/migrate-legacy.js";
 import type { BotContext } from "./context.js";
 import { originName, originUrl } from "./forward.js";
 import { t } from "./i18n/index.js";
@@ -41,7 +42,18 @@ function receipt(r: Omit<Receipt, "expires">, now: number): string {
 }
 
 const nowMs = (ctx: BotContext) => (ctx.deps.now?.() ?? new Date()).getTime();
-const onCanvas = (ctx: BotContext) => !!ctx.deps.canvas && !!ctx.user.canvasMigratedAt;
+/**
+ * Whether this user's things live on the canvas. Someone who writes before the startup
+ * migration reached them is moved over right here.
+ */
+async function onCanvas(ctx: BotContext): Promise<boolean> {
+  if (!ctx.deps.canvas) return false;
+  if (!ctx.user.canvasMigratedAt) {
+    await migrateUser(ctx.deps.db, ctx.deps.canvas, ctx.user.id, nowMs(ctx));
+    ctx.user = { ...ctx.user, canvasMigratedAt: new Date(nowMs(ctx)) };
+  }
+  return true;
+}
 
 function openCanvas(ctx: BotContext, kb: InlineKeyboard): InlineKeyboard {
   return ctx.deps.publicUrl
@@ -234,13 +246,13 @@ const short = (s: string) => (s.length > 24 ? `${s.slice(0, 23)}…` : s);
 export const canvasBot = new Composer<BotContext>();
 
 canvasBot.command("now", async (ctx, next) => {
-  if (!onCanvas(ctx)) return next();
+  if (!(await onCanvas(ctx))) return next();
   const { text, keyboard } = await pocketBrief(ctx);
   await ctx.reply(text, { parse_mode: "HTML", reply_markup: keyboard });
 });
 
 canvasBot.command("help", async (ctx, next) => {
-  if (!onCanvas(ctx)) return next();
+  if (!(await onCanvas(ctx))) return next();
   await ctx.reply(t("canvas.help"), {
     parse_mode: "HTML",
     reply_markup: openCanvas(ctx, new InlineKeyboard()),
@@ -248,7 +260,7 @@ canvasBot.command("help", async (ctx, next) => {
 });
 
 canvasBot.on("message", async (ctx, next) => {
-  if (!onCanvas(ctx)) return next();
+  if (!(await onCanvas(ctx))) return next();
   const message = ctx.message;
   if (!message.forward_origin && (message.text ?? "").startsWith("/")) return next();
   const source = `tg:${message.chat.id}`;

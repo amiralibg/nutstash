@@ -59,3 +59,5 @@ Morning brief 09:00, evening shutdown 21:30, quiet hours 23:00 to 08:00, 3 picks
 ## Canvas (v0.2, decided 2026-12-06)
 
 Nutstash becomes **Wisp**, a freeform canvas. Every decision for it, with the reasons, lives in [canvas-plan.md](canvas-plan.md). Where it contradicts an entry above (Mini App, rituals, Telegram-only login, the amber look), the canvas plan wins from v0.2.0 on.
+
+Since v0.2.0 the sections above describe Nutstash v0.1 and are kept for history. The bot's menu button now lists commands: Telegram's menu button can only open a Mini App or the command list, and the Mini App is gone, so links to the canvas ride on the bot's replies instead.

@@ -4,24 +4,23 @@ One Postgres database, two Node processes built from the same image, and a stati
 
 ```mermaid
 flowchart LR
-    TG[Telegram] -- webhook --> WEB
-    U[Browser / Mini App] --> WEB[web: nginx]
-    WEB -- "/api/*" --> API[api: Hono + grammY]
+    TG[Telegram, optional] -- webhook --> WEB
+    U[Browser / PWA / desktop] --> WEB[web: nginx]
+    WEB -- "/api/*, SSE" --> API[api: Hono + grammY]
     API --> PG[(Postgres)]
+    API --> B[(blobs volume)]
     W[worker: pg-boss] --> PG
-    W -- sendMessage / edit --> TG
-    W -. optional .-> AI[AI provider]
-    API -. optional, split only .-> AI
+    API -. optional .-> AI[AI provider]
 ```
 
 ## Processes
 
-| Service   | Entry              | Job                                                                                                              |
-| --------- | ------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `migrate` | `dist/migrate.mjs` | Applies Drizzle migrations, then exits. `api` and `worker` wait for it                                           |
-| `api`     | `dist/server.mjs`  | REST API for the web panel, the Telegram webhook, the bot handlers. Sends jobs                                   |
-| `worker`  | `dist/worker.mjs`  | Runs jobs: AI triage, removing the Undo button, and a cron tick every minute for the morning and evening rituals |
-| `web`     | nginx              | Serves the built React app and proxies `/api/*` to `api`, so everything lives on one domain                      |
+| Service   | Entry              | Job                                                                                                           |
+| --------- | ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `migrate` | `dist/migrate.mjs` | Applies Drizzle migrations, then exits. `api` and `worker` wait for it                                        |
+| `api`     | `dist/server.mjs`  | REST API, canvas sync (HTTP + SSE), blobs, the Telegram webhook and bot. Moves v0.1 data onto the canvas once |
+| `worker`  | `dist/worker.mjs`  | Runs jobs: nightly compaction of canvas documents (more with AI and notifications)                            |
+| `web`     | nginx              | Serves the built React app and proxies `/api/*` to `api`, so everything lives on one domain                   |
 
 Telegram limits Mini App methods to the domain they were opened on (Bot API 10.2), so the panel, the Mini App and the webhook share one origin.
 
@@ -30,36 +29,34 @@ Telegram limits Mini App methods to the domain they were opened on (Bot API 10.2
 ```text
 apps/
 ├── api/src/
-│   ├── bot/          grammY bot: handlers, keyboards, i18n strings, views
-│   ├── http/         REST routes, session cookie, DTOs
-│   ├── jobs/         queue names and job handlers (triage, undo)
-│   ├── services/     triage, scoring glue, day plans, rituals, formatting
-│   ├── auth/         Login Widget and Mini App initData verification
+│   ├── canvas/       sync service, derived data (reminders, memory, snapshot), capture, legacy migration, link previews
+│   ├── bot/          grammY bot: capture onto the canvas, /now, timezone
+│   ├── http/         REST routes: auth, devices, canvas, blobs, settings
+│   ├── auth/         Telegram Login Widget, passwords, device tokens
 │   ├── server.ts     api entry
 │   ├── worker.ts     worker entry
 │   └── migrate.ts    migrate entry
-└── web/src/          React app: pages, components, lib (api, telegram, theme), i18n
+├── web/src/          React app: canvas/ (item types, tools, brief, sync), Settings, Login
+└── canvas-playground engine demo and performance suite
 packages/
-├── shared/           pure logic: capture hints, date parsing, classifier, /now scoring, API shapes
+├── canvas-core/      the canvas engine (framework-agnostic)
+├── canvas-react/     React bindings for the engine
+├── shared/           pure logic: lines, @time, fading, brief, search, legacy layout, API shapes
 ├── db/               Drizzle schema, migrations, queries (every query is scoped by user_id)
 └── ai/               provider interface: Anthropic, OpenAI-compatible, none
 ```
 
-Pure logic lives in `packages/shared` and has plain unit tests. Anything that touches the database is tested against a real Postgres started by Testcontainers.
+## The canvas document
+
+One Yjs document per user (`canvas_docs`), with updates appended to `canvas_updates` and folded in past 500 or nightly. Browsers keep a full copy in IndexedDB and exchange the difference with the server on every reconnect; edits stream to other devices over SSE. After each change the server recomputes reminders (~10 s) and mirrors memory; a Yjs-free JSON snapshot is written after 5 minutes of activity. Images live on the blobs volume; the document holds only keys.
 
 ## A capture, step by step
 
-1. Telegram posts the update to `/api/telegram/webhook/<secret>`. The route checks the path secret and the `X-Telegram-Bot-Api-Secret-Token` header.
-2. The access middleware drops anyone not in `ALLOWED_TELEGRAM_IDS`, then finds or creates the user.
-3. `triageText` reads the hints (`#area +project ~30m`, dates), applies keyword rules and the words learned from earlier corrections. No network calls, so the reply is instant.
-4. The item is saved and the bot replies with area and project buttons and Undo.
-5. Two jobs go on the queue: remove Undo after 60 seconds, and (if AI is on for this user) AI triage.
-6. The worker runs AI triage, fills only empty fields, and edits the same Telegram message.
-
-## Picking the next task
-
-`packages/shared/src/scoring.ts` scores each open task. The order is: a missed deadline, a deadline within 24 hours, today's plan, already started, energy match, carried over from yesterday, then age. Each skip subtracts points. The top reason is shown to the user, so the choice is never a mystery. AI is never involved here.
+1. Telegram posts the update to `/api/telegram/webhook/<secret>`; the route checks the path secret and Telegram's secret header.
+2. The access middleware drops anyone not in `ALLOWED_TELEGRAM_IDS`.
+3. The server loads the user's canvas, puts the message in the `# Inbox` loop (newest on top, bursts joined), and stores the change as a regular update, so open browsers see it within a second.
+4. The reply offers Undo and Make it a task.
 
 ## Data model
 
-`users`, `areas`, `projects`, `project_notes`, `items`, `day_plans` + `day_plan_items`, `ritual_logs`, `wins`, `triage_words`. Every table except `users` has `user_id`, and every query filters by it. Sub-tasks are items with `parent_id`. A parent with open sub-tasks is never shown as the next task.
+`users`, `canvas_docs`, `canvas_updates`, `devices`, `pairing_codes`, `blobs`, `memory_entries`, `reminders`. The v0.1 tables (`areas`, `projects`, `project_notes`, `items`, `day_plans`, `ritual_logs`, `wins`, `triage_words`) are read-only since v0.2.0 and will be dropped in a later release.

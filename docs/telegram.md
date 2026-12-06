@@ -1,46 +1,21 @@
-# Telegram features
+# Telegram
 
-Checked against the Bot API changelog up to 10.5 (November 2026).
+Telegram is optional. With `TELEGRAM_BOT_TOKEN` set, the bot is a way to capture and a pocket brief; everything else happens on the canvas. Checked against the Bot API changelog up to 10.5 (November 2026).
 
-## Used in Phase 1
+| Feature                               | Where                                                                   |
+| ------------------------------------- | ----------------------------------------------------------------------- |
+| Command menu (`setMyCommands`)        | `/now`, `/start`, `/help`, registered on every start                    |
+| Menu button                           | The command list. The Mini App is gone; replies link to the canvas      |
+| Inline keyboards                      | Capture reply (Undo, Make it a task, Open the canvas), `/now`, timezone |
+| Forwarded messages (`forward_origin`) | Captured with a `t.me` link back for channel posts                      |
+| Photos, voice notes                   | Stored as image and voice items on the canvas                           |
+| Webhook with secret token             | `setWebhook(secret_token)`, checked on every request                    |
+| Login Widget                          | Web sign-in with Telegram, next to email sign-in                        |
 
-| Feature                                                | Where                                                                                   |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| Command menu (`setMyCommands`)                         | Registered on every start                                                               |
-| Menu button opening the Mini App (`setChatMenuButton`) | Registered on every start when `PUBLIC_URL` is set                                      |
-| Inline keyboards                                       | Capture reply, task card, plan, snooze, timezone                                        |
-| Forwarded messages (`forward_origin`)                  | Become items. Channel posts keep a `t.me` link back                                     |
-| Webhook with secret token                              | `setWebhook(secret_token)`, checked on every request                                    |
-| Mini App theme params                                  | Neutral colours follow Telegram's theme, live                                           |
-| Header, background and bottom bar colours              | Set to the app's canvas                                                                 |
-| BackButton                                             | On every screen except Now                                                              |
-| BottomButton (MainButton)                              | Done on Now, "Start with #n" on Today                                                   |
-| Haptic feedback                                        | Done, selections                                                                        |
-| Fullscreen (`requestFullscreen`, 8.0)                  | Optional, in Settings                                                                   |
-| Add to Home Screen (`addToHomeScreen`, 8.0)            | Offered in Settings when supported                                                      |
-| Safe-area insets (8.0)                                 | Layout padding uses `--tg-safe-area-inset-*` and `--tg-content-safe-area-inset-*`       |
-| CloudStorage                                           | UI preferences (fullscreen)                                                             |
-| Login Widget                                           | Web login outside Telegram                                                              |
-| `initData` validation                                  | Mini App login. HMAC-SHA256 with the `WebAppData` key, `auth_date` at most 24 hours old |
+## What a capture does
 
-## Not supported, with the fallback
+Every message lands in the `# Inbox` loop on your canvas, newest on top. A capture with an `@time` that reads like a task arrives as `[ ]`. `remember:` lines go to memory. Messages within two minutes of each other join one block. A bare link becomes a link card with the page's title. The reply says where it landed and offers **Undo** and **Make it a task** for 24 hours.
 
-| Feature                      | Why                                                                                     | Fallback                                                          |
-| ---------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Checklists (`sendChecklist`) | Requires `business_connection_id`, so bots can only send them through business accounts | Split tasks are sub-items shown one at a time with inline buttons |
+## Not used
 
-## Planned for Phase 2
-
-| Feature                                     | Status in the API                                                       |
-| ------------------------------------------- | ----------------------------------------------------------------------- |
-| Topics in the private chat (one per area)   | Supported since 9.3/9.4; `setMySettings(has_topics_enabled)` since 10.5 |
-| Streaming AI replies (`sendMessageDraft`)   | Open to all bots since 9.5                                              |
-| Reactions as shortcuts (👍 done, 💤 snooze) | `message_reaction` updates, must be in `allowed_updates`                |
-| Inline mode (`@bot buy milk`)               | Supported; can be switched on with `setMySettings`                      |
-| Live-edited focus timer                     | `editMessageText`                                                       |
-| Voice notes                                 | Transcription through a Whisper-compatible API                          |
-
-## BotFather settings
-
-- `/setdomain` → your domain. Needed for the Login Widget.
-- The Mini App URL is set by the app through the menu button. You don't need `/newapp` unless you want a `t.me/<bot>/app` link.
+Mini App (dropped in v0.2.0: the canvas is a full web app and PWA), inline mode, business connections, payments.

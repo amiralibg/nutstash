@@ -1,11 +1,13 @@
 import { setPendingAction, users } from "@wisp/db";
 import { eq } from "drizzle-orm";
 import { Composer, InlineKeyboard } from "grammy";
-import { tzCb, tzPattern } from "../callbacks.js";
 import type { BotContext } from "../context.js";
 import { t } from "../i18n/index.js";
 
 export const timezone = new Composer<BotContext>();
+
+const tzCb = { set: (tz: string) => `tz:${tz}`, other: () => "tz?" } as const;
+const tzPattern = { set: /^tz:([\w/+-]+)$/, other: /^tz\?$/ } as const;
 
 const ALL_ZONES = Intl.supportedValuesOf("timeZone");
 const BY_LANGUAGE: Record<string, string> = {
