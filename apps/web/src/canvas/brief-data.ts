@@ -31,14 +31,12 @@ function inPolygon(
 /** Text blocks in brief form, each tagged with the innermost loop it sits in. */
 export function briefBlocks(editor: Editor): BriefBlock[] {
   const all = editor.store.all();
-  const loops: LoopInfo[] = all
-    .filter(isLoop)
-    .map((l) => ({
-      id: l.id,
-      name: loopName(editor, l),
-      outline: loopOutline(l),
-      area: l.w * l.h * l.scale * l.scale,
-    }));
+  const loops: LoopInfo[] = all.filter(isLoop).map((l) => ({
+    id: l.id,
+    name: loopName(editor, l),
+    outline: loopOutline(l),
+    area: l.w * l.h * l.scale * l.scale,
+  }));
   loops.sort((a, b) => a.area - b.area);
   const out: BriefBlock[] = [];
   for (const it of all) {
