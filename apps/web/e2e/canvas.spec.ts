@@ -1,0 +1,123 @@
+import { devices, expect, test, type Page } from "@playwright/test";
+
+// The Wisp canvas at /canvas, with the API mocked. Everything else is local (IndexedDB).
+test.use({ ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } });
+
+const me = {
+  id: 1,
+  telegramId: 42,
+  firstName: "Sam",
+  timezone: "UTC",
+  timezoneConfirmed: true,
+  language: "en",
+  morningAt: "09:00",
+  eveningAt: "21:30",
+  quietStart: "23:00",
+  quietEnd: "08:00",
+  dailyPicks: 3,
+  aiEnabled: true,
+  aiProvider: null,
+};
+
+async function open(page: Page) {
+  await page.route("https://telegram.org/**", (route) => route.fulfill({ body: "" }));
+  await page.route("**/api/me", (route) => route.fulfill({ json: me }));
+  await page.goto("/canvas");
+  await expect(page.getByRole("application", { name: "Your canvas" })).toBeVisible();
+}
+
+async function write(page: Page, x: number, y: number, text: string) {
+  await page.mouse.click(x, y);
+  const box = page.getByRole("textbox", { name: "Edit text" });
+  await expect(box).toBeFocused();
+  await page.keyboard.type(text);
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveCount(0);
+}
+
+test("write tasks, tick one, find it with ⌘K, let it go and restore it", async ({ page }) => {
+  await open(page);
+  // First visit shows the tips.
+  await page.getByRole("button", { name: "Got it" }).click();
+
+  await page.mouse.click(400, 300);
+  await page.keyboard.type("[ ] send invoice @3pm");
+  await page.keyboard.press("Enter"); // continues the list
+  await page.keyboard.type("call mom");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("remember: I work best before noon");
+  await page.keyboard.press("Escape");
+
+  const block = page.locator(".cv-item .text").first();
+  await expect(block.locator(".task")).toHaveCount(2);
+  await expect(block.locator(".at")).toHaveText("@3pm");
+  await expect(block).not.toContainText("remember");
+
+  // Tick "call mom": a reward pill floats up.
+  await page.getByRole("button", { name: "Mark as done" }).nth(1).click();
+  await expect(page.locator(".pop")).toBeVisible();
+  await expect(block.locator(".task.done")).toHaveText(/call mom/);
+
+  // ⌘K finds the line and flies to it.
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByRole("combobox", { name: "Search the canvas" }).fill("invoice");
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+
+  // Let it go (Move tool, Delete), then restore it from search.
+  await page.keyboard.press("v");
+  await page.keyboard.press("Delete");
+  await expect(page.locator(".cv-item .text")).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByRole("combobox").fill("invoice");
+  await expect(page.getByRole("option").getByText("Restore")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".cv-item .text")).toHaveCount(1);
+
+  // It all survives a reload (IndexedDB).
+  await page.reload();
+  await expect(page.locator(".cv-item .text .task")).toHaveCount(2);
+});
+
+test("a closed stroke becomes a loop; an open one stays ink", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Got it" }).click();
+  await page.keyboard.press("i");
+  const cx = 640,
+    cy = 400;
+  await page.mouse.move(cx + 200, cy);
+  await page.mouse.down();
+  for (let a = 0; a <= Math.PI * 2 + 0.15; a += 0.12)
+    await page.mouse.move(cx + Math.cos(a) * 200, cy + Math.sin(a) * 130);
+  await page.mouse.up();
+  await page.mouse.move(100, 650);
+  await page.mouse.down();
+  await page.mouse.move(200, 680, { steps: 8 });
+  await page.mouse.up();
+  const strokes = page.locator(".cv-stroke");
+  await expect(strokes).toHaveCount(2);
+  const fills = await strokes.evaluateAll((gs) =>
+    gs.map((g) => (g.firstChild as SVGPathElement).style.fill),
+  );
+  expect(fills.filter(Boolean)).toHaveLength(1);
+  expect(fills.find(Boolean)).toMatch(/rgba/);
+});
+
+test("press and hold makes the one thing and dims everything else", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Got it" }).click();
+  await write(page, 300, 250, "[ ] the big report");
+  await write(page, 700, 450, "[ ] small stuff");
+  await page.keyboard.press("v");
+  const target = page.locator(".cv-item", { hasText: "the big report" });
+  const box = (await target.boundingBox())!;
+  await page.mouse.move(box.x + 40, box.y + 10);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await expect(page.getByText("The one thing")).toBeVisible();
+  await expect(page.locator(".cv-item", { hasText: "small stuff" })).toHaveClass(/is-dimmed/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cv-item", { hasText: "small stuff" })).not.toHaveClass(/is-dimmed/);
+});

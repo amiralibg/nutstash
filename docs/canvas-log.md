@@ -66,3 +66,19 @@ Frame times are capped by vsync, so p95 near 16.7 ms means no dropped frames at 
 
 - The plan asks for absolute budgets measured on the owner's M1 Air. This machine is an M4 Air. Run `PERF_BUDGETS=1 pnpm --filter @wisp/canvas-playground perf` on the M1 and paste the numbers here.
 - Phase 1 has nothing user-facing to deploy; the first deploy is Phase 2's `/canvas`.
+
+## Phase 2: the Wisp canvas at `/canvas`
+
+**Done** (PR #32 for the domain logic, then the canvas PR):
+
+- `packages/shared/src/canvas`: `@time` (`@3pm @14:30 @today @tonight @tomorrow @fri`, `@fri 14:30`, `@dec 18`, then chrono-node, else a "?" chip), lines with stable ids (`reconcileLines` keeps ids through edits, ticks and inserts and counts pushing a time later as a postponement), fading (2 → 7 days), 4am days, search, `legacyToCanvas`.
+- `apps/web/src/canvas`: text blocks (tasks, headings, steps, `@time` chips, stale lines losing contrast), `remember:` lines going to memory, images (IndexedDB blob store, 256/1024/2560 variants made in a worker), loops (a closed stroke gets a hue and a tint), focus timer; Write and Task tools on top of the engine's Move, Draw and Erase; toolbar, Add menu with "Coming soon" entries, hints, tips; fading through `decorate()`; press and hold for the one thing (spotlight, clears at 4am, "Yesterday's one thing… again?"); reward pill; ⌘K search over every line and the Let go archive with Restore; everything deleted on purpose goes to Let go for 30 days; y-indexeddb persistence per user; "Import from Nutstash" in the tips panel; light theme toggle there too (dark by default, the system setting is ignored).
+- Playwright flows in `apps/web/e2e/canvas.spec.ts`: write, tick, search, let go and restore, reload; closed loop vs open stroke; press and hold.
+
+**Demo:** sign in, open `/canvas`. Click and type. `[ ] ` starts a task and Enter keeps the list going; `@3pm` adds a time; `remember: …` vanishes into memory. Hold a block for half a second to make it the one thing. ⌘K finds any line. `I` draws; close a loop around some text to make a project. Tips (`?`) has "Import from Nutstash".
+
+**Deploy:** tag `v0.2.0-alpha.1` publishes `wisp-api:next` and `wisp-web:next`. With `WISP_VERSION=next` in Dokploy, `/canvas` is live next to the old pages. The data stays in the browser (IndexedDB) until Phase 4 adds sync.
+
+**Not yet:** snapping, alignment guides and keyboard navigation between items (a later slice); the brief and notes beside items (Phase 3); the phone layout beyond the compact toolbar (Phase 3, with the brief as a bottom sheet).
+
+**Open questions:** none blocking.

@@ -87,5 +87,6 @@ describe("extractRemember", () => {
       text: "[ ] a\nb",
       facts: ["I work best before noon"],
     });
+    expect(extractRemember("[ ] remember: tea, not coffee").facts).toEqual(["tea, not coffee"]);
   });
 });

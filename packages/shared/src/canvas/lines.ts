@@ -56,9 +56,9 @@ export function parseLine(text: string): ParsedLine {
   return { kind: "text", done: false, indent: Math.floor(indent / 2), body: text.trimStart() };
 }
 
-/** The `remember:` fact on a line, if it is one. */
+/** The `remember:` fact on a line, if it is one (also after a `[ ]` the list carried over). */
 export function rememberOf(text: string): string | null {
-  return REMEMBER.exec(text)?.[1]?.trim() ?? null;
+  return REMEMBER.exec(parseLine(text).body)?.[1]?.trim() ?? null;
 }
 
 /** Flips a task line's box, keeping everything else. */

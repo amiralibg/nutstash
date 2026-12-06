@@ -1,0 +1,334 @@
+import { defineItemType, type ItemSnapshot, type Validator } from "@wisp/canvas-core";
+import type { ItemComponent } from "@wisp/canvas-react";
+import {
+  blockText,
+  dueToken,
+  extractRemember,
+  fadeAmount,
+  findAtTime,
+  lineLabel,
+  lineStaleness,
+  parseLine,
+  reconcileLines,
+  blockTouched,
+  toggleTaskText,
+  type LineRecord,
+} from "@wisp/shared";
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { useMinute, useWisp } from "../context.js";
+import { ui, useUi } from "../ui.js";
+
+/** A text block: lines of loose text, `[ ]` tasks, `# headings` and `→ steps`. */
+export interface TextData {
+  lines: LineRecord[];
+}
+
+const schema: Validator<TextData> = {
+  "~standard": {
+    version: 1,
+    vendor: "wisp",
+    validate: (v) =>
+      typeof v === "object" && v !== null && Array.isArray((v as TextData).lines)
+        ? { value: v as TextData }
+        : { issues: [{ message: "text needs lines[]" }] },
+  },
+};
+
+export const newLineId = () => crypto.randomUUID().slice(0, 12);
+
+const TASK_CONTINUE = /^(\s*)\[( |x|X)?\]\s*(.*)$/;
+
+function Check({ done, onToggle }: { done: boolean; onToggle: (x: number, y: number) => void }) {
+  return (
+    <button
+      type="button"
+      className="chk"
+      data-canvas-interactive
+      aria-pressed={done}
+      aria-label={done ? "Mark as not done" : "Mark as done"}
+      onClick={(e) => onToggle(e.clientX, e.clientY)}
+    >
+      <svg viewBox="0 0 20 20" aria-hidden>
+        <circle cx="10" cy="10" r="8.2" className="ring" />
+        {done && <path d="M6.2 10.4l2.6 2.6 5-5.4" className="tick" />}
+      </svg>
+    </button>
+  );
+}
+
+/** Line body with its `@time` drawn as a chip (hot when due, dim with "?" when unread). */
+function Body({
+  line,
+  now,
+  timeZone,
+  onPick,
+}: {
+  line: LineRecord;
+  now: number;
+  timeZone: string;
+  onPick: (raw: string) => void;
+}) {
+  const p = parseLine(line.text);
+  const tok = findAtTime(p.body, line.created, timeZone);
+  if (!tok) return <>{p.body || " "}</>;
+  const before = p.body.slice(0, tok.index);
+  const after = p.body.slice(tok.index + tok.raw.length);
+  const due = line.due ?? tok.due;
+  const hot = !!due && due <= now && !p.done && !(line.snoozeUntil && line.snoozeUntil > now);
+  let chip: ReactNode;
+  if (tok.kind === "unknown") {
+    chip = (
+      <span className="at unknown">
+        {tok.raw}
+        <button
+          type="button"
+          data-canvas-interactive
+          className="pick"
+          aria-label="Pick a time"
+          onClick={() => onPick(tok.raw)}
+        >
+          ?
+        </button>
+      </span>
+    );
+  } else chip = <span className={hot ? "at due" : "at"}>{tok.raw}</span>;
+  return (
+    <>
+      {before}
+      {chip}
+      {after}
+    </>
+  );
+}
+
+function TextEditor({ item }: { item: ItemSnapshot<TextData> }) {
+  const { editor, timeZone, onRemember } = useWisp();
+  const ref = useRef<HTMLDivElement>(null);
+  const committed = useRef(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.textContent = blockText(item.data.lines);
+    el.focus({ preventScroll: true });
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    r.collapse(false);
+    const sel = getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(r);
+    // Only on mount: the editor owns the text while it is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const commit = () => {
+    if (committed.current) return;
+    committed.current = true;
+    const el = ref.current;
+    if (ui.get().editingId === item.id) ui.set({ editingId: null });
+    if (!el) return;
+    const raw = el.innerText.replace(/\u00a0/g, " ").replace(/\n+$/, "");
+    const { text, facts } = extractRemember(raw);
+    if (facts.length) onRemember(facts, el.getBoundingClientRect());
+    if (!text.trim()) {
+      editor.store.delete(item.id); // an empty block simply disappears, no archive entry
+      return;
+    }
+    const lines = reconcileLines(item.data.lines, text, {
+      now: Date.now(),
+      timeZone,
+      newId: newLineId,
+    });
+    if (
+      blockText(lines) !== blockText(item.data.lines) ||
+      lines.some((l, i) => l !== item.data.lines[i])
+    ) {
+      editor.store.update<TextData>(item.id, { data: { lines } });
+    }
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      (e.target as HTMLElement).blur();
+      return;
+    }
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    const sel = getSelection();
+    if (!sel?.rangeCount || !ref.current) return;
+    const r = document.createRange();
+    r.selectNodeContents(ref.current);
+    r.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+    const line = r.toString().split("\n").pop() ?? "";
+    const m = TASK_CONTINUE.exec(line);
+    if (!m) return;
+    e.preventDefault();
+    if (m[3]!.trim()) document.execCommand("insertText", false, `\n${m[1]}[ ] `);
+    else {
+      // Enter on an empty task line ends the list.
+      for (let k = 0; k < line.length; k++) document.execCommand("delete");
+      ref.current.blur();
+    }
+  };
+
+  return (
+    <div
+      ref={ref}
+      className="text-edit"
+      contentEditable="plaintext-only"
+      suppressContentEditableWarning
+      spellCheck
+      dir="auto"
+      role="textbox"
+      aria-multiline
+      aria-label="Edit text"
+      onKeyDown={onKeyDown}
+      onBlur={commit}
+    />
+  );
+}
+
+const TextView: ItemComponent<TextData> = ({ item, lod }) => {
+  const { editor, timeZone, onTick } = useWisp();
+  const editing = useUi("editingId") === item.id;
+  const now = useMinute();
+  const [, force] = useState(0);
+  if (editing) return <TextEditor item={item} />;
+
+  const lines = item.data.lines;
+  const blockFade = fadeAmount(blockTouched(lines, Number(item.meta.touched ?? 0)), now);
+
+  const toggle = (i: number, x: number, y: number) => {
+    const line = lines[i]!;
+    const text = toggleTaskText(line.text);
+    const next = reconcileLines(
+      lines,
+      blockText(lines.map((l, k) => (k === i ? { ...l, text } : l))),
+      {
+        now: Date.now(),
+        timeZone,
+        newId: newLineId,
+      },
+    );
+    editor.store.update<TextData>(item.id, { data: { lines: next } });
+    if (!parseLine(line.text).done) onTick(x, y);
+  };
+
+  const pick = (i: number, raw: string) => {
+    const input = document.createElement("input");
+    input.type = "datetime-local";
+    input.style.cssText = "position:fixed;opacity:0;pointer-events:none;left:50%;top:50%";
+    document.body.append(input);
+    input.addEventListener("change", () => {
+      const t = new Date(input.value).getTime();
+      if (Number.isFinite(t)) {
+        const line = lines[i]!;
+        const text = line.text.replace(raw, dueToken(t, Date.now(), timeZone));
+        const next = reconcileLines(
+          lines,
+          blockText(lines.map((l, k) => (k === i ? { ...l, text } : l))),
+          {
+            now: Date.now(),
+            timeZone,
+            newId: newLineId,
+          },
+        );
+        editor.store.update<TextData>(item.id, { data: { lines: next } });
+      }
+      input.remove();
+      force((n) => n + 1);
+    });
+    input.addEventListener("blur", () => setTimeout(() => input.remove(), 0));
+    input.showPicker?.();
+  };
+
+  if (lod === "simple") {
+    const heading = lines.find((l) => parseLine(l.text).kind === "heading");
+    const first = heading ?? lines.find((l) => l.text.trim());
+    return (
+      <div className={heading ? "text simple heading" : "text simple"} dir="auto">
+        {first ? lineLabel(first.text) : ""}
+      </div>
+    );
+  }
+
+  return (
+    <div className="text">
+      {lines.map((line, i) => {
+        const p = parseLine(line.text);
+        const stale = Math.max(0, lineStaleness(line, now) - blockFade);
+        const style = {
+          opacity: stale ? 1 - 0.6 * stale : undefined,
+          paddingInlineStart: p.indent ? `${p.indent * 1.2}em` : undefined,
+        };
+        const body = (
+          <Body line={line} now={now} timeZone={timeZone} onPick={(raw) => pick(i, raw)} />
+        );
+        return (
+          <Fragment key={line.id}>
+            {p.kind === "heading" ? (
+              <div className="h" dir="auto">
+                {body}
+              </div>
+            ) : p.kind === "task" ? (
+              <div
+                className={p.done ? "task done" : "task"}
+                dir="auto"
+                style={style}
+                data-line={line.id}
+              >
+                <Check done={p.done} onToggle={(x, y) => toggle(i, x, y)} />
+                <span className="tt">{body}</span>
+              </div>
+            ) : p.kind === "step" ? (
+              <div className="step" dir="auto" style={style}>
+                → {body}
+              </div>
+            ) : (
+              <div dir="auto" style={style}>
+                {body}
+              </div>
+            )}
+          </Fragment>
+        );
+      })}
+      {lines.length === 0 && <div className="placeholder">Type…</div>}
+    </div>
+  );
+};
+
+/** First meaningful line, for labels and search. */
+export function textLabel(item: ItemSnapshot<TextData>): string {
+  const l =
+    item.data.lines.find(
+      (x) => x.text.trim() && !(parseLine(x.text).kind === "task" && parseLine(x.text).done),
+    ) ?? item.data.lines[0];
+  return l ? lineLabel(l.text).slice(0, 60) : "Empty text";
+}
+
+export const textType = defineItemType<TextData, ItemComponent<TextData>>({
+  type: "text",
+  version: 1,
+  schema,
+  create: (init) => ({ lines: init.lines ?? [] }),
+  bounds: (it, m) => ({
+    x: it.x,
+    y: it.y,
+    w: (m?.w ?? 240) * it.scale,
+    h: (m?.h ?? 30) * it.scale,
+  }),
+  measure: "auto",
+  render: TextView,
+  lod: { simple: TextView },
+  label: textLabel,
+  open: (ctx) => ui.set({ editingId: ctx.id }),
+  resize: "scale",
+  clipboard: { toText: (d) => blockText(d.lines) },
+});

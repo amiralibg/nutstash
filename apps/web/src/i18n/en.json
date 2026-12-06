@@ -264,5 +264,85 @@
   "crash": {
     "body": "This screen hit a snag. Your data is safe.",
     "retry": "Try again"
+  },
+  "canvas": {
+    "label": "Your canvas",
+    "toolbar": "Tools",
+    "tools": {
+      "move": "Move",
+      "write": "Write",
+      "task": "Task",
+      "draw": "Draw",
+      "erase": "Erase",
+      "add": "Add",
+      "brief": "Brief",
+      "search": "Search",
+      "fit": "Fit",
+      "help": "How this works"
+    },
+    "hints": {
+      "move": "Drag anything to move it · double-click to edit · Delete lets it go",
+      "write": "Click anywhere and type",
+      "task": "Click where the task goes · Enter adds the next one",
+      "draw": "Draw anything · close a loop to make a project",
+      "erase": "Drag over anything to let it go"
+    },
+    "add": {
+      "title": "Add to canvas",
+      "text": "Text",
+      "textDesc": "Type anywhere",
+      "task": "Task list",
+      "taskDesc": "Enter adds the next one",
+      "image": "Image",
+      "imageDesc": "Or paste / drop one",
+      "timer": "Focus timer",
+      "timerDesc": "See time passing",
+      "link": "Link",
+      "voice": "Voice note",
+      "habit": "Habit streak",
+      "calendar": "Today's calendar",
+      "soon": "Coming soon"
+    },
+    "tips": {
+      "title": "How this works",
+      "lines": [
+        "Click anywhere and just type. No boxes.",
+        "<b>[ ]</b> at the start of a line = a task · Enter keeps the list going",
+        "<b>@3pm</b> <b>@tomorrow</b> <b>@fri</b> give a line a time and a reminder",
+        "<b>remember: …</b> anywhere teaches the canvas something about you",
+        "Press and hold anything = <b>the one thing</b> (everything else dims)",
+        "<b>Alt+scroll</b> resizes text &amp; images · <b>Shift+drag</b> draws · a closed loop makes a project",
+        "<b>⌘K</b> finds any line, even ones you let go",
+        "Keys: <b>V</b> move · <b>W</b> write · <b>T</b> task · <b>I</b> draw · <b>E</b> erase · <b>A</b> add · <b>F</b> fit · <b>Space</b>+drag pans"
+      ],
+      "done": "Got it"
+    },
+    "import": {
+      "button": "Import from Nutstash",
+      "running": "Importing…",
+      "done": "Brought over {{count}} lines",
+      "failed": "Couldn't import. Try again later."
+    },
+    "theme": {
+      "light": "Light theme",
+      "dark": "Dark theme"
+    },
+    "oldPages": "Old pages",
+    "search": {
+      "title": "Search the canvas",
+      "placeholder": "Find any line…",
+      "restore": "Restore",
+      "none": "Nothing matches.",
+      "foot": "Enter flies there · let-go lines come back with Restore · Esc closes"
+    },
+    "one": {
+      "title": "The one thing",
+      "yesterday": "Yesterday's one thing: {{label}}. Again?",
+      "again": "Again",
+      "notToday": "Not today",
+      "focus": "Focus",
+      "exit": "Exit · Esc",
+      "release": "Release the one thing"
+    }
   }
 }
