@@ -4,3 +4,4 @@ export * from "./fade.js";
 export * from "./legacy.js";
 export * from "./lines.js";
 export * from "./search.js";
+export * from "./brief.js";

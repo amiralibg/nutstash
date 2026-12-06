@@ -1,3 +1,4 @@
+import { now as clockNow } from "../clock.js";
 import { defineItemType, type ItemSnapshot, type Validator } from "@wisp/canvas-core";
 import type { ItemComponent } from "@wisp/canvas-react";
 import {
@@ -142,7 +143,7 @@ function TextEditor({ item }: { item: ItemSnapshot<TextData> }) {
       return;
     }
     const lines = reconcileLines(item.data.lines, text, {
-      now: Date.now(),
+      now: clockNow(),
       timeZone,
       newId: newLineId,
     });
@@ -212,7 +213,7 @@ const TextView: ItemComponent<TextData> = ({ item, lod }) => {
       lines,
       blockText(lines.map((l, k) => (k === i ? { ...l, text } : l))),
       {
-        now: Date.now(),
+        now: clockNow(),
         timeZone,
         newId: newLineId,
       },
@@ -230,12 +231,12 @@ const TextView: ItemComponent<TextData> = ({ item, lod }) => {
       const t = new Date(input.value).getTime();
       if (Number.isFinite(t)) {
         const line = lines[i]!;
-        const text = line.text.replace(raw, dueToken(t, Date.now(), timeZone));
+        const text = line.text.replace(raw, dueToken(t, clockNow(), timeZone));
         const next = reconcileLines(
           lines,
           blockText(lines.map((l, k) => (k === i ? { ...l, text } : l))),
           {
-            now: Date.now(),
+            now: clockNow(),
             timeZone,
             newId: newLineId,
           },

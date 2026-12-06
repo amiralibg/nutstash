@@ -313,6 +313,7 @@
         "Press and hold anything = <b>the one thing</b> (everything else dims)",
         "<b>Alt+scroll</b> resizes text &amp; images · <b>Shift+drag</b> draws · a closed loop makes a project",
         "<b>⌘K</b> finds any line, even ones you let go",
+        "<b>B</b> folds the brief · the margins tell you what's due and what's going quiet",
         "Keys: <b>V</b> move · <b>W</b> write · <b>T</b> task · <b>I</b> draw · <b>E</b> erase · <b>A</b> add · <b>F</b> fit · <b>Space</b>+drag pans"
       ],
       "done": "Got it"
@@ -343,6 +344,48 @@
       "focus": "Focus",
       "exit": "Exit · Esc",
       "release": "Release the one thing"
+    },
+    "brief": {
+      "title": "Brief",
+      "fold": "Fold",
+      "now": "Now",
+      "later": "Later today",
+      "quiet": "Going quiet",
+      "due": "Due {{time}}",
+      "moved_one": "Moved once",
+      "moved_other": "Moved {{count}} times",
+      "done": "Done",
+      "plus1h": "+1h",
+      "keep": "Keep",
+      "letGo": "Let go",
+      "untouched": "untouched {{ago}}",
+      "calm": "Nothing's on fire. 🌿",
+      "memory": "Memory",
+      "show": "show",
+      "hide": "hide",
+      "forget": "forget",
+      "teach": "Teach me something…",
+      "more": "+{{count}} more",
+      "noOne": "Nothing picked. Press and hold anything on the canvas: just one.",
+      "holdAgain": "Hold it on the canvas again to release",
+      "pillNow": "{{count}} now",
+      "pillQuiet": "{{count}} going quiet",
+      "allCalm": "all calm"
+    },
+    "notes": {
+      "justThis": "Just this. Everything else can wait.",
+      "dueNow": "Due now",
+      "inTime": "In {{time}}",
+      "quiet": "{{ago}} quiet. Still yours?",
+      "territory": "That's {{count}} projects. You asked me to check: what are you putting down?",
+      "territoryNamed": "That's {{count}} projects with {{name}}. You asked me to check: what are you putting down?",
+      "gotIt": "Got it"
+    },
+    "dev": {
+      "skip": "Skip ahead a day",
+      "real": "Real time",
+      "reset": "Reset canvas",
+      "resetConfirm": "Wipe this canvas, its memory and the Let go archive?"
     }
   }
 }

@@ -1,3 +1,4 @@
+import { now as clockNow } from "./clock.js";
 import type { Editor } from "@wisp/canvas-core";
 import { legacyToCanvas, type LegacyExport } from "@wisp/shared";
 import { api } from "../lib/api.js";
@@ -10,7 +11,7 @@ import { loopItem } from "./loops.js";
  */
 export async function importLegacy(editor: Editor, wisp: WispDoc): Promise<number> {
   const data = await api<LegacyExport>("/export");
-  const now = Date.now();
+  const now = clockNow();
   const canvas = legacyToCanvas(data, { now });
   const existing = editor.store.contentBounds();
   const dx = existing ? existing.x + existing.w + 400 : 0;
