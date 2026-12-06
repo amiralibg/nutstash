@@ -36,13 +36,11 @@ export async function pairDevice(
       .returning();
     if (!row) return null;
     const token = `wisp_${randomBytes(32).toString("base64url")}`;
-    await tx
-      .insert(devices)
-      .values({
-        userId: row.userId,
-        name: name.slice(0, 80) || "Device",
-        tokenHash: sha256(token),
-      });
+    await tx.insert(devices).values({
+      userId: row.userId,
+      name: name.slice(0, 80) || "Device",
+      tokenHash: sha256(token),
+    });
     return { token, userId: row.userId };
   });
 }
