@@ -9,9 +9,14 @@ export type User = typeof users.$inferSelect;
 export type WebDeps = {
   db: Db;
   logger: Logger;
-  botToken: string;
-  botUsername: string;
+  /** Null when Telegram is off (no TELEGRAM_BOT_TOKEN). */
+  botToken: string | null;
+  botUsername: string | null;
   allowedTelegramIds: readonly number[];
+  /** Owner email sign-in (OWNER_EMAIL + OWNER_PASSWORD_HASH), or null. */
+  owner?: { email: string; passwordHash: string } | null | undefined;
+  /** Where image bytes are stored (BLOBS_DIR). */
+  blobsDir?: string | undefined;
   defaultTimezone: string;
   sessionSecret: string;
   /** Secure cookies everywhere except plain-http local development. */

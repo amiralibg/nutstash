@@ -62,6 +62,7 @@ describe("auth", () => {
     expect(await (await get("/config")).json()).toEqual({
       botUsername: "wisp_test_bot",
       devLogin: false,
+      ownerLogin: false,
     });
   });
 

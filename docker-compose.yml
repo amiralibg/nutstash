@@ -46,6 +46,9 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: *database-url
+    volumes:
+      # Images and voice notes on the canvas. Back it up with the database.
+      - blobs-data:/data/blobs
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -114,5 +117,6 @@ services:
 
 volumes:
   postgres-data:
+  blobs-data:
   caddy-data:
   caddy-config:

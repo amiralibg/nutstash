@@ -14,7 +14,13 @@ async function start() {
   const logger = createLogger(env, "worker");
   const { db, pool } = createDb(env.DATABASE_URL);
   const ai = createAiProvider(aiConfig(env));
-  const deps: JobDeps = { db, logger, ai, telegram: new Api(env.TELEGRAM_BOT_TOKEN) };
+  // Without a bot token there is nobody to message; Telegram calls are never made then.
+  const deps: JobDeps = {
+    db,
+    logger,
+    ai,
+    telegram: new Api(env.TELEGRAM_BOT_TOKEN ?? "0:telegram-off"),
+  };
 
   const boss = createBoss(env, "worker");
   boss.on("error", (err) => logger.error({ err }, "pg-boss error"));
@@ -24,8 +30,10 @@ async function start() {
   await boss.work<ItemJob>(QUEUES.triage, async ([job]) => runTriage(deps, job!.data));
   await boss.work<DropUndoJob>(QUEUES.dropUndo, async ([job]) => runDropUndo(deps, job!.data));
   // Morning brief and evening shutdown: a cheap check every minute, per user timezone.
-  await boss.schedule(QUEUES.ritualsTick, "* * * * *");
-  await boss.work(QUEUES.ritualsTick, async () => runRitualsTick(deps));
+  if (env.TELEGRAM_BOT_TOKEN) {
+    await boss.schedule(QUEUES.ritualsTick, "* * * * *");
+    await boss.work(QUEUES.ritualsTick, async () => runRitualsTick(deps));
+  } else await boss.unschedule(QUEUES.ritualsTick).catch(() => {});
   logger.info({ ai: ai ? `${ai.name}/${ai.model}` : "off" }, "worker started");
 
   const shutdown = async (signal: string) => {

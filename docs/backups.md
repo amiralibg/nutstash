@@ -3,7 +3,7 @@
 ## Make a backup
 
 ```bash
-./scripts/backup.sh            # writes backups/wisp-YYYYMMDD-HHMMSS.sql.gz
+./scripts/backup.sh            # writes backups/wisp-YYYYMMDD-HHMMSS.sql.gz and wisp-blobs-….tar.gz
 ./scripts/backup.sh /mnt/safe  # or into another directory
 ```
 
@@ -36,3 +36,11 @@ Copy the files somewhere off the server. A backup on the same disk doesn't survi
 ## Your own export
 
 Each user can also download their data as JSON from Settings → Export everything.
+
+## Canvas images
+
+The canvas keeps image bytes on the `blobs-data` volume (`/data/blobs` in the `api` container). `backup.sh` writes them to `wisp-blobs-YYYYMMDD-HHMMSS.tar.gz` next to the SQL dump. To restore:
+
+```bash
+gunzip -c backups/wisp-blobs-20261204-031500.tar.gz | docker compose exec -T api sh -c 'tar -C /data/blobs -xf -'
+```

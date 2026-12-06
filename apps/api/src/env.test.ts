@@ -53,6 +53,27 @@ describe("api env", () => {
     });
   });
 
+  it("runs without Telegram when the owner can sign in by email", () => {
+    const owner = {
+      DATABASE_URL: base.DATABASE_URL,
+      SESSION_SECRET: base.SESSION_SECRET,
+      NODE_ENV: "production",
+      OWNER_EMAIL: "Me@Example.com",
+      OWNER_PASSWORD_HASH: "$argon2id$v=19$m=19456,t=2,p=1$abc$def",
+    };
+    const env = loadEnv(owner);
+    expect(env.OWNER_EMAIL).toBe("me@example.com");
+    expect(env.TELEGRAM_BOT_TOKEN).toBeUndefined();
+    expect(env.ALLOWED_TELEGRAM_IDS).toEqual([]);
+    expect(env.BLOBS_DIR).toBe("/data/blobs");
+    expect(() => loadEnv({ ...owner, OWNER_PASSWORD_HASH: undefined })).toThrow(
+      /OWNER_PASSWORD_HASH/,
+    );
+    expect(() =>
+      loadEnv({ DATABASE_URL: base.DATABASE_URL, SESSION_SECRET: base.SESSION_SECRET }),
+    ).toThrow(/OWNER_EMAIL/);
+  });
+
   it("rejects an unknown timezone", () => {
     expect(() => loadEnv({ ...base, DEFAULT_TIMEZONE: "Mars/Olympus" })).toThrow(
       /DEFAULT_TIMEZONE/,

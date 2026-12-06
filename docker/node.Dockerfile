@@ -26,6 +26,8 @@ COPY --from=build --chown=node:node /out/package.json ./package.json
 COPY --from=build --chown=node:node /repo/apps/${APP}/dist ./dist
 # Read by dist/migrate.mjs in the one-shot migrate service.
 COPY --from=build --chown=node:node /repo/packages/db/migrations ./migrations
+# Image bytes live here; Compose mounts a volume, which inherits this owner on first use.
+RUN mkdir -p /data/blobs && chown -R node:node /data
 USER node
 ENV PORT=8000
 EXPOSE 8000

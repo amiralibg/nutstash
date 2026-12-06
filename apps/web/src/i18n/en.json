@@ -28,7 +28,12 @@
     "dev": "Continue as developer",
     "devNote": "Development mode: signs in as the first allowed user.",
     "failed": "Telegram couldn't confirm that login. Try again.",
-    "widgetMissing": "The Telegram login button didn't load. Check that this domain is set for the bot in @BotFather (/setdomain)."
+    "widgetMissing": "The Telegram login button didn't load. Check that this domain is set for the bot in @BotFather (/setdomain).",
+    "email": "Email",
+    "password": "Password",
+    "signIn": "Sign in",
+    "or": "or with Telegram",
+    "bodyOwner": "Sign in with the email and password set on this server."
   },
   "energy": {
     "label": "{{level}} energy",
@@ -259,7 +264,16 @@
     "telegram": "Telegram",
     "fullscreen": "Full screen",
     "homeScreen": "Add Wisp to your home screen",
-    "homeScreenAdded": "On your home screen ✓"
+    "homeScreenAdded": "On your home screen ✓",
+    "devices": {
+      "title": "Devices",
+      "note": "Pair the desktop app or another browser. Each device keeps its own key; remove it here to sign it out.",
+      "add": "Add a device",
+      "codeNote": "Type this code on the new device within 10 minutes.",
+      "remove": "Remove",
+      "lastSeen": "Last seen {{date}}",
+      "never": "Not used yet"
+    }
   },
   "crash": {
     "body": "This screen hit a snag. Your data is safe.",

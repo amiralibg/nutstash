@@ -21,16 +21,19 @@ async function start() {
 
   const aiProvider = createAiProvider(aiConfig(env));
   const jobs = createJobQueue(boss);
-  const bot = createBot(env.TELEGRAM_BOT_TOKEN, {
-    db,
-    logger,
-    allowedTelegramIds: env.ALLOWED_TELEGRAM_IDS,
-    defaultTimezone: env.DEFAULT_TIMEZONE,
-    jobs,
-    ai: aiProvider,
-  });
+  // Telegram is optional: the bot and Telegram login run only with a token.
+  const bot = env.TELEGRAM_BOT_TOKEN
+    ? createBot(env.TELEGRAM_BOT_TOKEN, {
+        db,
+        logger,
+        allowedTelegramIds: env.ALLOWED_TELEGRAM_IDS,
+        defaultTimezone: env.DEFAULT_TIMEZONE,
+        jobs,
+        ai: aiProvider,
+      })
+    : null;
 
-  await bot.init(); // learns the bot's username for the Login Widget
+  await bot?.init(); // learns the bot's username for the Login Widget
   const ai = aiConfig(env);
   const canvas = new CanvasService(db, logger);
   // Nightly: fold every document's pending updates into its state.
@@ -40,17 +43,23 @@ async function start() {
     24 * 3600_000,
   );
   nightly.unref();
-  const webhook = env.TELEGRAM_MODE === "webhook";
+  const webhook = !!bot && env.TELEGRAM_MODE === "webhook";
   const app = createApp({
     ...(webhook &&
+      bot &&
       env.TELEGRAM_WEBHOOK_SECRET && {
         telegram: { bot, webhookSecret: env.TELEGRAM_WEBHOOK_SECRET },
       }),
     web: {
       db,
       logger,
-      botToken: env.TELEGRAM_BOT_TOKEN,
-      botUsername: bot.botInfo.username ?? "",
+      botToken: env.TELEGRAM_BOT_TOKEN ?? null,
+      botUsername: bot ? (bot.botInfo.username ?? "") : null,
+      owner:
+        env.OWNER_EMAIL && env.OWNER_PASSWORD_HASH
+          ? { email: env.OWNER_EMAIL, passwordHash: env.OWNER_PASSWORD_HASH }
+          : null,
+      blobsDir: env.BLOBS_DIR,
       allowedTelegramIds: env.ALLOWED_TELEGRAM_IDS,
       defaultTimezone: env.DEFAULT_TIMEZONE,
       sessionSecret: env.SESSION_SECRET,
@@ -72,11 +81,12 @@ async function start() {
     webhookSecret: env.TELEGRAM_WEBHOOK_SECRET,
     logger,
   };
-  await (webhook ? startWebhookMode(bot, setup) : startPollingMode(bot, setup));
+  if (bot) await (webhook ? startWebhookMode(bot, setup) : startPollingMode(bot, setup));
+  else logger.info("telegram off (no TELEGRAM_BOT_TOKEN)");
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, "shutting down");
-    if (!webhook) await bot.stop();
+    if (bot && !webhook) await bot.stop();
     server.close();
     canvas.close();
     await boss.stop({ graceful: false });
