@@ -3,10 +3,14 @@ import { ago, type Brief as BriefData, type BriefRow } from "@wisp/shared";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { keepBlock, letGo, snoozeLine, toggleLine } from "../actions.js";
+import { firstOpenTask, useAiBrief } from "../ai.js";
 import { now } from "../clock.js";
 import type { MemoryEntry, WispDoc } from "../doc.js";
 import { ui, useUi } from "../ui.js";
 import { pop } from "./effects.js";
+import { StartHere } from "./StartHere.js";
+import { useWisp } from "../context.js";
+import type { TextData } from "../types/text.js";
 
 const timeStr = (t: number, timeZone: string) => {
   const d = new Date(t);
@@ -81,6 +85,16 @@ export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) 
   const [memOpen, setMemOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [memSnap] = useState(() => stableMemory(wisp));
+  const { ai } = useWisp();
+  const aiBrief = useAiBrief();
+  const startFor = (itemId: string, lineId: string | null) => {
+    if (!ai.on) return null;
+    const it = editor.store.get<TextData>(itemId);
+    const id = lineId ?? (it?.type === "text" ? (firstOpenTask(it.data.lines)?.id ?? null) : null);
+    return id ? (
+      <StartHere editor={editor} itemId={itemId} lineId={id} timeZone={timeZone} />
+    ) : null;
+  };
   const memory = useSyncExternalStore((cb) => {
     wisp.memory.observe(cb);
     return () => wisp.memory.unobserve(cb);
@@ -134,6 +148,11 @@ export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) 
           {s}
         </div>
       ))}
+      {aiBrief?.says.map((s) => (
+        <div key={`ai:${s}`} className="say ai">
+          {s}
+        </div>
+      ))}
 
       <h3>{t("canvas.one.title")}</h3>
       {brief.oneThing ? (
@@ -178,6 +197,7 @@ export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) 
                   {t("canvas.brief.plus1h")}
                 </button>
               )}
+              {r.isTask && startFor(r.itemId, r.lineId)}
             </>,
             "now",
           )
@@ -202,10 +222,21 @@ export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) 
               <button type="button" onClick={() => letGo(editor, r.itemId)}>
                 {t("canvas.brief.letGo")}
               </button>
+              {startFor(r.itemId, null)}
             </>,
           )
         }
       />
+      {!!aiBrief?.patterns.length && (
+        <section>
+          <h3>{t("canvas.ai.noticed")}</h3>
+          {aiBrief.patterns.map((p) => (
+            <div key={p} className="say ai">
+              {p}
+            </div>
+          ))}
+        </section>
+      )}
       {brief.calm && <div className="calm">{t("canvas.brief.calm")}</div>}
 
       <h3 className="memh">

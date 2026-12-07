@@ -1,6 +1,7 @@
 import { now as clockNow } from "./clock.js";
 import type { Editor } from "@wisp/canvas-core";
 import { createContext, useContext, useSyncExternalStore } from "react";
+import type { AiFlags } from "./ai.js";
 import type { WispDoc } from "./doc.js";
 
 /** What item components need besides their item: the doc, the user's timezone, the clock. */
@@ -8,6 +9,8 @@ export interface WispContextValue {
   editor: Editor;
   wisp: WispDoc;
   timeZone: string;
+  /** What AI may do for this user. */
+  ai: AiFlags;
   /** Called after an item was edited in a way that should teach memory. */
   onRemember(facts: string[], from: DOMRect | null): void;
   /** Reward feedback for a ticked task at a screen point. */

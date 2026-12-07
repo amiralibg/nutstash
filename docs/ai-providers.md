@@ -12,7 +12,7 @@ AI is optional and off by default (`AI_PROVIDER=none`). Without it Wisp works th
 | Start here         | When you ask for a first step on a task                                                                    | fast       |
 | Fuzzy dates        | When an `@token` is neither one of the fixed forms nor something chrono-node can read                      | fast       |
 
-AI adds to the rule-based brief; it never replaces the Now, Later today and Going quiet lists, and it never changes your canvas on its own. A note or a first step only lands on the canvas when you accept it.
+AI adds to the rule-based brief; it never replaces the Now, Later today and Going quiet lists. Its notes sit beside items until you dismiss them, and a first step is written under a task only when you press **Start here**. The one change it makes by itself: a fuzzy `@token` gets a due time, and the words you typed stay as they were.
 
 Three switches, all must be on:
 

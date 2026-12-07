@@ -21,10 +21,12 @@
     "timezone": "Timezone",
     "detect": "Use this device's timezone ({{tz}})",
     "ai": "AI",
-    "aiToggle": "Use AI for my items",
+    "aiToggle": "Use AI for first steps and fuzzy dates",
+    "aiBrief": "AI brief: lines and notes from the model",
     "aiProvider": "Provider",
     "aiOff": "Off on this server",
-    "aiNote": "Only an item's text and your area and project names are sent. The provider is set by whoever runs this server.",
+    "aiNote": "First steps send the task and its block; fuzzy dates send the words after @. The AI brief sends your memory and the text of your blocks with their times. Never images or your name. The provider is set by whoever runs this server.",
+    "aiUsage": "Used today: {{used}} of {{cap}}",
     "data": "Your data",
     "export": "Export everything (JSON)",
     "signOut": "Sign out",
@@ -152,6 +154,12 @@
       "pillNow": "{{count}} now",
       "pillQuiet": "{{count}} going quiet",
       "allCalm": "all calm"
+    },
+    "ai": {
+      "startHere": "Start here",
+      "thinking": "…",
+      "noStep": "No idea, sorry",
+      "noticed": "Noticed"
     },
     "notes": {
       "justThis": "Just this. Everything else can wait.",

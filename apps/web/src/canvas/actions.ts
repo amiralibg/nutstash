@@ -90,3 +90,21 @@ export function letGo(editor: Editor, itemId: string): void {
     { duration: 550, easing: "ease-in" },
   ).onfinish = done;
 }
+
+/** Puts `→ step` right under a task line, one level deeper. */
+export function insertStep(
+  editor: Editor,
+  itemId: string,
+  lineId: string,
+  step: string,
+  timeZone: string,
+): void {
+  const ls = lines(editor, itemId);
+  const i = ls?.findIndex((l) => l.id === lineId) ?? -1;
+  if (!ls || i < 0) return;
+  const indent = "  ".repeat(parseLine(ls[i]!.text).indent + 1);
+  const texts = ls.map((l) => l.text);
+  texts.splice(i + 1, 0, `${indent}→ ${step.trim()}`);
+  const next = reconcileLines(ls, texts.join("\n"), { now: now(), timeZone, newId: newLineId });
+  save(editor, itemId, next);
+}

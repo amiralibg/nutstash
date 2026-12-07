@@ -11,6 +11,10 @@ import type { WispDoc } from "../doc.js";
 import { isLoop, loopName } from "../loops.js";
 import { ui, useUi } from "../ui.js";
 import { pop } from "./effects.js";
+import { StartHere } from "./StartHere.js";
+import { firstOpenTask, useAiBrief } from "../ai.js";
+import { useWisp } from "../context.js";
+import type { TextData } from "../types/text.js";
 
 interface Noted {
   id: string;
@@ -98,6 +102,21 @@ export function Notes({
   const { t } = useTranslation();
   const { blocks, territory } = useNoted(editor, wisp, timeZone);
   const spotlight = useUi("spotlight");
+  const { ai } = useWisp();
+  const aiBrief = useAiBrief();
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
+  const aiNotes = new Map<string, { key: string; text: string }[]>();
+  for (const n of aiBrief?.notes ?? []) {
+    const key = `${n.itemId}:${n.lineId ?? ""}:${n.text}`;
+    if (dismissed.has(key) || !editor.store.has(n.itemId)) continue;
+    aiNotes.set(n.itemId, [...(aiNotes.get(n.itemId) ?? []), { key, text: n.text }]);
+  }
+  const ids = [...new Set([...blocks.map((b) => b.id), ...aiNotes.keys()])];
+  const ruleNotes = new Map(blocks.map((b) => [b.id, b.notes]));
+  const firstTask = (id: string) => {
+    const it = editor.store.get<TextData>(id);
+    return it?.type === "text" ? firstOpenTask(it.data.lines) : null;
+  };
   const one = wisp.todaysOneThing(timeZone)?.itemId ?? null;
   const dot = <i className="dot" aria-hidden />;
   return (
@@ -113,44 +132,62 @@ export function Notes({
         </Beside>
       )}
       {!spotlight &&
-        blocks.map((b) => (
-          <Beside key={b.id} id={b.id}>
-            {b.notes.map((n) =>
-              n.kind === "due" ? (
-                <div key="due" className="whisper hot" role="note">
-                  {dot} {t("canvas.notes.dueNow")}
-                  {n.isTask && (
-                    <button
-                      type="button"
-                      onClick={(e) =>
-                        toggleLine(editor, b.id, n.lineId, timeZone) && pop(e.clientX, e.clientY)
-                      }
-                    >
-                      {t("canvas.brief.done")}
+        ids
+          .map((id) => ({ id, notes: ruleNotes.get(id) ?? [] }))
+          .map((b) => (
+            <Beside key={b.id} id={b.id}>
+              {b.notes.map((n) =>
+                n.kind === "due" ? (
+                  <div key="due" className="whisper hot" role="note">
+                    {dot} {t("canvas.notes.dueNow")}
+                    {n.isTask && (
+                      <button
+                        type="button"
+                        onClick={(e) =>
+                          toggleLine(editor, b.id, n.lineId, timeZone) && pop(e.clientX, e.clientY)
+                        }
+                      >
+                        {t("canvas.brief.done")}
+                      </button>
+                    )}
+                    <button type="button" onClick={() => snoozeLine(editor, b.id, n.lineId)}>
+                      {t("canvas.brief.plus1h")}
                     </button>
-                  )}
-                  <button type="button" onClick={() => snoozeLine(editor, b.id, n.lineId)}>
-                    {t("canvas.brief.plus1h")}
+                  </div>
+                ) : n.kind === "soon" ? (
+                  <div key="soon" className="whisper dim" role="note">
+                    {dot} {t("canvas.notes.inTime", { time: ago(n.inMs) })}
+                  </div>
+                ) : (
+                  <div key="quiet" className="whisper" role="note">
+                    {dot} {t("canvas.notes.quiet", { ago: ago(n.quietFor) })}
+                    <button type="button" onClick={() => keepBlock(editor, b.id)}>
+                      {t("canvas.brief.keep")}
+                    </button>
+                    <button type="button" onClick={() => letGo(editor, b.id)}>
+                      {t("canvas.brief.letGo")}
+                    </button>
+                    {ai.on && firstTask(b.id) && (
+                      <StartHere
+                        editor={editor}
+                        itemId={b.id}
+                        lineId={firstTask(b.id)!.id}
+                        timeZone={timeZone}
+                      />
+                    )}
+                  </div>
+                ),
+              )}
+              {aiNotes.get(b.id)?.map((n) => (
+                <div key={n.key} className="whisper ai" role="note">
+                  {dot} {n.text}
+                  <button type="button" onClick={() => setDismissed((d) => new Set([...d, n.key]))}>
+                    {t("canvas.notes.gotIt")}
                   </button>
                 </div>
-              ) : n.kind === "soon" ? (
-                <div key="soon" className="whisper dim" role="note">
-                  {dot} {t("canvas.notes.inTime", { time: ago(n.inMs) })}
-                </div>
-              ) : (
-                <div key="quiet" className="whisper" role="note">
-                  {dot} {t("canvas.notes.quiet", { ago: ago(n.quietFor) })}
-                  <button type="button" onClick={() => keepBlock(editor, b.id)}>
-                    {t("canvas.brief.keep")}
-                  </button>
-                  <button type="button" onClick={() => letGo(editor, b.id)}>
-                    {t("canvas.brief.letGo")}
-                  </button>
-                </div>
-              ),
-            )}
-          </Beside>
-        ))}
+              ))}
+            </Beside>
+          ))}
       {!spotlight && territory && (
         <Beside id={territory.loopId}>
           <div className="whisper" role="note">
