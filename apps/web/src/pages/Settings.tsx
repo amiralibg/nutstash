@@ -1,4 +1,4 @@
-import type { Me } from "@wisp/shared";
+import type { AiUsage, Me } from "@wisp/shared";
 // The subpath keeps zod and the triage code out of the web bundle.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
@@ -25,6 +25,17 @@ function Section({ title, children, note }: { title: string; children: ReactNode
       </div>
       {note && <p className="mx-1 mt-1.5 text-micro text-ink-3 text-pretty">{note}</p>}
     </section>
+  );
+}
+
+function AiUsageRow() {
+  const { t } = useTranslation();
+  const usage = useQuery({ queryKey: ["ai-usage"], queryFn: () => api<AiUsage>("/ai/usage") });
+  if (!usage.data) return null;
+  return (
+    <div className="flex min-h-13 items-center px-4 py-2 text-body text-ink-2">
+      {t("settings.aiUsage", usage.data)}
+    </div>
   );
 }
 
@@ -120,10 +131,22 @@ export function Settings() {
             className="size-5 accent-[var(--done)]"
           />
         </Field>
+        <Field label={t("settings.aiBrief")} htmlFor="ai-brief">
+          <input
+            id="ai-brief"
+            type="checkbox"
+            role="switch"
+            checked={me.aiBrief}
+            disabled={!me.aiProvider || !me.aiEnabled}
+            onChange={(e) => set({ aiBrief: e.target.checked })}
+            className="size-5 accent-[var(--done)]"
+          />
+        </Field>
         <div className="flex min-h-13 items-center justify-between gap-4 px-4 py-2">
           <span className="text-body">{t("settings.aiProvider")}</span>
           <span className="text-body text-ink-2">{me.aiProvider ?? t("settings.aiOff")}</span>
         </div>
+        {me.aiProvider && <AiUsageRow />}
       </Section>
 
       <Devices />

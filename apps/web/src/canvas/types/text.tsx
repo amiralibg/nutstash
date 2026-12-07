@@ -17,12 +17,14 @@ import {
 } from "@wisp/shared";
 import {
   Fragment,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { resolveFuzzyDate } from "../ai.js";
 import { useMinute, useWisp } from "../context.js";
 import { ui, useUi } from "../ui.js";
 
@@ -84,7 +86,8 @@ function Body({
   const due = line.due ?? tok.due;
   const hot = !!due && due <= now && !p.done && !(line.snoozeUntil && line.snoozeUntil > now);
   let chip: ReactNode;
-  if (tok.kind === "unknown") {
+  // An unread token stays dimmed with "?" until AI or a pick gives the line a due time.
+  if (tok.kind === "unknown" && !line.due) {
     chip = (
       <span className="at unknown">
         {tok.raw}
@@ -197,8 +200,17 @@ function TextEditor({ item }: { item: ItemSnapshot<TextData> }) {
 }
 
 const TextView: ItemComponent<TextData> = ({ item, lod }) => {
-  const { editor, timeZone, onTick } = useWisp();
+  const { editor, timeZone, onTick, ai } = useWisp();
   const editing = useUi("editingId") === item.id;
+  const lines0 = item.data.lines;
+  useEffect(() => {
+    if (!ai.on) return;
+    for (const line of lines0) {
+      if (line.due) continue;
+      const tok = findAtTime(parseLine(line.text).body, line.created, timeZone);
+      if (tok?.kind === "unknown") resolveFuzzyDate(editor, item.id, line, tok.raw);
+    }
+  }, [ai.on, lines0, editor, item.id, timeZone]);
   const now = useMinute();
   const [, force] = useState(0);
   if (editing) return <TextEditor item={item} />;

@@ -16,6 +16,7 @@ const me = {
   quietEnd: "08:00",
   dailyPicks: 3,
   aiEnabled: true,
+  aiBrief: false,
   aiProvider: null,
 };
 
@@ -168,4 +169,58 @@ test("the brief: due lines in Now with Done and +1h, quiet blocks with Keep", as
   // B folds the brief into a pill.
   await page.keyboard.press("b");
   await expect(page.locator(".brief.mini")).toBeVisible();
+});
+
+test("AI: fuzzy dates, brief lines and notes, start here", async ({ page }) => {
+  const briefs: { blocks: { id: string }[] }[] = [];
+  await page.route("https://telegram.org/**", (route) => route.fulfill({ body: "" }));
+  await page.route("**/api/me", (route) =>
+    route.fulfill({ json: { ...me, aiBrief: true, aiProvider: "fake · smart / fast" } }),
+  );
+  await page.route("**/api/ai/date", (route) =>
+    route.fulfill({ json: { at: Date.now() + 5 * 86_400_000 } }),
+  );
+  await page.route("**/api/ai/start-here", (route) =>
+    route.fulfill({ json: { step: "Open the bank's app" } }),
+  );
+  await page.route("**/api/ai/brief", (route) => {
+    const body = route.request().postDataJSON() as { blocks: { id: string }[] };
+    briefs.push(body);
+    const first = body.blocks[0];
+    route.fulfill({
+      json: {
+        brief: {
+          says: ["Mornings suit the bank."],
+          notes: first
+            ? [{ itemId: first.id, lineId: null, text: "These two belong together." }]
+            : [],
+          patterns: ["Calls keep moving."],
+          at: Date.now(),
+        },
+      },
+    });
+  });
+  await page.goto("/?dev");
+  await expect(page.getByRole("application", { name: "Your canvas" })).toBeVisible();
+  await page.getByRole("button", { name: "Got it" }).click();
+
+  // A token chrono-node can't read gets its time from AI; the words stay as typed.
+  await write(page, 400, 300, "[ ] call the bank @today\ndentist @after-the-holidays");
+  const block = page.locator(".cv-item .text").first();
+  await expect(block).toContainText("@after-the-holidays");
+  await expect(block.locator(".at.unknown")).toHaveCount(0);
+
+  // The brief shows AI lines and patterns next to the rule-based ones.
+  await expect(page.locator(".brief .say.ai").first()).toHaveText("Mornings suit the bank.");
+  await expect(page.locator(".brief")).toContainText("Calls keep moving.");
+
+  // Start here writes a step under the task that is due now (a day later, it's overdue).
+  await page.getByRole("button", { name: "Skip ahead a day" }).click();
+  await page.locator(".brief .row.now").getByRole("button", { name: "Start here" }).click();
+  await expect(block.locator(".step")).toHaveText(/Open the bank's app/);
+
+  // After a reload the brief sees the block and notes it.
+  await page.reload();
+  await expect(page.locator(".whisper.ai")).toContainText("These two belong together.");
+  expect(briefs.at(-1)!.blocks.length).toBeGreaterThan(0);
 });

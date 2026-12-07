@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { IndexeddbPersistence } from "y-indexeddb";
 import * as Y from "yjs";
 import { useMe } from "../lib/session.js";
+import { AI_OFF, useAiBriefLoader, type AiFlags } from "./ai.js";
 import { idbBlobStore } from "./blobs.js";
 import { useBrief } from "./brief-data.js";
 import { setSkewDays, skewDays } from "./clock.js";
@@ -56,10 +57,27 @@ const readTheme = () => {
 export default function CanvasPage() {
   const me = useMe();
   if (!me.data) return null;
-  return <WispCanvas userId={me.data.id} timeZone={me.data.timezone} />;
+  const on = !!me.data.aiProvider && me.data.aiEnabled;
+  return (
+    <WispCanvas
+      userId={me.data.id}
+      timeZone={me.data.timezone}
+      ai={on ? { on, brief: me.data.aiBrief } : AI_OFF}
+    />
+  );
 }
 
-function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) {
+function WispCanvas({
+  userId,
+  timeZone,
+  ai: aiProp,
+}: {
+  userId: number;
+  timeZone: string;
+  ai: AiFlags;
+}) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the two switches
+  const ai = useMemo(() => aiProp, [aiProp.on, aiProp.brief]);
   const { t } = useTranslation();
   const [doc] = useState(() => new Y.Doc());
   const wisp = useMemo(() => new WispDoc(doc), [doc]);
@@ -335,6 +353,7 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
       editor,
       wisp,
       timeZone,
+      ai,
       onRemember: (facts, from) => {
         for (const f of facts) {
           wisp.remember(f);
@@ -347,8 +366,9 @@ function WispCanvas({ userId, timeZone }: { userId: number; timeZone: string }) 
       },
       onTick: (x, y) => pop(x, y),
     }),
-    [editor, wisp, timeZone],
+    [editor, wisp, timeZone, ai],
   );
+  useAiBriefLoader(ai, editor, wisp, timeZone, synced);
 
   const doImport = async () => {
     setImporting(true);
