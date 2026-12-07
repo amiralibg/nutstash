@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { createAiProvider } from "@wisp/ai";
 import { createDb } from "@wisp/db";
+import { AiService } from "./ai/service.js";
 import { createApp } from "./app.js";
 import { migrateAllUsers } from "./canvas/migrate-legacy.js";
 import { CanvasService } from "./canvas/service.js";
@@ -23,6 +24,7 @@ async function start() {
   const aiProvider = createAiProvider(aiConfig(env));
   const jobs = createJobQueue(boss);
   const canvas = new CanvasService(db, logger);
+  const aiService = new AiService(db, aiProvider, env.AI_DAILY_CAP, logger);
   // Telegram is optional: the bot and Telegram login run only with a token.
   const bot = env.TELEGRAM_BOT_TOKEN
     ? createBot(env.TELEGRAM_BOT_TOKEN, {
@@ -39,11 +41,13 @@ async function start() {
     : null;
 
   await bot?.init(); // learns the bot's username for the Login Widget
-  const ai = aiConfig(env);
   // Nightly: fold every document's pending updates into its state.
   const nightly = setInterval(
     () =>
-      void canvas.compactAll().catch((err) => logger.error({ err }, "nightly compaction failed")),
+      void Promise.all([
+        canvas.compactAll().catch((err) => logger.error({ err }, "nightly compaction failed")),
+        aiService.purge().catch((err) => logger.error({ err }, "AI cache purge failed")),
+      ]),
     24 * 3600_000,
   );
   nightly.unref();
@@ -69,8 +73,9 @@ async function start() {
       sessionSecret: env.SESSION_SECRET,
       secureCookies: env.NODE_ENV === "production",
       devLogin: env.NODE_ENV === "development",
-      aiProvider: ai.provider === "none" ? null : `${ai.provider} · ${ai.model}`,
+      aiProvider: aiProvider?.label ?? null,
       ai: aiProvider,
+      aiService,
       jobs,
       canvas,
     },

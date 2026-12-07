@@ -2,6 +2,8 @@ import { createHash, createHmac } from "node:crypto";
 import { createDb } from "@wisp/db";
 import pino from "pino";
 import { inject } from "vitest";
+import type { AiProvider } from "@wisp/ai";
+import { AiService } from "../src/ai/service.js";
 import { createApp } from "../src/app.js";
 import { CanvasService } from "../src/canvas/service.js";
 
@@ -15,10 +17,14 @@ export function createTestApi(
     canvas?: boolean;
     owner?: { email: string; passwordHash: string };
     blobsDir?: string;
+    ai?: AiProvider;
+    aiCap?: number;
   } = {},
 ) {
   const { db, pool } = createDb(inject("databaseUrl"));
   const canvas = opts.canvas ? new CanvasService(db, pino({ level: "silent" })) : undefined;
+  const logger = pino({ level: "silent" });
+  const aiService = new AiService(db, opts.ai, opts.aiCap ?? 200, logger, () => now);
   const app = createApp({
     web: {
       db,
@@ -30,7 +36,9 @@ export function createTestApi(
       sessionSecret: "x".repeat(32),
       secureCookies: false,
       devLogin: false,
-      aiProvider: null,
+      aiProvider: opts.ai?.label ?? null,
+      ai: opts.ai,
+      aiService,
       now: () => now,
       canvas,
       owner: opts.owner ?? null,

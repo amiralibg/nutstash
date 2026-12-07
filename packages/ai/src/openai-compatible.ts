@@ -1,13 +1,5 @@
 import { z } from "zod";
-import { SPLIT_SYSTEM, splitUserMessage, TRIAGE_SYSTEM, triageUserMessage } from "./prompt.js";
-import {
-  AiError,
-  splitSuggestionSchema,
-  triageSuggestionSchema,
-  type AiProvider,
-  type SplitInput,
-  type TriageInput,
-} from "./types.js";
+import { AiError, type AiBackend, type StructuredRequest } from "./types.js";
 
 const completionSchema = z.object({
   choices: z.array(z.object({ message: z.object({ content: z.string().nullable() }) })).min(1),
@@ -17,42 +9,19 @@ const completionSchema = z.object({
  * Any server that speaks the OpenAI chat-completions format: OpenAI, OpenRouter,
  * Groq, a local Ollama or LM Studio. Uses JSON-schema output where supported.
  */
-export class OpenAiCompatibleProvider implements AiProvider {
+export class OpenAiCompatibleBackend implements AiBackend {
   readonly name = "openai-compatible";
 
   constructor(
     private readonly baseUrl: string,
     private readonly apiKey: string | undefined,
-    readonly model: string,
   ) {}
 
-  triage(input: TriageInput, signal?: AbortSignal) {
-    return this.structured(
-      "triage",
-      TRIAGE_SYSTEM,
-      triageUserMessage(input),
-      triageSuggestionSchema,
-      signal,
-    );
-  }
-
-  split(input: SplitInput, signal?: AbortSignal) {
-    return this.structured(
-      "split",
-      SPLIT_SYSTEM,
-      splitUserMessage(input),
-      splitSuggestionSchema,
-      signal,
-    );
-  }
-
-  private async structured<S extends z.ZodType>(
-    name: string,
-    system: string,
-    user: string,
-    schema: S,
+  async structured<S extends z.ZodType>(
+    req: StructuredRequest<S>,
     signal?: AbortSignal,
   ): Promise<z.infer<S>> {
+    const { name, system, user, schema } = req;
     const res = await fetch(`${this.baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: {
@@ -60,7 +29,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
         ...(this.apiKey && { authorization: `Bearer ${this.apiKey}` }),
       },
       body: JSON.stringify({
-        model: this.model,
+        model: req.model,
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },

@@ -43,14 +43,18 @@ describe("api env", () => {
   it("defaults to no AI and validates provider settings", () => {
     expect(aiConfig(loadEnv(base))).toEqual({ provider: "none" });
     expect(() => loadEnv({ ...base, AI_PROVIDER: "anthropic" })).toThrow(/ANTHROPIC_API_KEY/);
-    expect(() => loadEnv({ ...base, AI_PROVIDER: "openai" })).toThrow(/AI_MODEL/);
+    expect(() => loadEnv({ ...base, AI_PROVIDER: "openai" })).toThrow(/AI_MODEL_SMART/);
     expect(
       aiConfig(loadEnv({ ...base, AI_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "k" })),
     ).toEqual({
       provider: "anthropic",
       apiKey: "k",
-      model: "claude-haiku-5-5",
+      models: { smart: "claude-sonnet-5-5", fast: "claude-haiku-5-5" },
     });
+    expect(
+      aiConfig(loadEnv({ ...base, AI_PROVIDER: "openai", AI_MODEL_SMART: "qwen3:14b" })),
+    ).toMatchObject({ models: { smart: "qwen3:14b", fast: "qwen3:14b" } });
+    expect(loadEnv(base).AI_DAILY_CAP).toBe(200);
   });
 
   it("runs without Telegram when the owner can sign in by email", () => {

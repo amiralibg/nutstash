@@ -1,46 +1,71 @@
 # AI providers
 
-AI is optional and off by default (`AI_PROVIDER=none`). Without it, capture hints, keyword rules and the classifier that learns from your corrections do the sorting, and "Too big" asks you for the steps.
+AI is optional and off by default (`AI_PROVIDER=none`). Without it Wisp works the same: the brief, the notes beside items and the `@time` chips all come from plain rules.
 
 ## What AI does
 
-| Feature           | When                                                        | Model call                                                                  |
-| ----------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Triage            | In the background after each capture, if the user has AI on | Area, project, a short title, a first step, an estimate, energy, a due date |
-| Split suggestions | When you press "Too big"                                    | 3 to 5 small steps                                                          |
+| Feature            | When                                                                                                       | Model slot |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- | ---------- |
+| AI brief           | When you open the canvas, at most every 30 minutes, if you turned **AI brief** on in Settings              | smart      |
+| Notes beside items | Part of the AI brief: up to four short notes next to specific lines ("Moved 3 times. Smaller first step?") | smart      |
+| Patterns           | Part of the AI brief: up to two things it notices across the canvas                                        | smart      |
+| Start here         | When you ask for a first step on a task                                                                    | fast       |
+| Fuzzy dates        | When an `@token` is neither one of the fixed forms nor something chrono-node can read                      | fast       |
 
-AI never picks your next task. The `/now` scoring is plain code.
+AI adds to the rule-based brief; it never replaces the Now, Later today and Going quiet lists, and it never changes your canvas on its own. A note or a first step only lands on the canvas when you accept it.
 
-AI only fills gaps. If you typed `#life ~10m` or tapped an area yourself, AI does not change it. The title you wrote stays; the AI's rewrite is stored as a suggestion.
+Three switches, all must be on:
+
+1. The server has a provider (`AI_PROVIDER`).
+2. **AI** is on for you in Settings (on by default once the server has a provider). Covers start here and fuzzy dates.
+3. **AI brief** is on for you in Settings (off by default). Covers the brief, notes and patterns.
+
+Each user gets at most `AI_DAILY_CAP` model calls per UTC day (200 by default). Past the cap, everything falls back to the rules until the next day.
 
 ## Exactly what is sent
 
-For triage:
+**For the AI brief**, the canvas summary below. Item and line ids are replaced by short refs (`b1`, `b1.2`) and mapped back on the server.
 
 ```text
-Now: 2026-12-04 (Friday) 10:00, timezone Europe/Berlin
-Areas: Inbox, Work, Life, Health, Admin
-Projects: billing (Work), Travel (Life)
+Now: 2026-12-07 (Monday) 09:30, timezone Europe/Berlin
+Today's one thing: none
 
-Captured text:
-renew passport before the trip
+Memory:
+- I'm sharp before noon
+- remind me about water
+
+Canvas:
+[b1] in "Admin", untouched 2 d
+  b1.1: [ ] call the bank @3pm (due 2026-12-07 15:00, moved 3×)
+  b1.2: [x] pay rent
+[b2], untouched 9 d
+  b2.1: [ ] renew passport
 ```
 
-For a split: the task's title, and its first step if you wrote one.
+That is: your memory lines, and for each text block its loop name, how many days since you last touched it, and its lines with their due time and how often you postponed them. At most the 120 most recently touched blocks, 40 lines each, 300 characters a line.
 
-Never sent: other items, project notes, your name, your Telegram ID, your chat history.
+**For start here**: the task line and the other lines of its block.
 
-Each user can turn AI off in Settings, and the server owner can turn it off for everyone with `AI_PROVIDER=none`.
+**For a fuzzy date**: the text after `@`, the current local date and time, and your timezone.
+
+**Never sent**: images, voice notes, link previews, your name, your email, your Telegram ID, the Let go archive, other users' data.
+
+All calls are made by the server. The browser and the desktop app never talk to a model provider.
+
+## Caching
+
+Answers are kept in the `ai_cache` table: the latest brief (reused for 30 minutes), start-here steps and parsed dates (7 days, keyed by a hash of the input). The nightly job removes expired rows. Usage counts are in `ai_usage`.
 
 ## Anthropic (Claude)
 
 ```env
 AI_PROVIDER=anthropic
 ANTHROPIC_API_KEY=sk-ant-...
-# AI_MODEL=claude-haiku-5-5   (default; cheap and fast for classification)
+# AI_MODEL_SMART=claude-sonnet-5-5   (default)
+# AI_MODEL_FAST=claude-haiku-5-5     (default)
 ```
 
-Calls use structured outputs, so replies always match the expected shape, at low effort. The system prompt is cached.
+Calls use structured outputs, so replies always match the expected shape. The brief runs at medium effort, the small lookups at low effort. System prompts are cached.
 
 ## OpenAI-compatible (OpenAI, OpenRouter, Groq, Ollama, LM Studio)
 
@@ -48,19 +73,23 @@ Calls use structured outputs, so replies always match the expected shape, at low
 AI_PROVIDER=openai
 OPENAI_BASE_URL=https://api.openai.com/v1
 OPENAI_API_KEY=sk-...
-AI_MODEL=gpt-5-mini
+AI_MODEL_SMART=gpt-5
+AI_MODEL_FAST=gpt-5-mini
 ```
 
-A local Ollama on the same Docker network:
+`AI_MODEL_SMART` is required; `AI_MODEL_FAST` falls back to it. A local Ollama on the same Docker network:
 
 ```env
 AI_PROVIDER=openai
 OPENAI_BASE_URL=http://ollama:11434/v1
-AI_MODEL=qwen3:8b
+AI_MODEL_SMART=qwen3:14b
+AI_MODEL_FAST=qwen3:4b
 ```
 
-The app asks for a JSON schema response. Small local models sometimes wrap JSON in a code fence; that is handled. A reply that doesn't match the schema is dropped and the item keeps its rule-based guess.
+The app asks for a JSON-schema response. Small local models sometimes wrap JSON in a code fence; that is handled. A reply that doesn't match the schema is dropped.
+
+`AI_MODEL` from v0.1 still works: it fills both slots when they aren't set.
 
 ## Failures
 
-A failed triage retries three times with backoff, then gives up quietly. The item is already saved and sorted by rules, so nothing is lost.
+A failed call is logged and counts against the cap. The canvas shows the rule-based brief, the task keeps no suggested step, and a fuzzy `@token` keeps its "?" chip so you can pick a time by hand.

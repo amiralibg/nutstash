@@ -55,7 +55,9 @@ export const meSchema = z.object({
   quietEnd: z.string(),
   dailyPicks: z.number(),
   aiEnabled: z.boolean(),
-  /** e.g. "anthropic · claude-haiku-5-5", or null when the server has AI off. */
+  /** The AI brief (lines and notes from the smart model). Off by default. */
+  aiBrief: z.boolean(),
+  /** e.g. "anthropic · claude-sonnet-5-5 / claude-haiku-5-5", or null when the server has AI off. */
   aiProvider: z.string().nullable(),
 });
 export type Me = z.infer<typeof meSchema>;
@@ -149,6 +151,77 @@ export const settingsInputSchema = z
     quietEnd: hhmm,
     dailyPicks: z.number().int().min(1).max(MAX_DAILY_PICKS),
     aiEnabled: z.boolean(),
+    aiBrief: z.boolean(),
   })
   .partial();
 export type SettingsInput = z.infer<typeof settingsInputSchema>;
+
+// ---- AI ----
+
+/** The blocks the canvas already builds for the rule-based brief, sent for the AI brief. */
+export const aiBriefRequestSchema = z.object({
+  blocks: z
+    .array(
+      z.object({
+        id: z.string().max(64),
+        loop: z.string().max(200).nullable(),
+        touched: z.number(),
+        lines: z
+          .array(
+            z.object({
+              id: z.string().max(64),
+              text: z.string().max(4000),
+              due: z.number().nullable().optional(),
+              postpones: z.number().int().min(0).optional(),
+            }),
+          )
+          .max(500),
+      }),
+    )
+    .max(2000),
+  memory: z.array(z.string().max(1000)).max(200),
+  oneThing: z.string().max(1000).nullable(),
+  /** Skip the 30-minute reuse window (still counts against the daily cap). */
+  force: z.boolean().optional(),
+});
+export type AiBriefRequest = z.infer<typeof aiBriefRequestSchema>;
+
+export const aiBriefSchema = z.object({
+  says: z.array(z.string()),
+  notes: z.array(z.object({ itemId: z.string(), lineId: z.string().nullable(), text: z.string() })),
+  patterns: z.array(z.string()),
+  /** When it was generated. */
+  at: z.number(),
+});
+export type AiBrief = z.infer<typeof aiBriefSchema>;
+
+/** Why there is no AI answer: AI is off on the server or for the user, the cap is hit, or it failed. */
+export const aiUnavailableSchema = z.enum(["unavailable", "off", "cap", "error"]);
+export type AiUnavailable = z.infer<typeof aiUnavailableSchema>;
+
+export const aiBriefResponseSchema = z.object({
+  brief: aiBriefSchema.nullable(),
+  reason: aiUnavailableSchema.optional(),
+});
+export type AiBriefResponse = z.infer<typeof aiBriefResponseSchema>;
+
+export const aiStartHereRequestSchema = z.object({
+  task: z.string().trim().min(1).max(1000),
+  context: z.array(z.string().max(1000)).max(20).default([]),
+});
+export const aiStartHereResponseSchema = z.object({
+  step: z.string().nullable(),
+  reason: aiUnavailableSchema.optional(),
+});
+export type AiStartHereResponse = z.infer<typeof aiStartHereResponseSchema>;
+
+export const aiDateRequestSchema = z.object({ text: z.string().trim().min(1).max(200) });
+export const aiDateResponseSchema = z.object({
+  /** The instant, or null when the text holds no date. */
+  at: z.number().nullable(),
+  reason: aiUnavailableSchema.optional(),
+});
+export type AiDateResponse = z.infer<typeof aiDateResponseSchema>;
+
+export const aiUsageSchema = z.object({ used: z.number(), cap: z.number() });
+export type AiUsage = z.infer<typeof aiUsageSchema>;

@@ -15,6 +15,7 @@ export function toMe(user: User, deps: WebDeps): Me {
     quietEnd: user.quietEnd.slice(0, 5),
     dailyPicks: user.dailyPicks,
     aiEnabled: user.aiEnabled,
+    aiBrief: user.aiBrief,
     aiProvider: deps.aiProvider,
   };
 }
