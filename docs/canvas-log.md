@@ -81,7 +81,7 @@ Frame times are capped by vsync, so p95 near 16.7 ms means no dropped frames at 
 
 **Deploy:** tag `v0.2.0-alpha.1` publishes `wisp-api:next` and `wisp-web:next`. With `WISP_VERSION=next` in Dokploy, `/canvas` is live next to the old pages. The data stays in the browser (IndexedDB) until Phase 4 adds sync.
 
-**Not yet:** snapping, alignment guides and keyboard navigation between items (a later slice); the brief and notes beside items (Phase 3); the phone layout beyond the compact toolbar (Phase 3, with the brief as a bottom sheet).
+**Not yet:** snapping, alignment guides and keyboard navigation between items (done later, see "Phase 2 follow-up" below); the brief and notes beside items (Phase 3); the phone layout beyond the compact toolbar (Phase 3, with the brief as a bottom sheet).
 
 **Open questions:** none blocking.
 
@@ -120,5 +120,66 @@ Frame times are capped by vsync, so p95 near 16.7 ms means no dropped frames at 
 **Deploy:** `v0.2.0` publishes `:latest`. Back up first; the migration is additive.
 
 **Manual for the owner:** after upgrading, add `OWNER_EMAIL` and `OWNER_PASSWORD_HASH` to Dokploy's environment if you want email sign-in; mount nothing by hand (Compose declares the blobs volume).
+
+**Open questions:** none blocking.
+
+## Phase 2 follow-up: snapping, guides, keyboard navigation
+
+**Done** (PR #40):
+
+- Moving items snaps their left, centre and right edges (and top, middle, bottom) to items around the viewport, 6 screen pixels by default, with 1px alignment guides in the screen-space overlay. Hold ⌘/Ctrl to skip. Ink strokes aren't snap targets, so a loop doesn't pull text around. `editor.snapping` (`setEnabled`, `threshold`, `targets`), `createEditor({ snapping })`, and the pure `snapMove`.
+- `editor.commands.selectInDirection(dir)`: Alt+arrows, or plain arrows with nothing selected, move the selection to the nearest item that way, pan to it when it's off screen, focus it and announce it.
+- The Tips panel's stale "Old pages" link now opens Settings, which the canvas had no way to reach.
+
+**Benchmarks** (same harness as Phase 1, M4 Air, production build): pan/zoom p95 16.8 ms, main thread 0.61 ms/frame; zoom across every LOD p95 16.7 ms; drag 0.65 ms scripting per frame (unchanged with snapping in the path); open 7,000 items median 85 ms. core + react 25.2 KB gzipped of 40.
+
+**Demo:** in the playground or on the canvas, drag a block near another: it lines up and guides appear. Select one and press Alt+→.
+
+**Not done:** snapping while resizing.
+
+## Phase 5: AI brain
+
+**Done** (PRs #41, #42 and the voice slice):
+
+- `packages/ai` has two model slots behind one structured-output call per provider: `AI_MODEL_SMART` (default `claude-sonnet-5-5`) for the brief, `AI_MODEL_FAST` (default `claude-haiku-5-5`) for "start here" and fuzzy dates. `AI_MODEL` from v0.1 fills both when they aren't set. The v0.1 triage and split prompts are gone.
+- **AI brief**, a per-user switch in Settings, off by default. The canvas sends the blocks it already builds for the rule-based brief; the server turns them into the summary in `docs/ai-providers.md` (ids swapped for short refs), calls the smart model, and answers with up to three lines, four notes beside items and two patterns. Reused for 30 minutes. Lines show under the rule lines with a hollow ✧, patterns under "Noticed", notes in the margin with Got it.
+- **Start here** on Now rows and quiet notes: the fast model's first step lands as `→ step` under the task.
+- **Fuzzy dates**: an `@token` that isn't a fixed form and that chrono-node can't read gets its due time from the fast model; the words stay as typed. Without AI it keeps its "?" chip.
+- `ai_cache` (brief, steps, dates; purged after 7 days) and `ai_usage` with a cap of `AI_DAILY_CAP` calls per user per UTC day (200). Every answer can be null with a reason (`unavailable`, `off`, `cap`, `error`); the canvas keeps its rules in each case.
+- **Voice notes**: with `WHISPER_MODEL` set, a voice note to the bot is transcribed (any OpenAI-compatible `/audio/transcriptions`) and captured as text, so `@3pm` and `remember:` work. It counts against the daily cap. Without it, or when it fails, the note stays a playable voice item.
+- `docs/ai-providers.md` rewritten: what each call sends, an example payload, what is never sent, caching, the cap, voice.
+
+**Demo:** set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`, turn on Settings → AI brief, open the canvas. Write `[ ] dentist @after-the-holidays`: the chip loses its "?". In the brief, press Start here on something due.
+
+**Decision made while building:** the brief's input comes from the browser, not the server snapshot, because loop names need the ink geometry the snapshot doesn't keep. The server still owns the payload: it rebuilds it from those blocks and caps it (120 blocks, 40 lines, 300 characters).
+
+**Open questions:** none blocking.
+
+## Phase 6: quick capture
+
+**Done** (share target PR, desktop PR):
+
+- **Share target.** The PWA manifest declares one for text, links and images. A small service worker (`apps/web/public/sw.js`) catches the POST, keeps the share in Cache Storage and opens the canvas, which sends it to the new `POST /api/capture`: the bot's capture path (Inbox loop, newest on top, bursts per source, `@time` tasks, `remember:`, link cards). Images are resized on the phone and uploaded as blobs first.
+- **Desktop app** (`apps/desktop`, Tauri v2): bundles the web build. First run asks for the server and a pairing code; the device token goes to the OS keychain. ⌃⌥Space (Ctrl+Alt+Space) opens a capture window that posts to `/api/capture` and queues offline. Closing keeps Wisp in the menu bar / tray, which shows the one thing and the Now count. Open at login is offered once, after the first capture. Title bar as plan section 3 describes: a transparent drag strip (52px under the native traffic lights on macOS with Marky's empty unified toolbar, 48px elsewhere) showing the one thing; small glass window controls on Windows and Linux. No window translucency.
+- The web app sends every request through `lib/server.ts` (origin plus bearer token); the API allows the Tauri origins through CORS. The canvas works offline from IndexedDB as before.
+- CI (`.github/workflows/desktop.yml`) builds unsigned bundles for macOS (both architectures), Windows and Linux on `v*` tags and attaches them to the release. `docs/desktop.md` covers install, first launch of unsigned builds, pairing and capture.
+
+**Verified locally:** `tauri build` produces a 4.1 MB `Wisp.app` on macOS; the binary starts and registers the hotkey without errors. Windows and Linux are built only in CI.
+
+**Demo:** phone: install the PWA, share a page to Wisp, it lands in the Inbox. Desktop: install from the release, pair with a code from Settings → Devices, press ⌃⌥Space anywhere, type, Enter.
+
+**Open questions:** the hotkey is changeable through `set_hotkey` but there is no settings screen for it yet.
+
+## Phase 7: notifications
+
+**Done** (notifications PR):
+
+- A worker job every minute sends due reminders (lines with a time, and timer ends) from the `reminders` table by web push and/or Telegram, as each user picks in Settings → Reminders. Due in the last 12 hours only; turning a channel on starts it fresh, so there's no backlog.
+- Quiet hours (Settings → Rhythm) hold reminders back until they end.
+- `notifications_sent` has one row per reminder and channel, written before sending: no reminder goes out twice on one channel. A failed send frees its row for the next minute; push endpoints that are gone (404/410) are removed.
+- Telegram reminders carry Done and +1h (they work from the worker, which has no bot: the buttons carry the sent row's id, checked against the person pressing). +1h snoozes the line; `reminders` now uses the snooze end as the due time, so the reminder comes back an hour later.
+- Web push via VAPID (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, optional `VAPID_SUBJECT`). The service worker shows the notification; a click opens the canvas on that item (`/?item=…`).
+
+**Demo:** set the VAPID keys, open Settings → Reminders, turn on "On this device" and/or Telegram. Write `[ ] stretch @` plus a time two minutes ahead and wait.
 
 **Open questions:** none blocking.
