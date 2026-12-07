@@ -5,11 +5,13 @@
 use std::{fs, path::PathBuf, sync::Mutex};
 
 use serde::{Deserialize, Serialize};
+#[cfg(target_os = "macos")]
+use tauri::RunEvent;
 use tauri::{
     image::Image,
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, RunEvent, Runtime, WindowEvent, Wry,
+    AppHandle, Emitter, Manager, Runtime, WindowEvent, Wry,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
@@ -430,10 +432,11 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building Wisp");
 
-    app.run(|app, event| {
-        // macOS: clicking the Dock icon brings the hidden window back.
-        if let RunEvent::Reopen { .. } = event {
-            show_main(app);
+    app.run(|_app, _event| {
+        // macOS: clicking the Dock icon brings the hidden window back. (Reopen is macOS-only.)
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Reopen { .. } = _event {
+            show_main(_app);
         }
     });
 }
