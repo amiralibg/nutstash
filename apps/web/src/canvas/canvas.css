@@ -538,7 +538,7 @@
 
 .onething {
   position: fixed;
-  top: max(16px, env(safe-area-inset-top));
+  top: calc(max(16px, env(safe-area-inset-top)) + var(--wisp-chrome, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
@@ -707,7 +707,7 @@
 /* ---- brief ---- */
 .brief {
   position: fixed;
-  top: max(16px, env(safe-area-inset-top));
+  top: calc(max(16px, env(safe-area-inset-top)) + var(--wisp-chrome, 0px));
   left: 16px;
   width: 340px;
   max-width: calc(100vw - 32px);

@@ -1,0 +1,38 @@
+[package]
+name = "wisp-desktop"
+version = "0.2.0"
+description = "Wisp on the desktop: the canvas, quick capture and the menu bar"
+license = "MIT"
+edition = "2021"
+rust-version = "1.80"
+
+[lib]
+name = "wisp_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The device token lives in the OS keychain: Keychain on macOS, Credential Manager on
+# Windows, the Secret Service (GNOME Keyring, KWallet) on Linux.
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# An empty unified toolbar on the main window, so AppKit lays out the traffic lights in a
+# 52px row (see install_title_toolbar). Both crates are already in the tree through Tauri.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSToolbar", "NSWindow", "NSResponder"] }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

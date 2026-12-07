@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { webhookCallback, type Bot } from "grammy";
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 import type { BotContext } from "./bot/context.js";
 import { aiRoutes } from "./http/ai.js";
@@ -19,6 +20,16 @@ type AppOptions = {
   /** The web panel / Mini App API. */
   web?: WebDeps;
 };
+
+/**
+ * Origins of the desktop app's webview (macOS/Linux, then Windows). It sends a device token,
+ * never cookies, so CORS here needs no credentials.
+ */
+export const DESKTOP_ORIGINS = [
+  "tauri://localhost",
+  "http://tauri.localhost",
+  "https://tauri.localhost",
+];
 
 const sameSecret = (a: string, b: string) => {
   const x = Buffer.from(a);
@@ -48,6 +59,16 @@ export function createApp(options: AppOptions = {}) {
   if (options.web) {
     const deps = options.web;
     const api = new Hono<AppEnv>();
+    // First, so preflights are answered before any route asks for a session.
+    api.use(
+      cors({
+        origin: (origin) => (DESKTOP_ORIGINS.includes(origin) ? origin : null),
+        allowHeaders: ["authorization", "content-type", "x-client-id"],
+        allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+        exposeHeaders: ["content-disposition"],
+        maxAge: 600,
+      }),
+    );
     api.use(secureHeaders());
     api.use(async (c, next) => {
       c.set("deps", deps);

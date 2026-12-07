@@ -1,0 +1,123 @@
+/* Desktop shell only (html[data-desktop]). Colours come from the canvas tokens. */
+
+:root[data-desktop] {
+  --wisp-chrome: 48px;
+}
+:root[data-desktop][data-platform="macos"] {
+  --wisp-chrome: 52px;
+}
+
+.desk-strip {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: var(--wisp-chrome);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Clear of the traffic lights on macOS (80px), of the controls elsewhere. */
+  padding: 0 128px 0 80px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.desk-label {
+  max-width: 46ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--w-soft, #8a8a93);
+  pointer-events: none;
+}
+.desk-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 4px;
+}
+.desk-controls button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--w-soft, #8a8a93);
+  background: var(--w-glass, rgb(20 20 24 / 0.55));
+  backdrop-filter: blur(34px) saturate(180%);
+  -webkit-backdrop-filter: blur(34px) saturate(180%);
+  border: 1px solid var(--w-edge, rgb(255 255 255 / 0.08));
+  transition:
+    color 0.14s,
+    background-color 0.14s;
+}
+.desk-controls button:hover {
+  color: var(--w-ink, #f2f2f5);
+}
+.desk-controls button.close:hover {
+  background: var(--w-hot, #ff9f43);
+  color: #000;
+}
+.desk-controls svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+/* The quick-capture window. */
+.capture {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 10px;
+  background: #0b0b0d;
+  color: #f2f2f5;
+  font-family: "Geist Variable", system-ui, sans-serif;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 14px;
+}
+.capture textarea {
+  flex: 1;
+  resize: none;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.capture textarea::placeholder {
+  color: #6b6b75;
+}
+.capture .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 12.5px;
+  color: #a3a3ad;
+}
+.capture .row .hint {
+  color: #6b6b75;
+}
+.capture button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: #f2f2f5;
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  font: inherit;
+}
+.capture button.primary {
+  background: #8d9aff;
+  border-color: #8d9aff;
+  color: #000;
+  font-weight: 600;
+}

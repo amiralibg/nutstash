@@ -1,4 +1,5 @@
 import type { BlobStore } from "@wisp/canvas-core";
+import { apiFetch } from "../lib/server.js";
 
 const DB = "wisp-blobs";
 const STORE = "blobs";
@@ -29,11 +30,10 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
 async function upload(key: string, blob: Blob): Promise<void> {
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const r = await fetch(`/api/blobs/${key}`, {
+      const r = await apiFetch(`/blobs/${key}`, {
         method: "PUT",
         body: blob,
         headers: { "content-type": blob.type || "image/webp" },
-        credentials: "same-origin",
       });
       if (r.ok || r.status === 409 || r.status === 415 || r.status === 413) return;
     } catch {
@@ -58,7 +58,7 @@ export const idbBlobStore: BlobStore = {
     const local = ((await tx("readonly", (s) => s.get(key))) as Blob | undefined) ?? null;
     if (local) return local;
     try {
-      const r = await fetch(`/api/blobs/${key}`, { credentials: "same-origin" });
+      const r = await apiFetch(`/blobs/${key}`);
       if (!r.ok) return null;
       const blob = await r.blob();
       await tx("readwrite", (s) => s.put(blob, key));

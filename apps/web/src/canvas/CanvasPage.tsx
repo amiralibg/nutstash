@@ -3,13 +3,19 @@ import "@fontsource-variable/geist";
 import "./canvas.css";
 import { localStorageCameraStore, type ItemSnapshot, type Point } from "@wisp/canvas-core";
 import { Canvas, useCanvasEditor } from "@wisp/canvas-react";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IndexeddbPersistence } from "y-indexeddb";
 import * as Y from "yjs";
 import { useMe } from "../lib/session.js";
+import { apiUrl, authHeaders } from "../lib/server.js";
 import { AI_OFF, useAiBriefLoader, type AiFlags } from "./ai.js";
 import { consumeShare, pendingShare } from "./share.js";
+import { isDesktop, setTrayStatus } from "../desktop/bridge.js";
+
+const DesktopChrome = lazy(() =>
+  import("../desktop/Chrome.js").then((m) => ({ default: m.DesktopChrome })),
+);
 import { idbBlobStore } from "./blobs.js";
 import { useBrief } from "./brief-data.js";
 import { setSkewDays, skewDays } from "./clock.js";
@@ -108,7 +114,7 @@ function WispCanvas({
     persistence: (d) => {
       // IndexedDB first (works offline), then the server in the background.
       const idb = new IndexeddbPersistence(`wisp:canvas:${userId}`, d);
-      const sync = new HttpSync(d);
+      const sync = new HttpSync(d, { base: apiUrl(""), headers: authHeaders });
       void idb.whenSynced.then(() => sync.start());
       return {
         whenSynced: idb.whenSynced,
@@ -371,6 +377,11 @@ function WispCanvas({
   );
   useAiBriefLoader(ai, editor, wisp, timeZone, synced);
 
+  // Desktop: the menu bar shows the one thing and how many things are due now.
+  const oneLabel = brief.oneThing?.label ?? null;
+  const nowCount = brief.now.length;
+  useEffect(() => setTrayStatus(oneLabel, nowCount), [oneLabel, nowCount]);
+
   // Opened by the share target: send what was shared to the Inbox, then fly there once the
   // server's change has synced back.
   useEffect(() => {
@@ -416,6 +427,11 @@ function WispCanvas({
   return (
     <WispContext.Provider value={ctx}>
       <main className="wisp" aria-busy={!synced}>
+        {isDesktop() && (
+          <Suspense fallback={null}>
+            <DesktopChrome label={brief.oneThing?.label ?? null} />
+          </Suspense>
+        )}
         <Canvas
           editor={editor}
           className="wisp-canvas"

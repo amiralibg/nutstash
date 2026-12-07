@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import pino from "pino";
-import { createDb, reminders, memoryEntries, canvasDocs, canvasUpdates } from "@wisp/db";
+import { createDb, reminders, memoryEntries, canvasDocs, canvasUpdates, users } from "@wisp/db";
 import { eq } from "drizzle-orm";
 import { inject } from "vitest";
 import { createTestApi } from "./api-harness.js";
@@ -10,6 +10,16 @@ import { CanvasService } from "../src/canvas/service.js";
 const ALLOWED = [8_500_001, 8_500_002];
 const t = createTestApi(ALLOWED, new Date(), { canvas: true });
 afterAll(() => t.close());
+
+/**
+ * Signs in and marks the user as already on the canvas, so migrate-legacy.test's
+ * migrateAllUsers (same database, running in parallel) never appends to these docs.
+ */
+async function signIn(tg: number): Promise<string> {
+  const cookie = await t.login(tg);
+  await t.db.update(users).set({ canvasMigratedAt: new Date() }).where(eq(users.telegramId, tg));
+  return cookie;
+}
 
 async function raw(cookie: string, method: string, path: string, body?: Uint8Array) {
   const res = await t.app.request(`/api${path}`, {
@@ -40,7 +50,7 @@ function textItem(doc: Y.Doc, id: string, text: string, due: number | null) {
 
 describe("canvas sync", () => {
   it("creates one canvas per user and round-trips updates between clients", async () => {
-    const cookie = await t.login(ALLOWED[0]!);
+    const cookie = await signIn(ALLOWED[0]!);
     const { id } = (await t.call(cookie, "GET", "/canvas")).body as { id: string };
     expect((await t.call(cookie, "GET", "/canvas")).body.id).toBe(id);
 
@@ -77,8 +87,8 @@ describe("canvas sync", () => {
   });
 
   it("rejects garbage and other users' canvases", async () => {
-    const mine = await t.login(ALLOWED[0]!);
-    const theirs = await t.login(ALLOWED[1]!);
+    const mine = await signIn(ALLOWED[0]!);
+    const theirs = await signIn(ALLOWED[1]!);
     const { id } = (await t.call(mine, "GET", "/canvas")).body as { id: string };
     expect(
       (await raw(mine, "POST", `/canvas/${id}/updates`, new Uint8Array([1, 2, 3, 250, 251])))
@@ -104,7 +114,7 @@ describe("CanvasService", () => {
   });
 
   it("compacts, derives reminders and memory, and broadcasts", async () => {
-    const cookie = await t.login(ALLOWED[1]!);
+    const cookie = await signIn(ALLOWED[1]!);
     const { id } = (await t.call(cookie, "GET", "/canvas")).body as { id: string };
     const [owner] = await db
       .select({ userId: canvasDocs.userId })

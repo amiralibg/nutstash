@@ -7,7 +7,7 @@ import { CanvasService } from "../src/canvas/service.js";
 import { createTestApi } from "./api-harness.js";
 import pino from "pino";
 
-const ALLOWED = [8_600_001, 8_600_002];
+const ALLOWED = [8_800_001, 8_800_002];
 const t = createTestApi(ALLOWED, new Date("2026-12-04T10:00:00Z"), { canvas: true });
 const svc = new CanvasService(t.db, pino({ level: "silent" }));
 afterAll(async () => {
@@ -72,5 +72,23 @@ describe("POST /api/capture", () => {
         .status,
     ).toBe(400);
     expect((await t.call("", "POST", "/capture", { kind: "text", text: "x" })).status).toBe(401);
+  });
+});
+
+describe("the desktop app's origin", () => {
+  it("gets CORS answers for its preflights and requests, other origins don't", async () => {
+    const pre = await t.app.request("/api/capture", {
+      method: "OPTIONS",
+      headers: {
+        origin: "tauri://localhost",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "authorization,content-type",
+      },
+    });
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get("access-control-allow-origin")).toBe("tauri://localhost");
+    expect(pre.headers.get("access-control-allow-headers")).toMatch(/authorization/);
+    const evil = await t.app.request("/api/me", { headers: { origin: "https://evil.example" } });
+    expect(evil.headers.get("access-control-allow-origin")).toBeNull();
   });
 });
