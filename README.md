@@ -79,6 +79,9 @@ Every setting is an environment variable, validated at startup. A bad or missing
 | `AI_MODEL_SMART`          | with openai        | `claude-sonnet-5-5` for anthropic | The AI brief, notes and patterns                                                |
 | `AI_MODEL_FAST`           | no                 | `claude-haiku-5-5` for anthropic  | "Start here" and fuzzy dates. Falls back to the smart model for `openai`        |
 | `AI_DAILY_CAP`            | no                 | `200`                             | Model calls per user per day                                                    |
+| `WHISPER_MODEL`           | no                 |                                   | Turns on voice transcription, e.g. `whisper-1`                                  |
+| `WHISPER_BASE_URL`        | no                 | `OPENAI_BASE_URL`                 | Any OpenAI-compatible `/audio/transcriptions` endpoint                          |
+| `WHISPER_API_KEY`         | no                 | `OPENAI_API_KEY`                  |                                                                                 |
 | `ANTHROPIC_API_KEY`       | with anthropic     |                                   |                                                                                 |
 | `OPENAI_BASE_URL`         | no                 | `https://api.openai.com/v1`       | e.g. `http://ollama:11434/v1`                                                   |
 | `OPENAI_API_KEY`          | no                 |                                   | Leave empty for a local Ollama                                                  |

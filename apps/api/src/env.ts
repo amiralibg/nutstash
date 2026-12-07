@@ -76,6 +76,12 @@ export const envSchema = z
     ANTHROPIC_API_KEY: z.string().optional(),
     OPENAI_BASE_URL: z.url().default("https://api.openai.com/v1"),
     OPENAI_API_KEY: z.string().optional(),
+    /** Turns on voice transcription, e.g. whisper-1. Off when unset. */
+    WHISPER_MODEL: z.string().optional(),
+    /** Defaults to OPENAI_BASE_URL. */
+    WHISPER_BASE_URL: z.url().optional(),
+    /** Defaults to OPENAI_API_KEY. */
+    WHISPER_API_KEY: z.string().optional(),
   })
   .transform((env) => ({
     ...env,
@@ -131,6 +137,18 @@ export type Env = z.infer<typeof envSchema>;
 
 export const loadEnv = (source: Record<string, string | undefined> = process.env): Env =>
   parseEnv(envSchema, source);
+
+/** Voice transcription settings, or null when WHISPER_MODEL is unset. */
+export function whisperConfig(
+  env: Env,
+): { baseUrl: string; apiKey: string | undefined; model: string } | null {
+  if (!env.WHISPER_MODEL) return null;
+  return {
+    baseUrl: env.WHISPER_BASE_URL ?? env.OPENAI_BASE_URL,
+    apiKey: env.WHISPER_API_KEY ?? env.OPENAI_API_KEY,
+    model: env.WHISPER_MODEL,
+  };
+}
 
 /** Default models on the Anthropic API. */
 export const DEFAULT_ANTHROPIC_MODELS = { smart: "claude-sonnet-5-5", fast: "claude-haiku-5-5" };

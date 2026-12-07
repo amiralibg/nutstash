@@ -48,9 +48,20 @@ That is: your memory lines, and for each text block its loop name, how many days
 
 **For a fuzzy date**: the text after `@`, the current local date and time, and your timezone.
 
-**Never sent**: images, voice notes, link previews, your name, your email, your Telegram ID, the Let go archive, other users' data.
+**Never sent** to the model provider: images, voice audio (that goes only to the transcription endpoint, if you set one), link previews, your name, your email, your Telegram ID, the Let go archive, other users' data.
 
 All calls are made by the server. The browser and the desktop app never talk to a model provider.
+
+## Voice notes
+
+With `WHISPER_MODEL` set, a voice note sent to the bot is transcribed and captured as text, so `@3pm`, `remember:` and task detection work as if you had typed it. The audio is sent to the transcription endpoint and not stored. Without it, or when transcription fails or the daily cap is reached, the note lands on the canvas as playable audio. Each transcription counts as one call against `AI_DAILY_CAP`. It works with any provider setting, including `AI_PROVIDER=none`.
+
+```env
+WHISPER_MODEL=whisper-1
+# WHISPER_BASE_URL defaults to OPENAI_BASE_URL, WHISPER_API_KEY to OPENAI_API_KEY.
+# A local faster-whisper or whisper.cpp server:
+# WHISPER_BASE_URL=http://whisper:8000/v1
+```
 
 ## Caching
 

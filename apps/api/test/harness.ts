@@ -1,4 +1,4 @@
-import type { AiProvider } from "@wisp/ai";
+import type { AiProvider, Transcriber } from "@wisp/ai";
 import { createDb } from "@wisp/db";
 import type { BotConfig } from "grammy";
 import type { Update } from "grammy/types";
@@ -38,6 +38,8 @@ export function createTestBot(
     jobs?: JobQueue;
     ai?: AiProvider;
     canvas?: boolean;
+    transcriber?: Transcriber;
+    blobsDir?: string;
   } = {},
 ) {
   const { db, pool } = createDb(inject("databaseUrl"));
@@ -54,6 +56,8 @@ export function createTestBot(
       ...(options.jobs && { jobs: options.jobs }),
       ...(options.ai && { ai: options.ai }),
       ...(canvas && { canvas, publicUrl: "https://wisp.example.com" }),
+      ...(options.transcriber && { transcriber: options.transcriber }),
+      ...(options.blobsDir && { blobsDir: options.blobsDir }),
     },
     { botInfo: BOT_INFO },
   );
@@ -63,7 +67,9 @@ export function createTestBot(
     const result =
       method === "sendMessage"
         ? { message_id: messageId++, date: 0, chat: { id: 0, type: "private" }, text: "" }
-        : true;
+        : method === "getFile"
+          ? { file_id: "f", file_unique_id: "u", file_path: "voice/file_1.oga" }
+          : true;
     return { ok: true, result } as never;
   });
 

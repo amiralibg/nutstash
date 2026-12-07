@@ -1,4 +1,5 @@
-import type { AiProvider } from "@wisp/ai";
+import type { AiProvider, Transcriber } from "@wisp/ai";
+import type { AiService } from "../ai/service.js";
 import type { Db } from "@wisp/db";
 import type { users } from "@wisp/db";
 import type { Context } from "grammy";
@@ -15,6 +16,10 @@ export type BotDeps = {
   defaultTimezone: string;
   /** Optional AI, for interactive suggestions such as splitting a task. */
   ai?: AiProvider | undefined;
+  /** Voice notes to text, when WHISPER_MODEL is set. */
+  transcriber?: Transcriber | undefined;
+  /** For the daily AI cap, which transcription counts against. */
+  aiService?: AiService | undefined;
   /** Background queue. Absent in tests that don't need it. */
   jobs?: JobQueue;
   /** Canvas documents; captures go there for users on the canvas. */

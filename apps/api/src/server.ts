@@ -1,5 +1,5 @@
 import { serve } from "@hono/node-server";
-import { createAiProvider } from "@wisp/ai";
+import { createAiProvider, WhisperTranscriber } from "@wisp/ai";
 import { createDb } from "@wisp/db";
 import { AiService } from "./ai/service.js";
 import { createApp } from "./app.js";
@@ -7,7 +7,7 @@ import { migrateAllUsers } from "./canvas/migrate-legacy.js";
 import { CanvasService } from "./canvas/service.js";
 import { createBot } from "./bot/bot.js";
 import { startPollingMode, startWebhookMode } from "./bot/setup.js";
-import { aiConfig } from "./env.js";
+import { aiConfig, whisperConfig } from "./env.js";
 import { createJobQueue, ensureQueues } from "./jobs/queue.js";
 import { createBoss, createLogger, readEnvOrExit } from "./runtime.js";
 
@@ -25,6 +25,10 @@ async function start() {
   const jobs = createJobQueue(boss);
   const canvas = new CanvasService(db, logger);
   const aiService = new AiService(db, aiProvider, env.AI_DAILY_CAP, logger);
+  const whisper = whisperConfig(env);
+  const transcriber = whisper
+    ? new WhisperTranscriber(whisper.baseUrl, whisper.apiKey, whisper.model)
+    : undefined;
   // Telegram is optional: the bot and Telegram login run only with a token.
   const bot = env.TELEGRAM_BOT_TOKEN
     ? createBot(env.TELEGRAM_BOT_TOKEN, {
@@ -34,6 +38,8 @@ async function start() {
         defaultTimezone: env.DEFAULT_TIMEZONE,
         jobs,
         ai: aiProvider,
+        aiService,
+        transcriber,
         canvas,
         blobsDir: env.BLOBS_DIR,
         publicUrl: env.PUBLIC_URL,
