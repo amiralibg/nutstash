@@ -1,6 +1,6 @@
 [package]
 name = "wisp-desktop"
-version = "0.2.0"
+version = "0.3.0"
 description = "Wisp on the desktop: the canvas, quick capture and the menu bar"
 license = "MIT"
 edition = "2021"
