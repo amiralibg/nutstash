@@ -5,6 +5,7 @@ import { AiProvider } from "./provider.js";
 export { AnthropicBackend } from "./anthropic.js";
 export { OpenAiCompatibleBackend } from "./openai-compatible.js";
 export { AiProvider } from "./provider.js";
+export { WhisperTranscriber, type Transcriber } from "./transcribe.js";
 export * from "./prompt.js";
 export * from "./types.js";
 

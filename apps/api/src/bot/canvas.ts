@@ -61,7 +61,7 @@ function openCanvas(ctx: BotContext, kb: InlineKeyboard): InlineKeyboard {
     : kb;
 }
 
-async function download(ctx: BotContext, fileId: string): Promise<Uint8Array> {
+async function download(ctx: BotContext, fileId: string): Promise<Uint8Array<ArrayBuffer>> {
   const file = await ctx.api.getFile(fileId);
   const res = await fetch(`https://api.telegram.org/file/bot${ctx.api.token}/${file.file_path}`);
   if (!res.ok) throw new Error(`telegram file ${res.status}`);
@@ -108,6 +108,23 @@ async function photoInput(
   return { kind: "image", variants, w: big.width, h: big.height, caption, source };
 }
 
+/** A voice note's words, or null (no transcriber, over the daily cap, or it failed). */
+async function transcribe(
+  ctx: BotContext,
+  bytes: Uint8Array<ArrayBuffer>,
+  mime: string,
+): Promise<string | null> {
+  const { transcriber, aiService, logger } = ctx.deps;
+  if (!transcriber) return null;
+  if (aiService && !(await aiService.reserve(ctx.user.id))) return null;
+  try {
+    return (await transcriber.transcribe(bytes, mime)) || null;
+  } catch (err) {
+    logger.warn({ err }, "voice transcription failed");
+    return null;
+  }
+}
+
 /** Text of a message plus, for forwards, where it came from. */
 function textOf(message: Message): string {
   const text = message.text ?? message.caption ?? "";
@@ -126,15 +143,16 @@ async function inputFor(
   const caption = message.caption ?? "";
   if (message.photo?.length) return photoInput(ctx, message.photo, caption, source);
   if (message.voice) {
-    const key = await storeBlob(
-      ctx,
-      await download(ctx, message.voice.file_id),
-      message.voice.mime_type ?? "audio/ogg",
-    );
+    const mime = message.voice.mime_type ?? "audio/ogg";
+    const bytes = await download(ctx, message.voice.file_id);
+    const text = await transcribe(ctx, bytes, mime);
+    // Transcribed: a text capture, so @time, remember: and tasks work as typed.
+    if (text) return { kind: "text", text: caption ? `${text}\n${caption}` : text, source };
+    const key = await storeBlob(ctx, bytes, mime);
     return {
       kind: "voice",
       key,
-      mime: message.voice.mime_type ?? "audio/ogg",
+      mime,
       seconds: message.voice.duration,
       caption,
       source,

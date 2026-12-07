@@ -157,8 +157,8 @@ export class AiService {
     }
   }
 
-  /** Counts a call; false once today's cap is reached. */
-  private async reserve(userId: number): Promise<boolean> {
+  /** Counts a call; false once today's cap is reached. Also used for transcription. */
+  async reserve(userId: number): Promise<boolean> {
     if (this.cap <= 0) return false;
     const rows = await this.db
       .insert(aiUsage)
