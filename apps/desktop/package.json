@@ -1,0 +1,14 @@
+{
+  "name": "@wisp/desktop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "app:dev": "tauri dev",
+    "app:build": "tauri build",
+    "app:check": "cargo check --manifest-path src-tauri/Cargo.toml",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "catalog:"
+  }
+}

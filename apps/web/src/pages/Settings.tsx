@@ -7,6 +7,7 @@ import { Select } from "../components/Select.js";
 import { useToast } from "../components/Toast.js";
 import { Button } from "../components/ui.js";
 import { api } from "../lib/api.js";
+import { apiFetch } from "../lib/server.js";
 import { useSaveSettings } from "../lib/settings.js";
 import { useMe } from "../lib/session.js";
 
@@ -26,6 +27,19 @@ function Section({ title, children, note }: { title: string; children: ReactNode
       {note && <p className="mx-1 mt-1.5 text-micro text-ink-3 text-pretty">{note}</p>}
     </section>
   );
+}
+
+/** Fetched rather than linked, so the desktop app's token goes along. */
+async function downloadExport(): Promise<void> {
+  const res = await apiFetch("/export");
+  if (!res.ok) return;
+  const name =
+    /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ??
+    "wisp-export.json";
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function AiUsageRow() {
@@ -152,16 +166,16 @@ export function Settings() {
       <Devices />
 
       <Section title={t("settings.data")}>
-        <a
-          href="/api/export"
-          download
-          className="flex min-h-13 items-center justify-between px-4 text-body"
+        <button
+          type="button"
+          onClick={() => void downloadExport()}
+          className="flex min-h-13 w-full items-center justify-between px-4 text-start text-body"
         >
           {t("settings.export")}{" "}
           <span aria-hidden className="text-ink-3">
             ›
           </span>
-        </a>
+        </button>
         <button
           type="button"
           className="flex min-h-13 w-full items-center px-4 text-start text-body"

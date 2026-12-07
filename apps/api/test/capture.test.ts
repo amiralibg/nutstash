@@ -74,3 +74,21 @@ describe("POST /api/capture", () => {
     expect((await t.call("", "POST", "/capture", { kind: "text", text: "x" })).status).toBe(401);
   });
 });
+
+describe("the desktop app's origin", () => {
+  it("gets CORS answers for its preflights and requests, other origins don't", async () => {
+    const pre = await t.app.request("/api/capture", {
+      method: "OPTIONS",
+      headers: {
+        origin: "tauri://localhost",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "authorization,content-type",
+      },
+    });
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get("access-control-allow-origin")).toBe("tauri://localhost");
+    expect(pre.headers.get("access-control-allow-headers")).toMatch(/authorization/);
+    const evil = await t.app.request("/api/me", { headers: { origin: "https://evil.example" } });
+    expect(evil.headers.get("access-control-allow-origin")).toBeNull();
+  });
+});

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Wisp",
+  "version": "0.2.0",
+  "identifier": "app.wisp.desktop",
+  "build": {
+    "beforeDevCommand": "pnpm --filter @wisp/web dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "pnpm --filter @wisp/web build",
+    "frontendDist": "../../web/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Wisp",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 520,
+        "minHeight": 420,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "backgroundColor": "#000000",
+        "visible": false
+      },
+      {
+        "label": "capture",
+        "title": "Quick capture",
+        "url": "index.html?window=capture",
+        "width": 560,
+        "height": 132,
+        "resizable": false,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "center": true,
+        "backgroundColor": "#0b0b0d",
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "shortDescription": "A black canvas that remembers what matters",
+    "icon": [
+      "../../../brand/out/linux/32x32.png",
+      "../../../brand/out/linux/128x128.png",
+      "../../../brand/out/linux/256x256.png",
+      "../../../brand/out/macos/icon.icns",
+      "../../../brand/out/windows/icon.ico"
+    ],
+    "macOS": { "minimumSystemVersion": "11.0" }
+  }
+}

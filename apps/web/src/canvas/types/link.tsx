@@ -1,4 +1,5 @@
 import { defineItemType, type Editor, type Point } from "@wisp/canvas-core";
+import { apiFetch } from "../../lib/server.js";
 import type { ItemComponent } from "@wisp/canvas-react";
 import { now as clockNow } from "../clock.js";
 import { anyData } from "./util.js";
@@ -73,9 +74,7 @@ export async function addLink(editor: Editor, at: Point): Promise<void> {
     image: null,
   };
   try {
-    const r = await fetch(`/api/link-preview?url=${encodeURIComponent(url)}`, {
-      credentials: "same-origin",
-    });
+    const r = await apiFetch(`/link-preview?url=${encodeURIComponent(url)}`);
     if (r.ok) data = (await r.json()) as LinkData;
   } catch {
     /* offline: keep the bare link */

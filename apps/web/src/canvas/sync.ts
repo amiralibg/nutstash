@@ -76,7 +76,8 @@ export class HttpSync {
 
   private req(path: string, init: RequestInit = {}): Promise<Response> {
     return fetch(this.url(path), {
-      credentials: "same-origin",
+      // The desktop app talks to another origin with a token, never cookies.
+      credentials: this.opts.base?.startsWith("http") ? "omit" : "same-origin",
       ...init,
       headers: { ...this.opts.headers?.(), ...(init.headers as Record<string, string>) },
     });
