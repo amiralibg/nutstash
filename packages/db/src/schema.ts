@@ -392,3 +392,46 @@ export const aiUsage = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
+
+/** Where reminders go for each user. Off until turned on in Settings. */
+export const notificationPrefs = pgTable("notification_prefs", {
+  userId: integer()
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  push: boolean().notNull().default(false),
+  telegram: boolean().notNull().default(false),
+  /** Reminders due before this aren't sent, so turning notifications on doesn't replay a backlog. */
+  since: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Web push endpoints, one per browser or installed PWA. */
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: id(),
+  userId: userId(),
+  endpoint: text().notNull().unique(),
+  p256dh: text().notNull(),
+  auth: text().notNull(),
+  createdAt: createdAt(),
+});
+
+/**
+ * One row per reminder per channel, written before sending: the unique key is what makes
+ * "never the same reminder twice on one channel" hold. Telegram buttons carry the row id.
+ */
+export const notificationsSent = pgTable(
+  "notifications_sent",
+  {
+    id: id(),
+    userId: userId(),
+    itemId: text().notNull(),
+    lineId: text().notNull(),
+    dueAt: timestamp({ withTimezone: true }).notNull(),
+    channel: text().notNull(),
+    sentAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("notifications_sent_key").on(t.userId, t.itemId, t.lineId, t.dueAt, t.channel),
+    index("notifications_sent_at_idx").on(t.sentAt),
+  ],
+);

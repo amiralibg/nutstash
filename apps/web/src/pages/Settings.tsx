@@ -1,4 +1,4 @@
-import type { AiUsage, Me } from "@wisp/shared";
+import type { AiUsage, Me, NotificationSettings } from "@wisp/shared";
 // The subpath keeps zod and the triage code out of the web bundle.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
@@ -7,6 +7,7 @@ import { Select } from "../components/Select.js";
 import { useToast } from "../components/Toast.js";
 import { Button } from "../components/ui.js";
 import { api } from "../lib/api.js";
+import { pushSupported, subscribePush, unsubscribePush } from "../lib/push.js";
 import { apiFetch } from "../lib/server.js";
 import { useSaveSettings } from "../lib/settings.js";
 import { useMe } from "../lib/session.js";
@@ -163,6 +164,8 @@ export function Settings() {
         {me.aiProvider && <AiUsageRow />}
       </Section>
 
+      <Notifications />
+
       <Devices />
 
       <Section title={t("settings.data")}>
@@ -197,6 +200,69 @@ interface DeviceRow {
   name: string;
   createdAt: string;
   lastSeenAt: string | null;
+}
+
+/** Settings → Notifications: reminders for due things and timer ends, by push and Telegram. */
+function Notifications() {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const toast = useToast();
+  const q = useQuery({
+    queryKey: ["notifications"],
+    queryFn: () => api<NotificationSettings>("/notifications"),
+  });
+  const canPush = useQuery({ queryKey: ["push-supported"], queryFn: pushSupported });
+  const save = (patch: { push?: boolean; telegram?: boolean }) =>
+    api<NotificationSettings>("/notifications", { method: "PATCH", body: patch }).then((s) =>
+      client.setQueryData(["notifications"], s),
+    );
+  const setPush = async (on: boolean) => {
+    try {
+      if (on) {
+        if (!(await subscribePush(q.data!.push.vapidKey!))) {
+          toast(t("settings.notify.pushDenied"));
+          return;
+        }
+      } else await unsubscribePush();
+      await save({ push: on });
+    } catch {
+      toast(t("settings.notify.failed"));
+    }
+  };
+  const s = q.data;
+  if (!s || (!s.push.available && !s.telegram.available)) return null;
+  return (
+    <Section title={t("settings.notify.title")} note={t("settings.notify.note")}>
+      {s.push.available && (
+        <Field label={t("settings.notify.push")} htmlFor="notify-push">
+          <input
+            id="notify-push"
+            type="checkbox"
+            role="switch"
+            checked={s.push.enabled}
+            disabled={!canPush.data}
+            onChange={(e) => void setPush(e.target.checked)}
+            className="size-5 accent-[var(--done)]"
+          />
+        </Field>
+      )}
+      {s.push.available && canPush.data === false && (
+        <p className="px-4 py-2 text-micro text-ink-3">{t("settings.notify.pushUnsupported")}</p>
+      )}
+      {s.telegram.available && (
+        <Field label={t("settings.notify.telegram")} htmlFor="notify-telegram">
+          <input
+            id="notify-telegram"
+            type="checkbox"
+            role="switch"
+            checked={s.telegram.enabled}
+            onChange={(e) => void save({ telegram: e.target.checked })}
+            className="size-5 accent-[var(--done)]"
+          />
+        </Field>
+      )}
+    </Section>
+  );
 }
 
 /** Settings → Devices: a pairing code for the desktop app or another browser, and the list. */

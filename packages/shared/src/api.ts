@@ -260,3 +260,30 @@ export const captureResponseSchema = z.object({
   onlyMemory: z.boolean(),
 });
 export type CaptureResponse = z.infer<typeof captureResponseSchema>;
+
+// ---- Notifications ----
+
+export const notificationSettingsSchema = z.object({
+  push: z.object({
+    /** The server has VAPID keys. */
+    available: z.boolean(),
+    enabled: z.boolean(),
+    /** For PushManager.subscribe, when available. */
+    vapidKey: z.string().nullable(),
+  }),
+  telegram: z.object({
+    /** The bot is on and this account is linked to Telegram. */
+    available: z.boolean(),
+    enabled: z.boolean(),
+  }),
+});
+export type NotificationSettings = z.infer<typeof notificationSettingsSchema>;
+
+export const notificationPrefsInputSchema = z
+  .object({ push: z.boolean(), telegram: z.boolean() })
+  .partial();
+
+export const pushSubscriptionInputSchema = z.object({
+  endpoint: z.url().max(2000),
+  keys: z.object({ p256dh: z.string().min(1).max(500), auth: z.string().min(1).max(500) }),
+});

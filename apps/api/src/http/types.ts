@@ -32,6 +32,8 @@ export type WebDeps = {
   ai?: AiProvider | undefined;
   /** The brief, "start here" and fuzzy dates, with the per-user switches and the daily cap. */
   aiService?: AiService | undefined;
+  /** VAPID public key when web push is on (VAPID_* set). */
+  vapidPublicKey?: string | null | undefined;
   /** Canvas sync and derived data. */
   canvas?: CanvasService | undefined;
   now?: () => Date;

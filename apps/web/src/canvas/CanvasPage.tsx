@@ -382,6 +382,26 @@ function WispCanvas({
   const nowCount = brief.now.length;
   useEffect(() => setTrayStatus(oneLabel, nowCount), [oneLabel, nowCount]);
 
+  // Opened from a reminder (`/?item=…`): fly to that item once it's here.
+  useEffect(() => {
+    if (!synced) return;
+    const params = new URLSearchParams(location.search);
+    const id = params.get("item");
+    if (!id) return;
+    params.delete("item");
+    const rest = params.toString();
+    history.replaceState(history.state, "", `${location.pathname}${rest ? `?${rest}` : ""}`);
+    if (editor.store.has(id)) return go(id);
+    const stop = editor.store.subscribe(() => {
+      if (!editor.store.has(id)) return;
+      stop();
+      go(id);
+    });
+    const timer = setTimeout(stop, 10_000);
+    return () => (stop(), clearTimeout(timer));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, after the first sync
+  }, [synced]);
+
   // Opened by the share target: send what was shared to the Inbox, then fly there once the
   // server's change has synced back.
   useEffect(() => {

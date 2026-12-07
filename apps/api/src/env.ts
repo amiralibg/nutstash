@@ -76,6 +76,11 @@ export const envSchema = z
     ANTHROPIC_API_KEY: z.string().optional(),
     OPENAI_BASE_URL: z.url().default("https://api.openai.com/v1"),
     OPENAI_API_KEY: z.string().optional(),
+    /** Web push for reminders. Generate a pair with: npx web-push generate-vapid-keys */
+    VAPID_PUBLIC_KEY: z.string().optional(),
+    VAPID_PRIVATE_KEY: z.string().optional(),
+    /** A mailto: or https: contact for push services. Defaults to PUBLIC_URL. */
+    VAPID_SUBJECT: z.string().optional(),
     /** Turns on voice transcription, e.g. whisper-1. Off when unset. */
     WHISPER_MODEL: z.string().optional(),
     /** Defaults to OPENAI_BASE_URL. */
@@ -137,6 +142,15 @@ export type Env = z.infer<typeof envSchema>;
 
 export const loadEnv = (source: Record<string, string | undefined> = process.env): Env =>
   parseEnv(envSchema, source);
+
+/** VAPID keys for web push, or null when push is off on this server. */
+export function vapidConfig(
+  env: Env,
+): { publicKey: string; privateKey: string; subject: string } | null {
+  const subject = env.VAPID_SUBJECT ?? env.PUBLIC_URL;
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !subject) return null;
+  return { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject };
+}
 
 /** Voice transcription settings, or null when WHISPER_MODEL is unset. */
 export function whisperConfig(
