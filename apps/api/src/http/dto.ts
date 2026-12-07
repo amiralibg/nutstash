@@ -1,38 +1,5 @@
-import { getArea, getItem, getProject, type Db, type Item } from "@wisp/db";
-import type { Me, Task } from "@wisp/shared";
+import type { Me } from "@wisp/shared";
 import type { User, WebDeps } from "./types.js";
-
-export async function toTask(db: Db, userId: number, item: Item): Promise<Task> {
-  const [area, project, parent] = await Promise.all([
-    item.areaId ? getArea(db, userId, item.areaId) : undefined,
-    item.projectId ? getProject(db, userId, item.projectId) : undefined,
-    item.parentId ? getItem(db, userId, item.parentId) : undefined,
-  ]);
-  return {
-    id: item.id,
-    title: item.title,
-    rawText: item.rawText,
-    status: item.status,
-    firstStep: item.firstStep,
-    estimateMin: item.estimateMin,
-    energy: item.energy,
-    dueAt: item.dueAt?.toISOString() ?? null,
-    dueKind: item.dueKind,
-    skipCount: item.skipCount,
-    confirmed: item.confirmed,
-    tags: item.tags,
-    source: item.source,
-    sourceUrl: item.sourceRef?.url ?? null,
-    sourceFrom: item.sourceRef?.fromName ?? null,
-    aiSuggested: Boolean(item.aiSuggestion),
-    createdAt: item.createdAt.toISOString(),
-    snoozedUntil: item.snoozedUntil?.toISOString() ?? null,
-    doneAt: item.doneAt?.toISOString() ?? null,
-    area: area ? { id: area.id, name: area.name, emoji: area.emoji } : null,
-    project: project ? { id: project.id, name: project.name } : null,
-    parent: parent ? { id: parent.id, title: parent.title } : null,
-  };
-}
 
 export function toMe(user: User, deps: WebDeps): Me {
   return {

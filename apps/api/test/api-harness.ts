@@ -1,7 +1,7 @@
 import { createHash, createHmac } from "node:crypto";
 import { createDb } from "@wisp/db";
 import pino from "pino";
-import { inject, vi } from "vitest";
+import { inject } from "vitest";
 import { createApp } from "../src/app.js";
 import { CanvasService } from "../src/canvas/service.js";
 
@@ -31,7 +31,6 @@ export function createTestApi(
       secureCookies: false,
       devLogin: false,
       aiProvider: null,
-      jobs: { triageItem: vi.fn(async () => {}), dropUndo: vi.fn(async () => {}) },
       now: () => now,
       canvas,
       owner: opts.owner ?? null,

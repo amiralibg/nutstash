@@ -3,7 +3,7 @@ import { RateLimiter, verifyPassword } from "../auth/password.js";
 import { configSchema } from "@wisp/shared";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
-import { verifyInitData, verifyLoginWidget, type TelegramIdentity } from "../auth/telegram.js";
+import { verifyLoginWidget, type TelegramIdentity } from "../auth/telegram.js";
 import { toMe } from "./dto.js";
 import { endSession, startSession } from "./session.js";
 import type { AppEnv } from "./types.js";
@@ -46,16 +46,6 @@ authRoutes.post("/auth/widget", async (c) => {
   if (!body.success) return c.json({ error: "Invalid login data" }, 400);
   if (!deps.botToken) return c.json({ error: "Telegram login is off" }, 404);
   return signIn(c, verifyLoginWidget(body.data, deps.botToken, deps.now?.()));
-});
-
-authRoutes.post("/auth/mini-app", async (c) => {
-  const deps = c.get("deps");
-  const body = z
-    .object({ initData: z.string().min(1) })
-    .safeParse(await c.req.json().catch(() => null));
-  if (!body.success) return c.json({ error: "Invalid login data" }, 400);
-  if (!deps.botToken) return c.json({ error: "Telegram login is off" }, 404);
-  return signIn(c, verifyInitData(body.data.initData, deps.botToken, deps.now?.()));
 });
 
 const loginLimiter = new RateLimiter(5, 15 * 60_000);

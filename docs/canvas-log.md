@@ -101,3 +101,24 @@ Frame times are capped by vsync, so p95 near 16.7 ms means no dropped frames at 
 **Deployed:** Phase 2 as `v0.2.0-alpha.1` (`:next`). Phase 3 ships as `v0.2.0-alpha.2`.
 
 **Open questions:** none.
+
+## Phase 4: the server, then v0.2.0
+
+**Done** (PRs #36, #37 and the capture and v0.2.0 PRs):
+
+- **Sync**: `canvas_docs` + `canvas_updates`; `GET /api/canvas/:id?since=`, `POST …/updates`, SSE `…/events`; a browser provider next to IndexedDB that exchanges differences on every reconnect and flushes with `keepalive` on page hide. Compaction past 500 updates and nightly (worker). Reminders recomputed ~10 s after changes, the memory mirror, and a JSON snapshot after 5 minutes of activity.
+- **Blobs** on a `blobs-data` volume (`PUT/GET /api/blobs/:key`), included in `backup.sh`.
+- **Owner sign-in** with email and argon2id password (rate-limited). The first sign-in takes over the first allowed Telegram account so v0.1 data stays. Telegram is optional.
+- **Pairing**: Settings → Devices shows a 10-minute code; devices get a bearer token (hashed at rest), accepted everywhere including SSE.
+- **Capture path** on the server (Yjs through `@wisp/canvas-core/headless`): captures go into the `# Inbox` loop newest on top, bursts within two minutes join one block, `@time` captures that read like tasks arrive as `[ ]`, `remember:` goes to memory, photos and voice notes become items, bare links become link cards (server-side previews with SSRF guards), forwards keep their source link. Replies carry Undo and Make it a task. `/now` is the pocket brief with Done and +1h.
+- **v0.2.0**: on start, every user not yet migrated gets their v0.1 data laid out on the canvas (deterministic ids, so a browser that already imported in the preview isn't doubled). The canvas is at `/`; the Inbox and Projects pages, the Mini App, `/today`, `/plan`, `/shutdown`, rituals and the classifier are gone. Old tables stay read-only for a release.
+
+**Demo:** `docker compose up -d` with `OWNER_EMAIL`/`OWNER_PASSWORD_HASH`; sign in; write on the canvas; open the same URL in another browser and watch edits arrive. Send the bot a photo, a link, `call the bank @3pm`, then `/now`.
+
+**Deviation from the plan, with the reason:** the bot's menu button lists commands instead of opening the canvas. Telegram's menu button can only open a Mini App or the command list, and the Mini App was dropped; `/start`, `/now` and capture replies carry an "Open the canvas" link button instead. Recorded in `docs/decisions.md`.
+
+**Deploy:** `v0.2.0` publishes `:latest`. Back up first; the migration is additive.
+
+**Manual for the owner:** after upgrading, add `OWNER_EMAIL` and `OWNER_PASSWORD_HASH` to Dokploy's environment if you want email sign-in; mount nothing by hand (Compose declares the blobs volume).
+
+**Open questions:** none blocking.

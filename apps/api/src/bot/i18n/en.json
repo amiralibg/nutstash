@@ -1,5 +1,5 @@
 {
-  "start.welcome": "Hi {name}! I'm your Wisp.\n\nSend me anything that's in your head: a task, an idea, a link. I'll keep it so you don't have to.\n\nForward messages to me too. Nothing needs a form or a category.",
+  "start.welcome": "Hi {name}! I'm your Wisp.\n\nSend me anything that's in your head: a task, an idea, a link, a photo, a voice note. It lands in the Inbox on your canvas, so you don't have to hold it.\n\n/now shows the one thing and what's due.",
   "help": "Send any message and I'll save it. Forwards work too.\n\nOptional hints, all removed from the title:\n#work  area\n+billing  project (created if new)\n~30m  estimate\n!low / !high  energy\ntomorrow 5pm, next friday…  dates\nby friday, !due  a real deadline\n\n/now: One task to do now (try /now low)\n/today: Your tasks for today\n/plan: Pick today's tasks again\n/shutdown: Evening shutdown\n/start: Welcome message\n/help: This message",
   "notAllowed": "Sorry, this Wisp belongs to someone else. You can host your own: it's open source.",
   "capture.saved": "📥 Got it: <b>{title}</b>",
@@ -74,7 +74,7 @@
   "snooze.done": "💤 Snoozed until {when}.",
   "drop.done": "🗑 Let go. One less thing to hold.",
   "skip.onlyOne": "That's the only open task. It'll wait.",
-  "commands.now": "One task to do now",
+  "commands.now": "The one thing and what's due",
   "split.suggested": "✂️ Here's one way to break down <b>{title}</b>:\n\n{steps}\n\nUse these, or send your own steps, one per line.",
   "btn.useSteps": "✅ Use these",
   "btn.ownSteps": "✏️ My own steps",

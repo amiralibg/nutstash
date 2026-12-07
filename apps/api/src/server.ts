@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { createAiProvider } from "@wisp/ai";
 import { createDb } from "@wisp/db";
 import { createApp } from "./app.js";
+import { migrateAllUsers } from "./canvas/migrate-legacy.js";
 import { CanvasService } from "./canvas/service.js";
 import { createBot } from "./bot/bot.js";
 import { startPollingMode, startWebhookMode } from "./bot/setup.js";
@@ -74,6 +75,11 @@ async function start() {
       canvas,
     },
   });
+
+  // v0.2.0: everyone's v0.1 data moves onto their canvas once (guarded by canvas_migrated_at).
+  void migrateAllUsers(db, canvas, logger).catch((err) =>
+    logger.error({ err }, "canvas migration failed"),
+  );
 
   const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
     logger.info({ port: info.port }, "api listening");

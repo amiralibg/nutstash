@@ -48,39 +48,3 @@ export function verifyLoginWidget(
     ...(payload.username && { username: String(payload.username) }),
   };
 }
-
-/**
- * Mini App initData: hash = HMAC-SHA256(data_check_string, key = HMAC-SHA256(bot_token, "WebAppData")).
- * https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
- */
-export function verifyInitData(
-  initData: string,
-  botToken: string,
-  now = new Date(),
-): TelegramIdentity | undefined {
-  const params = new URLSearchParams(initData);
-  const hash = params.get("hash") ?? "";
-  const secret = createHmac("sha256", "WebAppData").update(botToken).digest();
-  const expected = createHmac("sha256", secret)
-    .update(dataCheckString([...params.entries()]))
-    .digest("hex");
-  if (!safeEqualHex(hash, expected) || !fresh(Number(params.get("auth_date")), now))
-    return undefined;
-  try {
-    const user = JSON.parse(params.get("user") ?? "") as {
-      id: number;
-      first_name: string;
-      username?: string;
-      language_code?: string;
-    };
-    if (!Number.isInteger(user.id)) return undefined;
-    return {
-      id: user.id,
-      firstName: user.first_name,
-      ...(user.username && { username: user.username }),
-      ...(user.language_code && { languageCode: user.language_code }),
-    };
-  } catch {
-    return undefined;
-  }
-}

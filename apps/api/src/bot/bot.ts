@@ -2,13 +2,8 @@ import { ensureUser } from "@wisp/db";
 import { Bot, type BotConfig } from "grammy";
 import type { BotContext, BotDeps } from "./context.js";
 import { canvasBot } from "./canvas.js";
-import { capture } from "./handlers/capture.js";
 import { commands } from "./handlers/commands.js";
-import { evening } from "./handlers/evening.js";
-import { now } from "./handlers/now.js";
 import { timezone } from "./handlers/timezone.js";
-import { pending } from "./handlers/pending.js";
-import { todayHandlers } from "./handlers/today.js";
 import { t } from "./i18n/index.js";
 
 export function createBot(token: string, deps: BotDeps, config?: BotConfig<BotContext>) {
@@ -36,14 +31,9 @@ export function createBot(token: string, deps: BotDeps, config?: BotConfig<BotCo
       ctx.user = user;
       await next();
     })
-    .use(canvasBot)
     .use(commands)
     .use(timezone)
-    .use(now)
-    .use(todayHandlers)
-    .use(evening)
-    .use(pending)
-    .use(capture);
+    .use(canvasBot);
 
   bot.catch(async (err) => {
     deps.logger.error({ err: err.error, update: err.ctx.update.update_id }, "bot handler failed");

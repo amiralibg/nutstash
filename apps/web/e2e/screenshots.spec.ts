@@ -25,7 +25,7 @@ const me = {
 async function stage(page: Page) {
   await page.route("https://telegram.org/**", (r) => r.fulfill({ body: "" }));
   await page.route("**/api/me", (r) => r.fulfill({ json: me }));
-  await page.goto("/canvas?dev");
+  await page.goto("/?dev");
   await page.getByRole("button", { name: "Got it" }).click();
   const write = async (x: number, y: number, text: string) => {
     await page.mouse.click(x, y);

@@ -4,6 +4,23 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
+Wisp: the canvas is the app.
+
+### Added
+
+- The canvas at `/`: loose text and tasks with `@time`, `remember:`, ink and loops, images, voice notes, link cards, focus timers; fading, the one thing, the brief and notes in the margin; ⌘K search and a 30-day Let go archive; works offline and syncs.
+- Sync over HTTP and SSE, with a server copy of every canvas, nightly compaction, and derived reminders and memory.
+- Sign-in with email and password for the owner (`OWNER_EMAIL`, `OWNER_PASSWORD_HASH`); Telegram is optional.
+- Device pairing (Settings → Devices) with bearer tokens.
+- Bot capture onto the canvas: photos, voice notes, links, forwards with their source, bursts joined, Undo and Make it a task; `/now` as a pocket brief.
+- The v0.1 data of every user is laid out on their canvas on first start.
+
+### Removed
+
+- The Inbox, Projects, Now and Today pages, the Telegram Mini App, `/today`, `/plan`, `/shutdown`, the morning brief and evening shutdown, the keyword classifier.
+
 ### Added
 
 - `@wisp/canvas-core` and `@wisp/canvas-react`: the canvas engine (Yjs document, culling, level of detail, ink, tools, undo, clipboard), with a playground and a performance suite in CI.
