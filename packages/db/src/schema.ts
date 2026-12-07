@@ -67,6 +67,8 @@ export const users = pgTable("users", {
   eveningAt: time().notNull().default("21:30"),
   dailyPicks: smallint().notNull().default(3),
   aiEnabled: boolean().notNull().default(true),
+  /** The AI brief: lines and notes from the smart model. Off until the user turns it on. */
+  aiBrief: boolean().notNull().default(false),
   /** What the bot is waiting for in the next message, e.g. the steps of a split. */
   pendingAction: jsonb().$type<PendingAction>(),
   createdAt: createdAt(),
@@ -362,4 +364,31 @@ export const reminders = pgTable(
     uniqueIndex("reminders_key").on(t.userId, t.itemId, t.lineId, t.dueAt),
     index("reminders_due_idx").on(t.dueAt),
   ],
+);
+
+/** AI answers worth reusing: the latest brief, "start here" steps, parsed dates. */
+export const aiCache = pgTable(
+  "ai_cache",
+  {
+    userId: userId(),
+    kind: text().notNull(),
+    key: text().notNull(),
+    value: jsonb().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.kind, t.key] }),
+    index("ai_cache_created_idx").on(t.createdAt),
+  ],
+);
+
+/** Model calls per user per UTC day, for the daily cap. */
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    userId: userId(),
+    day: date({ mode: "string" }).notNull(),
+    calls: integer().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );

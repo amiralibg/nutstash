@@ -63,28 +63,30 @@ Coming from Nutstash? Your data moves onto the canvas by itself on the first sta
 
 Every setting is an environment variable, validated at startup. A bad or missing value stops the container with a message naming the variable.
 
-| Variable                  | Required           | Default                          | What it does                                                                    |
-| ------------------------- | ------------------ | -------------------------------- | ------------------------------------------------------------------------------- |
-| `TELEGRAM_BOT_TOKEN`      | no                 |                                  | Token from @BotFather. Turns on the bot and Telegram login                      |
-| `ALLOWED_TELEGRAM_IDS`    | with Telegram      |                                  | Comma-separated user IDs allowed to use this instance. Each gets separate data  |
-| `PUBLIC_URL`              | in production      |                                  | `https://` origin of the instance, for the webhook and links back to the canvas |
-| `TELEGRAM_WEBHOOK_SECRET` | in production      |                                  | 32+ characters. Goes in the webhook URL and Telegram's secret header            |
-| `OWNER_EMAIL`             | without Telegram   |                                  | The owner's sign-in email                                                       |
-| `OWNER_PASSWORD_HASH`     | with `OWNER_EMAIL` |                                  | argon2id hash from `docker compose run --rm api node dist/hash-password.mjs`    |
-| `BLOBS_DIR`               | no                 | `/data/blobs`                    | Where canvas images are stored (a volume in Compose)                            |
-| `SESSION_SECRET`          | yes                |                                  | 32+ characters. Signs web login sessions                                        |
-| `POSTGRES_PASSWORD`       | yes                |                                  | Database password. Letters and digits only                                      |
-| `DEFAULT_TIMEZONE`        | no                 | `UTC`                            | Used until a user picks their timezone                                          |
-| `AI_PROVIDER`             | no                 | `none`                           | `none`, `anthropic`, or `openai` (any OpenAI-compatible server)                 |
-| `AI_MODEL`                | no                 | `claude-haiku-5-5` for anthropic | Model name. Required for `openai`                                               |
-| `ANTHROPIC_API_KEY`       | with anthropic     |                                  |                                                                                 |
-| `OPENAI_BASE_URL`         | no                 | `https://api.openai.com/v1`      | e.g. `http://ollama:11434/v1`                                                   |
-| `OPENAI_API_KEY`          | no                 |                                  | Leave empty for a local Ollama                                                  |
-| `TELEGRAM_MODE`           | no                 | `webhook` in production          | `polling` for local development                                                 |
-| `LOG_LEVEL`               | no                 | `info`                           |                                                                                 |
-| `WEB_PORT`                | no                 | `8080`                           | Host port of the web container                                                  |
-| `WISP_IMAGE_PREFIX`       | no                 | `ghcr.io/amiralibg`              | Where to pull images from                                                       |
-| `WISP_VERSION`            | no                 | `latest`                         | Image tag to run, e.g. `0.2.0`                                                  |
+| Variable                  | Required           | Default                           | What it does                                                                    |
+| ------------------------- | ------------------ | --------------------------------- | ------------------------------------------------------------------------------- |
+| `TELEGRAM_BOT_TOKEN`      | no                 |                                   | Token from @BotFather. Turns on the bot and Telegram login                      |
+| `ALLOWED_TELEGRAM_IDS`    | with Telegram      |                                   | Comma-separated user IDs allowed to use this instance. Each gets separate data  |
+| `PUBLIC_URL`              | in production      |                                   | `https://` origin of the instance, for the webhook and links back to the canvas |
+| `TELEGRAM_WEBHOOK_SECRET` | in production      |                                   | 32+ characters. Goes in the webhook URL and Telegram's secret header            |
+| `OWNER_EMAIL`             | without Telegram   |                                   | The owner's sign-in email                                                       |
+| `OWNER_PASSWORD_HASH`     | with `OWNER_EMAIL` |                                   | argon2id hash from `docker compose run --rm api node dist/hash-password.mjs`    |
+| `BLOBS_DIR`               | no                 | `/data/blobs`                     | Where canvas images are stored (a volume in Compose)                            |
+| `SESSION_SECRET`          | yes                |                                   | 32+ characters. Signs web login sessions                                        |
+| `POSTGRES_PASSWORD`       | yes                |                                   | Database password. Letters and digits only                                      |
+| `DEFAULT_TIMEZONE`        | no                 | `UTC`                             | Used until a user picks their timezone                                          |
+| `AI_PROVIDER`             | no                 | `none`                            | `none`, `anthropic`, or `openai` (any OpenAI-compatible server)                 |
+| `AI_MODEL_SMART`          | with openai        | `claude-sonnet-5-5` for anthropic | The AI brief, notes and patterns                                                |
+| `AI_MODEL_FAST`           | no                 | `claude-haiku-5-5` for anthropic  | "Start here" and fuzzy dates. Falls back to the smart model for `openai`        |
+| `AI_DAILY_CAP`            | no                 | `200`                             | Model calls per user per day                                                    |
+| `ANTHROPIC_API_KEY`       | with anthropic     |                                   |                                                                                 |
+| `OPENAI_BASE_URL`         | no                 | `https://api.openai.com/v1`       | e.g. `http://ollama:11434/v1`                                                   |
+| `OPENAI_API_KEY`          | no                 |                                   | Leave empty for a local Ollama                                                  |
+| `TELEGRAM_MODE`           | no                 | `webhook` in production           | `polling` for local development                                                 |
+| `LOG_LEVEL`               | no                 | `info`                            |                                                                                 |
+| `WEB_PORT`                | no                 | `8080`                            | Host port of the web container                                                  |
+| `WISP_IMAGE_PREFIX`       | no                 | `ghcr.io/amiralibg`               | Where to pull images from                                                       |
+| `WISP_VERSION`            | no                 | `latest`                          | Image tag to run, e.g. `0.2.0`                                                  |
 
 ## Bot commands
 

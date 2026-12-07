@@ -1,6 +1,7 @@
 import type { AiProvider } from "@wisp/ai";
 import type { Db, users } from "@wisp/db";
 import type { Logger } from "pino";
+import type { AiService } from "../ai/service.js";
 import type { CanvasService } from "../canvas/service.js";
 import type { JobQueue } from "../jobs/queue.js";
 
@@ -23,12 +24,14 @@ export type WebDeps = {
   secureCookies: boolean;
   /** Local development only: log in without Telegram. */
   devLogin: boolean;
-  /** "anthropic · claude-haiku-5-5", or null when AI is off on this server. */
+  /** "anthropic · claude-sonnet-5-5 / claude-haiku-5-5", or null when AI is off on this server. */
   aiProvider: string | null;
-  /** Background queue, for AI triage of web captures. */
+  /** Background queue. */
   jobs?: JobQueue | undefined;
-  /** Optional AI for interactive suggestions (splitting a task). */
+  /** The model provider, when AI is on. Calls go through `aiService`. */
   ai?: AiProvider | undefined;
+  /** The brief, "start here" and fuzzy dates, with the per-user switches and the daily cap. */
+  aiService?: AiService | undefined;
   /** Canvas sync and derived data. */
   canvas?: CanvasService | undefined;
   now?: () => Date;

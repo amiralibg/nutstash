@@ -3,6 +3,7 @@ import { webhookCallback, type Bot } from "grammy";
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import type { BotContext } from "./bot/context.js";
+import { aiRoutes } from "./http/ai.js";
 import { authRoutes } from "./http/auth.js";
 import { blobRoutes } from "./http/blobs.js";
 import { canvasRoutes } from "./http/canvas.js";
@@ -58,6 +59,7 @@ export function createApp(options: AppOptions = {}) {
     api.route("/", settingsRoutes);
     api.route("/", canvasRoutes);
     api.route("/", blobRoutes);
+    api.route("/", aiRoutes);
     api.onError((err, c) => {
       deps.logger.error({ err, path: c.req.path }, "api request failed");
       return c.json({ error: "Something went wrong on our side. Try again in a moment." }, 500);
