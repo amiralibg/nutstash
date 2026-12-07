@@ -7,7 +7,7 @@ import { CanvasService } from "../src/canvas/service.js";
 import { createTestApi } from "./api-harness.js";
 import pino from "pino";
 
-const ALLOWED = [8_600_001, 8_600_002];
+const ALLOWED = [8_800_001, 8_800_002];
 const t = createTestApi(ALLOWED, new Date("2026-12-04T10:00:00Z"), { canvas: true });
 const svc = new CanvasService(t.db, pino({ level: "silent" }));
 afterAll(async () => {
