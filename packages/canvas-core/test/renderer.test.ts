@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
-import { makeEditor } from "./helpers.js";
+import { makeEditor, pointer } from "./helpers.js";
 import type { Editor } from "../src/editor.js";
 
 let ed: Editor | null = null;
@@ -131,5 +131,30 @@ describe("renderer", () => {
     expect(fn).toHaveBeenCalledTimes(1);
     expect(fn).toHaveBeenCalledWith("later");
     ed2.destroy();
+  });
+
+  it("draws alignment guides during a snapped drag and focuses navigated items", () => {
+    const el = document.createElement("div");
+    document.body.append(el);
+    ed = makeEditor();
+    const [a, b] = ed.createItems([
+      { type: "note", x: 0, y: 0, data: { text: "a" } },
+      { type: "note", x: 0, y: 200, data: { text: "b" } },
+    ]);
+    ed.mount(el);
+    ed.camera.setViewportSize({ w: 800, h: 600 });
+    ed.view!.flushNow();
+    ed.tools.dispatch("pointerDown", pointer(ed, 10, 210));
+    ed.tools.dispatch("pointerMove", pointer(ed, 13, 240, { itemId: b! }));
+    ed.view!.flushNow();
+    expect(el.querySelectorAll(".cv-guide").length).toBeGreaterThan(0);
+    ed.tools.dispatch("pointerUp", pointer(ed, 13, 240, { itemId: b! }));
+    ed.view!.flushNow();
+    expect(el.querySelectorAll(".cv-guide").length).toBe(0);
+
+    ed.selection.set([b!]);
+    ed.commands.selectInDirection("up");
+    ed.view!.flushNow();
+    expect(document.activeElement?.getAttribute("data-id")).toBe(a);
   });
 });

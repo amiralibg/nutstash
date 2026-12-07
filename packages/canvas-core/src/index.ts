@@ -9,6 +9,8 @@ export type { CameraState, CameraStore, FitOptions } from "./camera.js";
 export { LOCAL_ORIGIN, MIGRATION_ORIGIN, SCHEMA_VERSION, Store } from "./store.js";
 export type { CreateItemInput, ItemGeometry, StoreChange, UpdateItemInput } from "./store.js";
 export { Selection } from "./selection.js";
+export { nearestInDirection, snapMove, Snapping } from "./snap.js";
+export type { Direction, Guide, SnapResult, SnappingOptions } from "./snap.js";
 export { CAPTURE_TIMEOUT, History } from "./history.js";
 export { anyObject, defineItemType, validateSync } from "./item-type.js";
 export type {

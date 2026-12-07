@@ -12,6 +12,7 @@ import { boxContainsPoint, expandBox, unionBoxes, type Box, type Point } from ".
 import { domAdapter, type RenderAdapter } from "./render-adapter.js";
 import { Renderer, type Decorate } from "./renderer.js";
 import { Selection } from "./selection.js";
+import { nearestInDirection, Snapping, type Direction, type SnappingOptions } from "./snap.js";
 import { Store, type CreateItemInput, type StoreChange, type UpdateItemInput } from "./store.js";
 import { ToolManager, type ToolDefinition } from "./tools/tool.js";
 import { coreTools } from "./tools/index.js";
@@ -41,6 +42,8 @@ export interface EditorOptions {
   holdMs?: number;
   /** Pen size for the Draw tool, in world pixels. */
   inkSize?: number;
+  /** Snapping and alignment guides while moving items. On by default; `false` turns it off. */
+  snapping?: boolean | SnappingOptions;
   /** Which items the Erase tool removes. Default: everything it touches. */
   erasable?: (item: ItemSnapshot) => boolean;
 }
@@ -133,6 +136,7 @@ export class Editor {
   readonly camera: Camera;
   readonly selection = new Selection();
   readonly history: History;
+  readonly snapping: Snapping;
   readonly tools: ToolManager<Editor>;
   readonly blobs: BlobStore | undefined;
   readonly persistence: Persistence | undefined;
@@ -152,6 +156,7 @@ export class Editor {
     this.store = new Store(types, this.doc);
     this.camera = new Camera(options.camera);
     this.history = new History(this.store.items, this.selection);
+    this.snapping = new Snapping(this.store, this.camera, options.snapping);
     this.tools = new ToolManager<Editor>(this);
     this.tools.register(
       ...coreTools,
@@ -188,6 +193,7 @@ export class Editor {
         adapter: (this.options.adapter ?? domAdapter)(this),
         decorate: this.options.decorate,
         label: (id) => this.label(id),
+        snapping: this.snapping,
       },
       el,
     );
@@ -394,6 +400,33 @@ export class Editor {
         this.store.ids().filter((id) => this.types.has(this.store.get(id)?.type ?? "")),
       ),
     deleteSelection: (): void => this.deleteItems(this.selection.ids),
+    /**
+     * Selects the nearest item in `dir` from the selection (or the viewport centre), focuses
+     * it and pans to it when it's off screen. Ink strokes are skipped. Returns its id.
+     */
+    selectInDirection: (dir: Direction): string | null => {
+      const fromId = this.selection.ids[this.selection.ids.length - 1];
+      const c = this.viewportCenter();
+      const from = (fromId && this.store.bounds(fromId)) || { x: c.x, y: c.y, w: 0, h: 0 };
+      const candidates: { id: string; box: Box }[] = [];
+      for (const id of this.store.ids()) {
+        if (id === fromId) continue;
+        const type = this.types.get(this.store.get(id)?.type ?? "");
+        const box = this.store.bounds(id);
+        if (type && type.layer !== "ink" && box) candidates.push({ id, box });
+      }
+      const id = nearestInDirection(from, candidates, dir);
+      if (!id) return null;
+      this.selection.set([id]);
+      const b = this.store.bounds(id) as Box;
+      const vp = this.camera.viewport();
+      const inside =
+        b.x >= vp.x && b.y >= vp.y && b.x + b.w <= vp.x + vp.w && b.y + b.h <= vp.y + vp.h;
+      if (!inside) this.commands.zoomToItem(id, { minZoom: 0 });
+      this.renderer?.focusItem(id);
+      this.view?.announce(this.label(id));
+      return id;
+    },
   };
 
   // ---- clipboard ----

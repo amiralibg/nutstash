@@ -9,6 +9,8 @@ export const DRAG_THRESHOLD = 4;
 export interface SelectData {
   down: CanvasPointer | null;
   origins: Map<string, Point>;
+  /** Union of the dragged items' bounds when the drag started. */
+  originBox: Box | null;
   holdTimer: ReturnType<typeof setTimeout> | undefined;
   /** Selection before a shift-marquee started, kept in the result. */
   base: string[];
@@ -32,6 +34,7 @@ export const selectTool = defineTool<
   context: () => ({
     down: null,
     origins: new Map(),
+    originBox: null,
     holdTimer: undefined,
     base: [],
     resize: null,
@@ -116,13 +119,24 @@ export const selectTool = defineTool<
           const it = editor.store.get(id);
           if (it) ctx.data.origins.set(id, { x: it.x, y: it.y });
         }
+        const ids = [...ctx.data.origins.keys()];
+        ctx.data.originBox = unionBoxes(
+          ids.map((id) => editor.store.bounds(id)).filter((b): b is Box => !!b),
+        );
+        editor.snapping.begin(ids);
         editor.view?.root.classList.add("cv-dragging");
       },
       pointerMove(e, ctx) {
         const down = ctx.data.down;
         if (!down) return;
-        const dx = e.world.x - down.world.x,
+        let dx = e.world.x - down.world.x,
           dy = e.world.y - down.world.y;
+        const o = ctx.data.originBox;
+        if (o) {
+          const snap = ctx.editor.snapping.move({ ...o, x: o.x + dx, y: o.y + dy }, e.mod);
+          dx += snap.dx;
+          dy += snap.dy;
+        }
         ctx.editor.store.transact(() => {
           for (const [id, o] of ctx.data.origins)
             ctx.editor.store.update(id, { x: o.x + dx, y: o.y + dy });
@@ -136,6 +150,7 @@ export const selectTool = defineTool<
         return "idle";
       },
       exit(ctx) {
+        ctx.editor.snapping.end();
         ctx.editor.history.end();
         ctx.editor.view?.root.classList.remove("cv-dragging");
         ctx.editor.emit("transformEnd", { ids: [...ctx.data.origins.keys()], kind: "move" });

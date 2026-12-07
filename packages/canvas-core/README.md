@@ -36,16 +36,16 @@ A runnable version is in [`examples/basic.ts`](examples/basic.ts). For React, us
 
 ## What you get
 
-| Area      | API                                                                                   |
-| --------- | ------------------------------------------------------------------------------------- |
-| Camera    | `editor.camera`: `get`, `set`, `panBy`, `zoomAt`, `fit`, `animateTo`, `subscribe`     |
-| Items     | `editor.store`: `get`, `query(box)`, `all`, `transact`, `create`, `update`, `delete`  |
-| Selection | `editor.selection`: `ids`, `set`, `add`, `clear`, `subscribe`                         |
-| Tools     | `editor.tools`: `register`, `set`, `current`; core Select, Draw, Erase, Pan           |
-| Undo      | `editor.history`: `undo`, `redo`, `group`, `stopCapturing`; local edits only          |
-| Clipboard | `editor.clipboard`: `copy`, `cut`, `paste`, `duplicate` (in-app and system)           |
-| Commands  | `editor.commands`: `nudge`, `bringToFront`, `sendToBack`, `zoomToItem`, `fitContent`  |
-| Events    | `strokeCommit`, `itemCreate`, `itemDelete`, `hold`, `open`, `canvasClick`, `paste`, … |
+| Area      | API                                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------------------- |
+| Camera    | `editor.camera`: `get`, `set`, `panBy`, `zoomAt`, `fit`, `animateTo`, `subscribe`                         |
+| Items     | `editor.store`: `get`, `query(box)`, `all`, `transact`, `create`, `update`, `delete`                      |
+| Selection | `editor.selection`: `ids`, `set`, `add`, `clear`, `subscribe`                                             |
+| Tools     | `editor.tools`: `register`, `set`, `current`; core Select, Draw, Erase, Pan                               |
+| Undo      | `editor.history`: `undo`, `redo`, `group`, `stopCapturing`; local edits only                              |
+| Clipboard | `editor.clipboard`: `copy`, `cut`, `paste`, `duplicate` (in-app and system)                               |
+| Commands  | `editor.commands`: `nudge`, `bringToFront`, `sendToBack`, `zoomToItem`, `fitContent`, `selectInDirection` |
+| Events    | `strokeCommit`, `itemCreate`, `itemDelete`, `hold`, `open`, `canvasClick`, `paste`, …                     |
 
 ### Document
 
@@ -71,7 +71,11 @@ Ink is the built-in `ink` type: points are simplified (Ramer–Douglas–Peucker
 
 Pointer Events with coalesced samples for ink and pen pressure. Ctrl/⌘+wheel and trackpad pinch zoom at the cursor, wheel pans, Alt+wheel resizes the item under the cursor, space- or middle-drag pans, Shift+drag draws from any tool, two-finger pinch on touch, Safari gesture events.
 
-Keys (when the canvas has focus): ⌘/Ctrl+Z, ⇧⌘Z, ⌘A, ⌘D, ⌘C/X/V, Delete, arrows nudge (Shift: 10px), Enter opens, Escape, `+`/`-`, Shift+1 fit, Shift+2 zoom to selection, `]`/`[` front/back.
+Keys (when the canvas has focus): ⌘/Ctrl+Z, ⇧⌘Z, ⌘A, ⌘D, ⌘C/X/V, Delete, arrows nudge (Shift: 10px), Alt+arrows (or arrows with nothing selected) move to the nearest item that way, Enter opens, Escape, `+`/`-`, Shift+1 fit, Shift+2 zoom to selection, `]`/`[` front/back.
+
+### Snapping
+
+Moving items snaps their edges and centres to items around the viewport and draws alignment guides (`.cv-guide`, coloured by `--canvas-guide`, else the accent). Hold ⌘/Ctrl while dragging to skip it. `createEditor({ snapping: false })` turns it off; `{ threshold, targets }` sets the distance in screen pixels and which items count (ink strokes don't by default). `editor.snapping.setEnabled()` switches it at runtime.
 
 ### Accessibility
 
