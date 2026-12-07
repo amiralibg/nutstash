@@ -5,6 +5,7 @@ import { pickLod } from "./lod.js";
 import { boxContains, expandBox, type Box, type Point } from "./math.js";
 import type { RenderAdapter } from "./render-adapter.js";
 import type { Selection } from "./selection.js";
+import type { Snapping } from "./snap.js";
 import type { Store, StoreChange } from "./store.js";
 
 /** Visual tweaks the host applies to an item without changing the document. */
@@ -28,6 +29,8 @@ export interface RendererHost {
   readonly decorate: Decorate | undefined;
   /** Accessible label for an item. */
   label(id: string): string;
+  /** Alignment guides to draw while moving items. */
+  readonly snapping?: Snapping;
 }
 
 /** Per-frame budget for mounting and unmounting item DOM. */
@@ -76,6 +79,9 @@ export class Renderer {
   readonly liveRegion: HTMLDivElement;
   private readonly marquee: HTMLDivElement;
   private readonly selectionLayer: HTMLDivElement;
+  private readonly guidesLayer: HTMLDivElement;
+  /** Item to focus as soon as it is mounted. */
+  private pendingFocus: string | null = null;
 
   private readonly mounted = new Map<string, Mounted>();
   /** Mounted ids sorted by z, per layer, for ordered insertion. */
@@ -130,13 +136,14 @@ export class Renderer {
 
     this.overlay = div("cv-overlay");
     this.selectionLayer = div("cv-selection");
+    this.guidesLayer = div("cv-guides");
     this.marquee = div("cv-marquee");
     this.marquee.hidden = true;
     const liveSvg = document.createElementNS(SVG_NS, "svg");
     liveSvg.setAttribute("class", "cv-live");
     this.liveStroke = document.createElementNS(SVG_NS, "path");
     liveSvg.append(this.liveStroke);
-    this.overlay.append(this.selectionLayer, this.marquee, liveSvg);
+    this.overlay.append(this.guidesLayer, this.selectionLayer, this.marquee, liveSvg);
 
     this.liveRegion = div("cv-sr");
     this.liveRegion.setAttribute("aria-live", "polite");
@@ -179,6 +186,13 @@ export class Renderer {
         this.schedule();
       }),
     );
+    if (host.snapping)
+      this.offs.push(
+        host.snapping.subscribe(() => {
+          this.overlayDirty = true;
+          this.schedule();
+        }),
+      );
     this.schedule();
   }
 
@@ -209,6 +223,19 @@ export class Renderer {
     this.needCull = true;
     this.overlayDirty = true;
     this.schedule();
+  }
+
+  /** Moves keyboard focus to an item, now or as soon as it is mounted. */
+  focusItem(id: string): void {
+    const el = this.elementFor(id);
+    if (el) {
+      this.pendingFocus = null;
+      el.focus({ preventScroll: true });
+    } else {
+      this.pendingFocus = id;
+      this.needCull = true;
+      this.schedule();
+    }
   }
 
   announce(message: string): void {
@@ -355,6 +382,7 @@ export class Renderer {
     if (this.overlayDirty) {
       this.overlayDirty = false;
       this.drawSelection();
+      this.drawGuides();
     }
     if (this.mountQueue.size) this.schedule();
   };
@@ -451,6 +479,10 @@ export class Renderer {
     const m: Mounted = { id, z: item.z, el, ink, item, lod: this.lod, deco: key };
     this.insertOrdered(m);
     this.mounted.set(id, m);
+    if (this.pendingFocus === id && !ink) {
+      this.pendingFocus = null;
+      (el as HTMLElement).focus({ preventScroll: true });
+    }
     return true;
   }
 
@@ -614,6 +646,23 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
+  private drawGuides(): void {
+    const guides = this.host.snapping?.guides ?? [];
+    const layer = this.guidesLayer;
+    while (layer.children.length > guides.length) layer.lastChild?.remove();
+    while (layer.children.length < guides.length) layer.append(div("cv-guide"));
+    const cam = this.host.camera;
+    guides.forEach((g, i) => {
+      const el = layer.children[i] as HTMLElement;
+      const a = cam.worldToScreen(g.axis === "x" ? { x: g.at, y: g.from } : { x: g.from, y: g.at });
+      const len = (g.to - g.from) * cam.get().z;
+      el.dataset.axis = g.axis;
+      el.style.transform = `translate(${a.x}px,${a.y}px)`;
+      el.style.width = g.axis === "x" ? "1px" : `${len}px`;
+      el.style.height = g.axis === "x" ? `${len}px` : "1px";
+    });
+  }
+
   private drawSelection(): void {
     const ids = this.host.selection.ids;
     const layer = this.selectionLayer;
@@ -725,6 +774,7 @@ export const CORE_CSS = `
 .cv-handle[data-handle=sw]{left:-8px;bottom:-8px;cursor:nesw-resize}
 .cv-marquee{background:color-mix(in srgb,var(--canvas-accent,#8d9aff) 10%,transparent);border:1px solid color-mix(in srgb,var(--canvas-accent,#8d9aff) 55%,transparent);border-radius:2px}
 .cv-marquee[hidden]{display:none}
+.cv-guide{position:absolute;left:0;top:0;background:var(--canvas-guide,var(--canvas-accent,#8d9aff))}
 .cv-live{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .cv-live path{fill:var(--canvas-ink,currentColor)}
 .cv-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

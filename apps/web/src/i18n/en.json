@@ -94,7 +94,8 @@
         "<b>Alt+scroll</b> resizes text &amp; images · <b>Shift+drag</b> draws · a closed loop makes a project",
         "<b>⌘K</b> finds any line, even ones you let go",
         "<b>B</b> folds the brief · the margins tell you what's due and what's going quiet",
-        "Keys: <b>V</b> move · <b>W</b> write · <b>T</b> task · <b>I</b> draw · <b>E</b> erase · <b>A</b> add · <b>F</b> fit · <b>Space</b>+drag pans"
+        "Keys: <b>V</b> move · <b>W</b> write · <b>T</b> task · <b>I</b> draw · <b>E</b> erase · <b>A</b> add · <b>F</b> fit · <b>Space</b>+drag pans",
+        "<b>Alt+arrows</b> step between things · hold <b>⌘</b> while dragging to skip snapping"
       ],
       "done": "Got it"
     },
@@ -108,7 +109,7 @@
       "light": "Light theme",
       "dark": "Dark theme"
     },
-    "oldPages": "Old pages",
+    "settings": "Settings",
     "search": {
       "title": "Search the canvas",
       "placeholder": "Find any line…",

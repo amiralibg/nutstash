@@ -39,7 +39,7 @@ export function Tips({
         <button type="button" onClick={onTheme}>
           {theme === "dark" ? t("canvas.theme.light") : t("canvas.theme.dark")}
         </button>
-        <a href="/">{t("canvas.oldPages")}</a>
+        <a href="/settings">{t("canvas.settings")}</a>
       </div>
     </div>
   );

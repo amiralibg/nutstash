@@ -1,3 +1,4 @@
+import type { Direction } from "./snap.js";
 import type { Editor } from "./editor.js";
 import type { InkPoint } from "./ink-codec.js";
 import type { Point } from "./math.js";
@@ -364,6 +365,11 @@ export class InputController {
             .id ?? ed.selection.ids[0];
         if (id) ed.open(id);
         return !!id;
+      }
+      if (e.key.startsWith("Arrow") && (e.altKey || !ed.selection.ids.length)) {
+        const dir = e.key.slice(5).toLowerCase() as Direction;
+        ed.commands.selectInDirection(dir);
+        return true;
       }
       if (e.key.startsWith("Arrow") && ed.selection.ids.length) {
         const z = ed.camera.get().z;
