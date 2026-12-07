@@ -225,3 +225,38 @@ export type AiDateResponse = z.infer<typeof aiDateResponseSchema>;
 
 export const aiUsageSchema = z.object({ used: z.number(), cap: z.number() });
 export type AiUsage = z.infer<typeof aiUsageSchema>;
+
+// ---- Capture (share target, desktop quick capture) ----
+
+const blobKey = z.string().regex(/^[A-Za-z0-9_-]{8,80}$/);
+/** Where a capture came from. Captures from one source within two minutes join one block. */
+export const captureSourceSchema = z.enum(["share", "desktop", "web"]);
+
+export const captureRequestSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("text"),
+    text: z.string().trim().min(1).max(20_000),
+    source: captureSourceSchema.default("share"),
+  }),
+  z.object({
+    kind: z.literal("image"),
+    variants: z
+      .array(z.object({ px: z.number().int().positive(), key: blobKey }))
+      .min(1)
+      .max(3),
+    w: z.number().positive().max(50_000),
+    h: z.number().positive().max(50_000),
+    caption: z.string().max(4000).default(""),
+    source: captureSourceSchema.default("share"),
+  }),
+]);
+export type CaptureRequest = z.input<typeof captureRequestSchema>;
+
+export const captureResponseSchema = z.object({
+  itemId: z.string(),
+  task: z.boolean(),
+  merged: z.boolean(),
+  remembered: z.array(z.string()),
+  onlyMemory: z.boolean(),
+});
+export type CaptureResponse = z.infer<typeof captureResponseSchema>;

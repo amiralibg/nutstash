@@ -101,6 +101,10 @@
       ],
       "done": "Got it"
     },
+    "share": {
+      "saved": "Saved to Inbox",
+      "failed": "Couldn't save what you shared. Try again."
+    },
     "import": {
       "button": "Import from Nutstash",
       "running": "Importing…",

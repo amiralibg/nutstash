@@ -92,13 +92,23 @@ function process(file: Blob): Promise<WorkerResult> {
   });
 }
 
-/** Stores an image file and adds it to the canvas centred at `at`. */
-export async function addImage(editor: Editor, file: File, at: Point): Promise<string | null> {
+/** Makes the 256 / 1024 / original variants off the main thread and stores them. */
+export async function prepareImage(
+  file: Blob,
+): Promise<{ variants: { px: number; key: string }[]; width: number; height: number } | null> {
   const r = await process(file);
   if (!r.ok) return null;
   const variants = await Promise.all(
     r.variants.map(async (v) => ({ px: v.px, key: await idbBlobStore.put(v.blob) })),
   );
+  return { variants, width: r.width, height: r.height };
+}
+
+/** Stores an image file and adds it to the canvas centred at `at`. */
+export async function addImage(editor: Editor, file: File, at: Point): Promise<string | null> {
+  const r = await prepareImage(file);
+  if (!r) return null;
+  const { variants } = r;
   const w = 260;
   const h = Math.round((w * r.height) / r.width);
   const [id] = editor.createItems([
