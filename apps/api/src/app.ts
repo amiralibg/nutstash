@@ -7,6 +7,7 @@ import { aiRoutes } from "./http/ai.js";
 import { authRoutes } from "./http/auth.js";
 import { blobRoutes } from "./http/blobs.js";
 import { canvasRoutes } from "./http/canvas.js";
+import { captureRoutes } from "./http/capture.js";
 import { deviceRoutes } from "./http/devices.js";
 import { meRoutes } from "./http/me.js";
 import { settingsRoutes } from "./http/settings.js";
@@ -60,6 +61,7 @@ export function createApp(options: AppOptions = {}) {
     api.route("/", canvasRoutes);
     api.route("/", blobRoutes);
     api.route("/", aiRoutes);
+    api.route("/", captureRoutes);
     api.onError((err, c) => {
       deps.logger.error({ err, path: c.req.path }, "api request failed");
       return c.json({ error: "Something went wrong on our side. Try again in a moment." }, 500);

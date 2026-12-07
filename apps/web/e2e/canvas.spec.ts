@@ -224,3 +224,36 @@ test("AI: fuzzy dates, brief lines and notes, start here", async ({ page }) => {
   await expect(page.locator(".whisper.ai")).toContainText("These two belong together.");
   expect(briefs.at(-1)!.blocks.length).toBeGreaterThan(0);
 });
+
+test("a share lands in the Inbox through /api/capture", async ({ page }) => {
+  const sent: unknown[] = [];
+  await page.route("https://telegram.org/**", (route) => route.fulfill({ body: "" }));
+  await page.route("**/api/me", (route) => route.fulfill({ json: me }));
+  await page.route("**/api/capture", (route) => {
+    sent.push(route.request().postDataJSON());
+    route.fulfill({
+      json: { itemId: "shared-1", task: false, merged: false, remembered: [], onlyMemory: false },
+    });
+  });
+  // What the service worker stashes for a shared link with a note.
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const cache = await caches.open("wisp-share");
+    await cache.put(
+      "/share-inbox/s1",
+      Response.json({ title: "A page", text: "read later", url: "https://a.io/x", files: [] }),
+    );
+  });
+  await page.goto("/?share=s1");
+  await expect(page.locator(".pop")).toHaveText("Saved to Inbox");
+  expect(sent).toEqual([{ kind: "text", text: "read later\nhttps://a.io/x", source: "share" }]);
+  await expect(page).toHaveURL(/\/$/);
+  expect(
+    await page.evaluate(() =>
+      caches
+        .has("wisp-share")
+        .then(async () => (await caches.open("wisp-share")).keys())
+        .then((k) => k.length),
+    ),
+  ).toBe(0);
+});

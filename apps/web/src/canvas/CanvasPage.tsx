@@ -9,6 +9,7 @@ import { IndexeddbPersistence } from "y-indexeddb";
 import * as Y from "yjs";
 import { useMe } from "../lib/session.js";
 import { AI_OFF, useAiBriefLoader, type AiFlags } from "./ai.js";
+import { consumeShare, pendingShare } from "./share.js";
 import { idbBlobStore } from "./blobs.js";
 import { useBrief } from "./brief-data.js";
 import { setSkewDays, skewDays } from "./clock.js";
@@ -369,6 +370,35 @@ function WispCanvas({
     [editor, wisp, timeZone, ai],
   );
   useAiBriefLoader(ai, editor, wisp, timeZone, synced);
+
+  // Opened by the share target: send what was shared to the Inbox, then fly there once the
+  // server's change has synced back.
+  useEffect(() => {
+    const id = synced ? pendingShare() : null;
+    if (!id) return;
+    let off = () => {};
+    void consumeShare(id)
+      .then((ids) => {
+        const target = ids.at(-1);
+        pop(
+          innerWidth / 2 - 60,
+          innerHeight / 2,
+          t(ids.length ? "canvas.share.saved" : "canvas.share.failed"),
+        );
+        if (!target) return;
+        if (editor.store.has(target)) return go(target);
+        const stop = editor.store.subscribe(() => {
+          if (!editor.store.has(target)) return;
+          off();
+          go(target);
+        });
+        const timer = setTimeout(() => off(), 10_000);
+        off = () => (stop(), clearTimeout(timer));
+      })
+      .catch(() => pop(innerWidth / 2 - 60, innerHeight / 2, t("canvas.share.failed")));
+    return () => off();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, after the first sync
+  }, [synced]);
 
   const doImport = async () => {
     setImporting(true);
