@@ -157,38 +157,20 @@
 .text .placeholder {
   color: var(--w-soft);
 }
-/* Zoomed out: the heading, then a bar per line, at the block's full size. */
-.text.simple .sh {
-  font-size: 2em;
-  line-height: 1.05;
-  font-weight: 650;
-  letter-spacing: -0.035em;
-  margin-bottom: 0.18em;
-}
-.text.simple .sb {
-  height: 1.42em;
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-}
-.text.simple .sb i {
-  display: block;
-  max-width: 100%;
-  height: 0.5em;
-  border-radius: 0.25em;
-  background: color-mix(in srgb, var(--w-ink) 28%, transparent);
-}
-.text.simple .sb.task::before {
-  content: "";
+/* Zoomed out: the same lines, a ring in place of each checkbox. */
+.text.simple .ring {
   flex: none;
   width: 0.92em;
   height: 0.92em;
+  position: relative;
+  top: 0.12em;
   box-sizing: border-box;
   border-radius: 50%;
-  border: 2px solid var(--w-soft);
+  border: 1.5px solid var(--w-soft);
 }
-.text.simple .sb.done i {
-  background: color-mix(in srgb, var(--w-ink) 12%, transparent);
+.text.simple .done .ring {
+  background: var(--w-accent);
+  border-color: var(--w-accent);
 }
 .chk {
   all: unset;

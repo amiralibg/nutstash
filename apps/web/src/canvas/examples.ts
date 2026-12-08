@@ -1,6 +1,7 @@
 import type { Editor, ItemSnapshot } from "@wisp/canvas-core";
 import {
   DAY,
+  inPolygon,
   legacyToCanvas,
   LOOP_PAD,
   unionBoxes,
@@ -10,9 +11,9 @@ import {
   type LegacyExport,
 } from "@wisp/shared";
 import { now as clockNow } from "./clock.js";
-import { isLoop, loopItem, loopName } from "./loops.js";
+import { isLoop, loopItem, loopName, loopOutline } from "./loops.js";
 import { boxOf, growLoopTo } from "./tidy.js";
-import { newLineId } from "./types/text.js";
+import { newLineId, type TextData } from "./types/text.js";
 
 /**
  * Example content, to see a filled canvas: a few believable tasks in each of the usual
@@ -198,7 +199,12 @@ export function addExamples(editor: Editor): number {
         placed.push({ x: l.x + dx, y: l.y + dy, w: l.w, h: l.h });
       }
       for (const b of blocks.filter(keep)) {
-        const lines = b.lines.map((l) => ({ ...l, id: newLineId(), legacy: undefined }));
+        const lines = b.lines.map((l) => ({
+          ...l,
+          id: newLineId(),
+          legacy: undefined,
+          example: true,
+        }));
         const [id] = editor.createItems([
           {
             type: "text",
@@ -220,12 +226,75 @@ export function addExamples(editor: Editor): number {
   return added;
 }
 
-/** Takes away the example items still on the canvas (not into Let go: they were never yours). */
+/**
+ * Takes away what is left of the examples (not into Let go: they were never yours). Lines
+ * that arrived in an example block since (a capture, something typed) stay, and so does an
+ * example loop that has something of yours in it.
+ */
 export function removeExamples(editor: Editor): number {
-  const ids = editor.store
-    .all()
-    .filter(isExample)
-    .map((it) => it.id);
-  editor.history.group(() => editor.store.delete(ids));
-  return ids.length;
+  let removed = 0;
+  editor.history.group(() => {
+    const textOf = (it: ItemSnapshot) => (it.data as unknown as TextData).lines;
+    const examples = editor.store.all().filter(isExample);
+    // 1. Blocks holding something of yours keep it and stop being examples.
+    for (const it of examples) {
+      if (it.type !== "text") continue;
+      const keep = textOf(it).filter((l) => !l.example);
+      if (keep.length && keep.length < textOf(it).length) {
+        removed += textOf(it).length - keep.length;
+        editor.store.update<TextData>(it.id, {
+          data: { lines: keep },
+          meta: { example: undefined },
+        });
+      }
+    }
+    // 2. An example loop with anything of yours inside stays, with its heading.
+    const center = (id: string) => {
+      const b = boxOf(editor, id);
+      return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null;
+    };
+    const kept = new Set<string>();
+    for (const l of examples.filter(isLoop)) {
+      const outline = loopOutline(l);
+      const box = editor.store.bounds(l.id);
+      const inside = (box ? editor.store.query(box) : []).filter((id) => {
+        const b = id !== l.id && boxOf(editor, id);
+        const c = b && center(id);
+        // Wholly within the loop's box, and centred inside its outline.
+        return (
+          !!b &&
+          !!c &&
+          !!box &&
+          b.x >= box.x &&
+          b.y >= box.y &&
+          b.x + b.w <= box.x + box.w &&
+          b.y + b.h <= box.y + box.h &&
+          inPolygon(c, outline)
+        );
+      });
+      if (!inside.some((id) => !isExample(editor.store.get(id)!))) continue;
+      kept.add(l.id);
+      for (const id of inside) {
+        const it = editor.store.get(id)!;
+        if (
+          it.type === "text" &&
+          isExample(it) &&
+          textOf(it).length === 1 &&
+          /^#\s/.test(textOf(it)[0]!.text)
+        )
+          kept.add(id);
+      }
+    }
+    for (const id of kept) editor.store.update(id, { meta: { example: undefined } });
+    // 3. The rest goes.
+    const gone = editor.store
+      .all()
+      .filter(isExample)
+      .map((it) => {
+        if (it.type === "text") removed += textOf(it).length;
+        return it.id;
+      });
+    editor.store.delete(gone);
+  });
+  return removed;
 }

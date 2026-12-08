@@ -193,12 +193,15 @@ export function loopOutline(box: Box, seed: number, step = 18): OutlinePoint[] {
   const k1 = 2 + Math.floor(rnd() * 2),
     k2 = 5 + Math.floor(rnd() * 3);
   const out: OutlinePoint[] = [];
-  const start = -0.02 * per,
-    end = 1.03 * per;
+  // The pen starts a little before the top edge and ends a little past where it began, so
+  // the ends overlap neatly instead of meeting; short, so it reads as one closed line.
+  const lead = Math.min(16, 0.006 * per),
+    tail = Math.min(26, 0.01 * per);
+  const start = -lead,
+    end = per + tail;
   for (let s = start; s <= end; s += step) {
     const t = s / per;
-    // The pen starts and ends a little wide of the line, so the ends cross instead of meeting.
-    const drift = t < 0 ? -t * 160 : t > 1 ? (t - 1) * 160 : 0;
+    const drift = s < 0 ? (-s / lead) * 1.5 : s > per ? ((s - per) / tail) * 2.5 : 0;
     const o =
       3 * Math.sin(t * Math.PI * 2 * k1 + p1) + 1.6 * Math.sin(t * Math.PI * 2 * k2 + p2) + drift;
     const q = at(s);

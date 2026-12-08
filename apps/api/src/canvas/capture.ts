@@ -197,21 +197,43 @@ function inboxLoop(
   return best;
 }
 
-/** Capture blocks stacked in the Inbox: inside its loop (or near the heading, without one). */
+/**
+ * What sits in the Inbox: every item inside its loop except the loop and the heading (or,
+ * with no loop, earlier captures near the heading). All of it moves down to make room.
+ */
 function captureBlocks(doc: Y.Doc, inbox: { id: string; x: number; y: number }) {
   const loop = inboxLoop(doc, inbox);
   const out: { id: string; y: Y.Map<unknown> }[] = [];
   for (const [id, y] of items(doc).entries()) {
+    if (id === inbox.id || (loop && y === loop.y)) continue;
     const meta = y.get("meta") as Y.Map<unknown> | undefined;
-    if (!meta?.get("capture") || id === inbox.id) continue;
     const x = Number(y.get("x")),
       yy = Number(y.get("y"));
     const inside = loop
-      ? inPolygon({ x: x + 5, y: yy + 5 }, loop.pts)
-      : x >= inbox.x - 100 && x <= inbox.x + INBOX_W && yy >= inbox.y && yy <= inbox.y + INBOX_H;
+      ? yy > inbox.y && inPolygon({ x: x + 5, y: yy + 5 }, loop.pts)
+      : !!meta?.get("capture") &&
+        x >= inbox.x - 100 &&
+        x <= inbox.x + INBOX_W &&
+        yy >= inbox.y &&
+        yy <= inbox.y + INBOX_H;
     if (inside) out.push({ id, y });
   }
   return out;
+}
+
+/** The Inbox's list: the topmost text block under the heading, lined up with it. */
+function inboxList(
+  stacked: readonly { id: string; y: Y.Map<unknown> }[],
+  inbox: { x: number },
+): { id: string; y: Y.Map<unknown> } | null {
+  let best: { id: string; y: Y.Map<unknown> } | null = null;
+  for (const b of stacked) {
+    const meta = b.y.get("meta") as Y.Map<unknown> | undefined;
+    if (b.y.get("type") !== "text" || meta?.get("captionOf")) continue;
+    if (Math.abs(Number(b.y.get("x")) - inbox.x) > 48) continue;
+    if (!best || Number(b.y.get("y")) < Number(best.y.get("y"))) best = b;
+  }
+  return best;
 }
 
 /** Size a block takes, estimated (nothing is rendered here), for stacking captures. */
@@ -308,42 +330,41 @@ export function captureInto(
   // What is stacked in the Inbox now, before anything moves.
   const stacked = captureBlocks(doc, inbox);
 
-  // A burst: join the last capture block from the same source.
-  if (input.kind === "text") {
-    let last: { id: string; y: Y.Map<unknown>; at: number } | null = null;
-    for (const b of stacked) {
-      const meta = b.y.get("meta") as Y.Map<unknown>;
-      const at = Number(meta.get("capturedAt") ?? 0);
-      if (
-        b.y.get("type") === "text" &&
-        meta.get("source") === input.source &&
-        now - at < BURST_MS &&
-        (!last || at > last.at)
-      )
-        last = { ...b, at };
-    }
-    if (last) {
-      const before = heightOf(last.y);
-      const top = Number(last.y.get("y"));
-      setLines(last.y, [...linesOf(last.y), ...lines]);
-      // The block grew: move what sits below it down by as much, so nothing overlaps.
-      const grew = heightOf(last.y) - before;
-      if (grew > 0)
-        for (const b of stacked)
-          if (b.id !== last.id && Number(b.y.get("y")) > top)
-            b.y.set("y", Number(b.y.get("y")) + grew);
-      fitInboxLoop(doc, inbox, stacked);
-      (last.y.get("meta") as Y.Map<unknown>).set("capturedAt", now);
-      (last.y.get("meta") as Y.Map<unknown>).set("touched", now);
-      return {
-        itemId: last.id,
-        lineIds: lines.map((l) => l.id),
-        merged: true,
-        task,
-        remembered,
-        onlyMemory: false,
-      };
-    }
+  // Text joins the Inbox's list, newest on top; a burst from the same source (within two
+  // minutes) stays together in the order it arrived. Everything below moves down.
+  const list = input.kind === "text" ? inboxList(stacked, inbox) : null;
+  if (list) {
+    const meta = list.y.get("meta") as Y.Map<unknown>;
+    const old = linesOf(list.y);
+    const last = (meta.get("lastCapture") as string[] | undefined) ?? [];
+    const burst =
+      meta.get("source") === input.source &&
+      now - Number(meta.get("capturedAt") ?? 0) < BURST_MS &&
+      last.some((id) => old.some((l) => l.id === id));
+    let at = 0;
+    if (burst) at = Math.max(...last.map((id) => old.findIndex((l) => l.id === id))) + 1;
+    else if (old[0] && parseLine(old[0].text).kind === "heading") at = 1;
+    const before = heightOf(list.y);
+    setLines(list.y, [...old.slice(0, at), ...lines, ...old.slice(at)]);
+    const grew = heightOf(list.y) - before;
+    const top = Number(list.y.get("y"));
+    if (grew > 0)
+      for (const b of stacked)
+        if (b.id !== list.id && Number(b.y.get("y")) > top)
+          b.y.set("y", Number(b.y.get("y")) + grew);
+    meta.set("capturedAt", now);
+    meta.set("touched", now);
+    meta.set("source", input.source);
+    meta.set("lastCapture", burst ? [...last, ...lines.map((l) => l.id)] : lines.map((l) => l.id));
+    fitInboxLoop(doc, inbox, stacked);
+    return {
+      itemId: list.id,
+      lineIds: lines.map((l) => l.id),
+      merged: burst,
+      task,
+      remembered,
+      onlyMemory: false,
+    };
   }
 
   const x = inbox.x,
@@ -351,7 +372,14 @@ export function captureInto(
   const meta = { touched: now, capture: true, capturedAt: now, source: input.source };
   let id: string;
   let captionLines: LineRecord[] = [];
-  if (input.kind === "text") id = addItem(doc, { type: "text", x, y, data: { lines }, meta });
+  if (input.kind === "text")
+    id = addItem(doc, {
+      type: "text",
+      x,
+      y,
+      data: { lines },
+      meta: { ...meta, lastCapture: lines.map((l) => l.id) },
+    });
   else if (input.kind === "image") {
     const w = 260,
       h = Math.round((w * input.h) / Math.max(1, input.w));
@@ -435,13 +463,14 @@ export function undoCapture(
 ): boolean {
   const y = items(doc).get(r.itemId);
   if (!y) return false;
-  if (!r.merged || y.get("type") !== "text") {
+  if (y.get("type") !== "text" || !r.lineIds.length) {
     items(doc).delete(r.itemId);
     for (const [id, other] of [...items(doc).entries()])
       if ((other.get("meta") as Y.Map<unknown> | undefined)?.get("captionOf") === r.itemId)
         items(doc).delete(id);
     return true;
   }
+  // Text shares the Inbox list: take out just this capture's lines.
   const keep = linesOf(y).filter((l) => !r.lineIds.includes(l.id));
   if (keep.length) setLines(y, keep);
   else items(doc).delete(r.itemId);

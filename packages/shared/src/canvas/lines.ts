@@ -19,6 +19,8 @@ export interface LineRecord {
   /** Postponements: +1h, Keep, editing `@time` later. Drags don't count. */
   readonly postpones?: number;
   readonly doneAt?: number | null;
+  /** Put there by "Fill with examples"; "Remove examples" takes only these lines away. */
+  readonly example?: boolean;
   /** Carried over from v0.1 (energy, estimate, tags). */
   readonly legacy?: Readonly<{ energy?: string; estimateMin?: number; tags?: readonly string[] }>;
 }

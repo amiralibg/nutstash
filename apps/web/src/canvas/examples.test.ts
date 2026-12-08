@@ -85,7 +85,9 @@ describe("examples", () => {
     checkLayout(ed);
     removeExamples(ed);
     expect(hasExamples(ed)).toBe(false);
-    expect(texts(ed)).toHaveLength(1);
+    expect(
+      texts(ed).map((it) => (it.data as unknown as TextData).lines.map((l) => l.text).join("/")),
+    ).toEqual(["# Work"]);
   });
 
   it("tidy all puts spilled text back into its loop by import id", () => {
@@ -116,5 +118,33 @@ describe("examples", () => {
     checkLayout(ed);
     const items = boxOf(ed, "legacy-project-items-7")!;
     expect(innermost(ed, items)?.id).toBe("legacy-loop-project-7");
+  });
+});
+
+describe("removing examples", () => {
+  it("keeps lines that arrived in an example block, and the loop around them", () => {
+    const ed = make();
+    addExamples(ed);
+    const inboxList = texts(ed).find((it) =>
+      (it.data as unknown as TextData).lines.some((l) => l.text.includes("dentist")),
+    )!;
+    const lines = (inboxList.data as unknown as TextData).lines;
+    ed.store.update<TextData>(inboxList.id, {
+      data: {
+        lines: [
+          { id: "mine", text: "[ ] from Telegram", created: 0, touched: 0, postpones: 0 },
+          ...lines,
+        ],
+      },
+    });
+    removeExamples(ed);
+    expect(hasExamples(ed)).toBe(false);
+    const left = texts(ed).map((it) => (it.data as unknown as TextData).lines.map((l) => l.text));
+    expect(left).toEqual(expect.arrayContaining([["[ ] from Telegram"], ["# Inbox"]]));
+    expect(left).toHaveLength(2);
+    // Its loop stays, still named Inbox; the rest are gone.
+    const loops = ed.store.all().filter(isLoop);
+    expect(loops).toHaveLength(1);
+    expect(loopName(ed, loops[0]!)).toBe("Inbox");
   });
 });

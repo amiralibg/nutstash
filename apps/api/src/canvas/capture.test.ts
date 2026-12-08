@@ -2,6 +2,7 @@ import { decodePoints } from "@wisp/canvas-core/headless";
 import {
   at,
   boxesOverlap,
+  HOUR,
   boxInside,
   estimateTextSize,
   parseLine,
@@ -44,7 +45,7 @@ describe("captureInto", () => {
     expect(r).toMatchObject({ merged: false, task: false, onlyMemory: false });
   });
 
-  it("puts the newest capture on top and pushes older ones down", () => {
+  it("puts the newest capture at the top of the Inbox list", () => {
     const d = new Y.Doc();
     const a = captureInto(d, { kind: "text", text: "first", source: "tg:1" }, opts);
     const b = captureInto(
@@ -52,9 +53,72 @@ describe("captureInto", () => {
       { kind: "text", text: "second\nmore", source: "tg:1" },
       { ...opts, now: NOW + 10 * 60_000 },
     );
-    const ya = Number(items(d).get(a.itemId)!.get("y"));
-    const yb = Number(items(d).get(b.itemId)!.get("y"));
-    expect(yb).toBeLessThan(ya);
+    expect(b.itemId).toBe(a.itemId);
+    expect(b.merged).toBe(false); // not a burst: ten minutes apart
+    expect(texts(d, a.itemId)).toEqual(["second", "more", "first"]);
+  });
+
+  it("joins the tasks already in the Inbox and moves everything else down", () => {
+    const d = new Y.Doc();
+    captureInto(d, { kind: "text", text: "seed", source: "tg:1" }, opts);
+    const inbox = findInbox(d)!;
+    // The owner's Inbox: their own list (not a capture) and a note below it.
+    const list = [...items(d).entries()].find(
+      ([, y]) => y.get("type") === "text" && y !== items(d).get(inbox.id),
+    )![0];
+    const mine = (text: string) => ({ id: text, text, created: NOW, touched: NOW, postpones: 0 });
+    const listY = items(d).get(list)!;
+    (listY.get("data") as Y.Map<unknown>).set("lines", [
+      mine("[ ] call the dentist @tomorrow"),
+      mine("[ ] reply to Sara about the trip"),
+    ]);
+    (listY.get("meta") as Y.Map<unknown>).delete("capture");
+    const note = new Y.Map<unknown>();
+    const noteData = new Y.Map<unknown>();
+    noteData.set("lines", [mine("a note under the list")]);
+    note.set("type", "text");
+    note.set("x", inbox.x);
+    note.set("y", Number(listY.get("y")) + 90);
+    note.set("w", 0);
+    note.set("h", 0);
+    note.set("scale", 1);
+    note.set("z", "a9");
+    note.set("data", noteData);
+    note.set("meta", new Y.Map());
+    items(d).set("note", note);
+    const noteTop = Number(note.get("y"));
+
+    const r = captureInto(
+      d,
+      { kind: "text", text: "Starting landin custom script style @3pm", source: "tg:9" },
+      { ...opts, now: NOW + HOUR },
+    );
+    expect(r.itemId).toBe(list);
+    expect(texts(d, list)[0]).toMatch(/^\[ \] Starting landin/);
+    expect(texts(d, list).slice(1)).toEqual([
+      "[ ] call the dentist @tomorrow",
+      "[ ] reply to Sara about the trip",
+    ]);
+    // The note moved down by the new line, so nothing overlaps.
+    const listBox = { x: inbox.x, y: Number(listY.get("y")), ...estimateTextSize(lines(d, list)) };
+    const noteBox = { x: inbox.x, y: Number(note.get("y")), ...estimateTextSize(lines(d, "note")) };
+    expect(Number(note.get("y"))).toBeGreaterThan(noteTop);
+    expect(boxesOverlap(listBox, noteBox)).toBe(false);
+
+    // A burst keeps its order; undo takes out just its lines.
+    const r2 = captureInto(
+      d,
+      { kind: "text", text: "and a second thought", source: "tg:9" },
+      { ...opts, now: NOW + HOUR + 30_000 },
+    );
+    expect(r2.merged).toBe(true);
+    expect(texts(d, list)[1]).toBe("and a second thought");
+    undoCapture(d, r);
+    expect(texts(d, list)).toEqual([
+      "and a second thought",
+      "[ ] call the dentist @tomorrow",
+      "[ ] reply to Sara about the trip",
+    ]);
   });
 
   it("keeps every capture inside the Inbox loop, apart, growing the loop as they pile up", () => {
