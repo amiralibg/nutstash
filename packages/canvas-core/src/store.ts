@@ -43,6 +43,18 @@ export interface StoreChange {
   readonly removed: ReadonlySet<string>;
   /** True when the change came from this client. */
   readonly local: boolean;
+  /**
+   * World bounds that updated and removed items had just before this change (indexed items
+   * only). Lets listeners tell a move from a resize, or where something used to be.
+   */
+  readonly before: ReadonlyMap<string, Box>;
+}
+
+/** A measured DOM size changed (see {@link Store.setMeasured}). */
+export interface MeasureChange {
+  readonly id: string;
+  /** The item's world bounds before the new size, if it was indexed. */
+  readonly before: Box | undefined;
 }
 
 interface IndexEntry {
@@ -53,7 +65,7 @@ interface IndexEntry {
   id: string;
 }
 
-type StoreEvents = { change: StoreChange; unknownType: string };
+type StoreEvents = { change: StoreChange; unknownType: string; measure: MeasureChange };
 
 const randomId = (): string =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -203,9 +215,16 @@ export class Store {
   setMeasured(id: string, size: Size): void {
     const prev = this.measured.get(id);
     if (prev && Math.abs(prev.w - size.w) < 0.5 && Math.abs(prev.h - size.h) < 0.5) return;
+    const before = this.indexedBox(id);
     this.measured.set(id, size);
     this.reindex(id);
     this.itemSignals.get(id)?.notify();
+    this.events.emit("measure", { id, before });
+  }
+
+  private indexedBox(id: string): Box | undefined {
+    const e = this.entries.get(id);
+    return e ? { x: e.minX, y: e.minY, w: e.maxX - e.minX, h: e.maxY - e.minY } : undefined;
   }
 
   getMeasured(id: string): Size | undefined {
@@ -420,6 +439,11 @@ export class Store {
     }
     for (const id of added) removed.delete(id);
     for (const id of [...added, ...removed]) updated.delete(id);
+    const before = new Map<string, Box>();
+    for (const id of [...updated, ...removed]) {
+      const b = this.indexedBox(id);
+      if (b) before.set(id, b);
+    }
     let zChanged = added.size > 0 || removed.size > 0;
     if (added.size > 500) {
       // Loading a document or a big paste: one bulk load beats thousands of inserts.
@@ -446,7 +470,13 @@ export class Store {
       this.maxZ = null;
     }
     this.version++;
-    const change: StoreChange = { added, updated, removed, local: tr.origin === LOCAL_ORIGIN };
+    const change: StoreChange = {
+      added,
+      updated,
+      removed,
+      local: tr.origin === LOCAL_ORIGIN,
+      before,
+    };
     for (const id of [...added, ...updated, ...removed]) this.itemSignals.get(id)?.notify();
     this.events.emit("change", change);
     this.signal.notify();

@@ -34,7 +34,6 @@ import {
   setCaret,
   unmarkAtStart,
 } from "../live-lines.js";
-import { fitLoopAround } from "../tidy.js";
 import { ui, useUi } from "../ui.js";
 
 /** A text block: lines of loose text, `[ ]` tasks, `# headings` and `→ steps`. */
@@ -179,9 +178,8 @@ function TextEditor({ item }: { item: ItemSnapshot<TextData> }) {
       blockText(lines) !== blockText(item.data.lines) ||
       lines.some((l, i) => l !== item.data.lines[i])
     ) {
+      // Once measured, awareness makes room for it (see ../awareness.ts).
       editor.store.update<TextData>(item.id, { data: { lines } });
-      // Once the new text is measured, grow its loop if the text now runs past the edge.
-      fitLoopAround(editor, item.id);
     }
   };
 

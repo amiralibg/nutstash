@@ -365,6 +365,72 @@ test("a loop grows when the text inside it runs past its edge", async ({ page })
   expect((await loop.boundingBox())!.width).toBeGreaterThan(small.width);
 });
 
+test("awareness: Wesend grows, Landing page slides down, Work stretches; one undo", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("button", { name: "Got it" }).click();
+  const rect = async (x0: number, y0: number, x1: number, y1: number) => {
+    await page.keyboard.press("r");
+    await page.mouse.move(x0, y0);
+    await page.mouse.down();
+    await page.mouse.move(x1, y1, { steps: 8 });
+    await page.mouse.up();
+    await page.keyboard.press("w");
+  };
+  await rect(440, 130, 1200, 570); // Work
+  await rect(480, 220, 940, 360); // Wesend
+  await rect(480, 390, 940, 530); // Landing page
+  await write(page, 490, 165, "# Work");
+  await write(page, 510, 250, "# Wesend");
+  await write(page, 510, 420, "# Landing page");
+  const strokes = page.locator(".cv-stroke");
+  await expect(strokes).toHaveCount(3);
+  const [work, wesend, landing] = [0, 1, 2].map((i) => strokes.nth(i));
+  const before = {
+    work: (await work!.boundingBox())!,
+    landing: (await landing!.boundingBox())!,
+  };
+
+  // A pause, as a person would make: the next edit is its own undo step.
+  await page.waitForTimeout(700);
+  // Tasks go into Wesend until its block runs past the bottom of the loop.
+  await page.locator(".cv-item .text", { hasText: "Wesend" }).click();
+  await expect(page.getByRole("textbox", { name: "Edit text" })).toBeFocused();
+  for (let i = 1; i <= 6; i++) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(`[ ] wesend task ${i}`);
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("textbox", { name: "Edit text" })).toHaveCount(0);
+
+  const block = page.locator(".cv-item:has(.text)", { hasText: "Wesend" });
+  await expect
+    .poll(async () => (await landing!.boundingBox())!.y)
+    .toBeGreaterThan(before.landing.y + 40);
+  await page.waitForTimeout(400); // let the glide finish
+  const w = (await wesend!.boundingBox())!,
+    l = (await landing!.boundingBox())!,
+    k = (await work!.boundingBox())!;
+  expect(inside((await block.boundingBox())!, w)).toBe(true);
+  expect(overlaps(w, l)).toBe(false);
+  expect(inside(l, k)).toBe(true);
+  expect(k.y + k.height).toBeGreaterThan(before.work.y + before.work.height);
+  // The Landing page heading slid down with its loop.
+  const heading = page.locator(".cv-item:has(.text)", { hasText: "Landing page" });
+  expect(inside((await heading.boundingBox())!, l)).toBe(true);
+
+  // One undo takes back the tasks and every push.
+  await page.keyboard.press("v");
+  await page.mouse.click(1240, 760); // focus the canvas
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(block.locator(".task")).toHaveCount(0);
+  await expect
+    .poll(async () => Math.round((await landing!.boundingBox())!.y))
+    .toBe(Math.round(before.landing.y));
+  expect(Math.round((await work!.boundingBox())!.height)).toBe(Math.round(before.work.height));
+});
+
 test("resize a loop by its edges and corners; the pen keeps its width", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Got it" }).click();

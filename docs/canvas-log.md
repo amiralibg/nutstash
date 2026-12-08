@@ -267,3 +267,54 @@ The owner asked for drawn loops and rectangles to be real projects and categorie
 - **A starter canvas.** Someone new (no v0.1 tasks or projects, an empty canvas) gets Inbox, Work with two projects, Life, Health and Admin with a few believable tasks and dues, laid out by `legacyToCanvas` from `starterExport`. It happens in the same once-per-user migration, which now also runs when the web app first asks for the canvas, so accounts made after a server start get it too. Fill with examples and Remove examples are gone; existing canvases keep what they have.
 - Fixed on the way: closing the popover hands the keyboard back to the canvas (so ⌘Z works), and the date input behind "Pick…" no longer covers the whole popover.
 - Tests: sections (naming, nesting, lists, finding by typed name, adding with room made, moving with steps) in `shared`; routing, moving and undo after a move on the server; an e2e flow adds a date from the calendar, changes it from the chip, moves the task into a rectangle section and undoes.
+
+## Awareness: the canvas makes room (stage 1 of 3: push on grow and drop)
+
+The owner's case: in the `Work` area, the `Wesend` project grew as tasks were added, ran into `Landing page` below it, and its text spilled over the edge. Tidy repaired it only when asked. Now the canvas stays clash-free as you work.
+
+**Done** (PR "feat: awareness, stage 1"):
+
+- **Engine plugins.** `createEditor({ plugins })`; a plugin is `{ name, setup(editor) → { api, dispose? } }` and `editor.plugin(name)` returns its API. No plugin is on by default.
+- **`@wisp/canvas-core/awareness`**, its own entry point (3.3 KB gzipped). It reacts to this client's own changes only, once per change: at the end of a transaction, when a drag, resize or `history.group` settles (never mid-drag), and when an item it just saw change is measured at a new size. Siblings the changed item overlaps are pushed: what was below goes down, what was beside goes right, others the shorter way; top to bottom, each clearing everything placed before it, up to 3 deep, then the rest of the column slides as one piece. A pushed loop carries what's in it. Then the container grows (never shrinks), which may push its own siblings, up the chain. Pushes join the change's undo step and glide for 200 ms (not with reduced motion).
+- Generic engine hooks it needs: `StoreChange.before`, the store's `measure` event, `history.inGesture` / `onSettle` / `amend`, `renderer.itemElement`.
+- **Wisp** (`apps/web/src/canvas/awareness.ts`): text, images, voice, links, timers and loops are solid; loops are containers (a loop must hold another loop's whole outline, and any other item's centre, as in Tidy's `ownerOf`); a loop grows by stretching its drawn line at the middle (`growOutlineToFit`), so corners keep their shape. A block open for typing waits until you leave it. Holding ⌘ while dropping places something exactly (the Tidy e2e uses it to pile blocks on purpose). `fitLoopAround` and `growLoopTo` are gone: the plugin does their job and also moves what's below.
+- **Server capture paths are unchanged.** The section planners (`planAddLines` and friends) still lay out captures on the server; their edits arrive by sync, which awareness never acts on (a unit test applies a planner's capture to a server copy and syncs it in: nothing extra moves, nothing to undo).
+
+**Demo:**
+
+```sh
+pnpm dev   # sign in, open /
+```
+
+Draw a big rectangle (Work) with two rectangles inside it, one above the other, each with a `# heading`. Open the top one's heading and add tasks with Enter until the block runs past the rectangle: on Escape the top rectangle stretches, the bottom one glides down with its heading, and Work stretches to hold it. ⌘Z once puts everything back. Drop a block onto another: the one underneath slides out of the way; hold ⌘ while dropping to pile them.
+
+Engine only: `pnpm --filter @wisp/canvas-playground dev` and open `/?aware=1` (boxes push each other; there are no frames in the seed, the perf test makes them).
+
+**Benchmarks** (production build, headless Chromium, M4 Air, awareness installed for every test):
+
+| Metric                                      | Budget   | Before | With awareness |
+| ------------------------------------------- | -------- | ------ | -------------- |
+| Pan/zoom p95 frame                          | 60 fps   | 16.8   | 16.8 ms        |
+| Pan/zoom main thread per frame              | (track)  | 0.62   | 0.61 ms        |
+| Zoom 1 → 0.06 → 1 p95 frame                 | 60 fps   | 16.8   | 16.7 ms        |
+| Drag one item, scripting per frame          | < 4 ms   | 0.65   | 0.75 ms        |
+| Open 7,000 items from IndexedDB             | < 300 ms | 83     | 88 ms          |
+| Awareness, 300 grows among 8,320 items: p95 | < 2 ms   | –      | 0.2 ms         |
+| (same) mean / worst                         |          | –      | 0.06 / 0.9 ms  |
+| core + react, gzip, without Yjs             | < 40 KB  | –      | 29.9 KB        |
+| awareness entry, gzip                       | < 4 KB   | –      | 3.3 KB         |
+
+The stress case grows 300 boxes, half on the open 5,000-item grid and half inside 40 frames of 32 tightly packed boxes (cascades and frame growth), about 6,000 pushes in all. The figure is planning time; writing the moves costs what any move of those items costs.
+
+**Decisions made while building:**
+
+- Which way to push comes from where the neighbour was before the change (below → down, beside → right), not from the shorter distance alone: a block growing by 400 px over a list pushed the list sideways otherwise.
+- Pushed items are placed top to bottom, each clearing everything already placed, rather than item by item from each pusher: stacked neighbours otherwise piled up on the same spot and used up the cascade depth.
+- Past the cascade limit the column slides as one piece only as far as things are actually in the way, not to the container's bottom: on the open canvas an unbounded column meant moving hundreds of items.
+- A measured size change joins the undo step of the change it follows (`history.amend`), and only when it writes something: amending with nothing to do kept the capture window open and merged later edits into one step.
+
+**Open questions:**
+
+- On the open canvas (no container), a big grow in a dense area can cascade far: in an early version of the stress case a single grow moved ~800 items in ~50 ms. Bounded by real collisions now, but nothing caps it.
+- Text that has never been measured (off screen) counts at the text type's placeholder size, 240 × 30. Pushes happen next to what you changed, which is on screen, so this hasn't shown up.
+- The CI baseline for the awareness metric is filled in after the first CI run (the test itself fails above 2 ms).

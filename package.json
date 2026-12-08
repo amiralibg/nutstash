@@ -47,6 +47,17 @@
       ],
       "limit": "40 KB",
       "gzip": true
+    },
+    {
+      "name": "canvas-core/awareness plugin (gzip, without core)",
+      "path": [
+        "packages/canvas-core/dist/awareness.js"
+      ],
+      "ignore": [
+        "yjs"
+      ],
+      "limit": "4 KB",
+      "gzip": true
     }
   ]
 }

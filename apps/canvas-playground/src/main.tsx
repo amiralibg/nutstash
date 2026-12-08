@@ -11,23 +11,26 @@ import { IndexeddbPersistence } from "y-indexeddb";
 import * as Y from "yjs";
 import { seed } from "./seed.js";
 import "./styles.css";
-import { boxType, noteType } from "./types.js";
+import { boxType, noteType, type BoxData } from "./types.js";
+import { awareness, awarenessOf, type AwarenessApi } from "@wisp/canvas-core/awareness";
 
 /**
  * Query parameters:
  *   ?stress=5000&strokes=2000   seed that many items and strokes
  *   ?db=name                    persist in IndexedDB under that name (seeds only when empty)
  *   ?hud=0                      hide the stats line
+ *   ?aware=1                    awareness: items push each other aside; frames hold boxes
  */
 const params = new URLSearchParams(location.search);
 const stress = Number(params.get("stress") ?? 0);
 const strokes = Number(params.get("strokes") ?? 0);
 const dbName = params.get("db");
+const aware = params.get("aware") === "1";
 
 const perf = { commits: 0, ready: false };
 declare global {
   interface Window {
-    __canvas: { editor: Editor; perf: typeof perf };
+    __canvas: { editor: Editor; perf: typeof perf; aware: AwarenessApi | undefined };
   }
 }
 
@@ -38,6 +41,13 @@ const editor = createEditor({
   types: [noteType, boxType],
   adapter: reactAdapter,
   camera: localStorageCameraStore(`playground:camera:${dbName ?? "mem"}`),
+  plugins: aware
+    ? [
+        awareness({
+          container: (it) => it.type === "box" && (it.data as Partial<BoxData>).frame === true,
+        }),
+      ]
+    : [],
   ...(dbName
     ? {
         persistence: (d: Y.Doc): Persistence => {
@@ -47,7 +57,7 @@ const editor = createEditor({
       }
     : {}),
 });
-window.__canvas = { editor, perf };
+window.__canvas = { editor, perf, aware: awarenessOf(editor) };
 
 async function load(): Promise<void> {
   if (editor.persistence) await editor.persistence.whenSynced;

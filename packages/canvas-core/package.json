@@ -14,6 +14,10 @@
     "./headless": {
       "types": "./src/headless.ts",
       "default": "./src/headless.ts"
+    },
+    "./awareness": {
+      "types": "./src/awareness.ts",
+      "default": "./src/awareness.ts"
     }
   },
   "publishConfig": {
@@ -25,6 +29,10 @@
       "./headless": {
         "types": "./dist/headless.d.ts",
         "default": "./dist/headless.js"
+      },
+      "./awareness": {
+        "types": "./dist/awareness.d.ts",
+        "default": "./dist/awareness.js"
       }
     }
   },

@@ -43,6 +43,7 @@ import { addLink, linkType } from "./types/link.js";
 import { timerType } from "./types/timer.js";
 import { voiceType } from "./types/voice.js";
 import { ui } from "./ui.js";
+import { wispAwareness } from "./awareness.js";
 import { linesFromText } from "@wisp/shared";
 
 /** What decorate() reads; updated outside React renders. */
@@ -131,6 +132,8 @@ function WispCanvas({
     camera: localStorageCameraStore(`wisp:camera:${userId}`),
     decorate: wispDecorate(deco.read),
     inkSize: 2.6,
+    // Blocks and loops make room for each other as they grow or are dropped.
+    plugins: [wispAwareness((id) => ui.get().editingId === id)],
   });
 
   // Theme on <html> while the canvas is open.
