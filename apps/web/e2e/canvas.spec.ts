@@ -164,7 +164,8 @@ test("the brief: due lines in Now with Done and +1h, quiet blocks with Keep", as
   await write(page, 900, 650, "remember: I work best before noon");
   await brief.getByRole("button", { name: /Memory/ }).click();
   await expect(brief.getByText("I work best before noon")).toBeVisible();
-  await expect(brief.getByText(/sharp hours/)).toBeVisible();
+  // The memory line depends on the hour: before 5am it says to sleep instead.
+  await expect(brief.getByText(/sharp hours|It's late/)).toBeVisible();
 
   // B folds the brief into a pill.
   await page.keyboard.press("b");
