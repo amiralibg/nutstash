@@ -1,6 +1,6 @@
 import { subscribeClock } from "./context.js";
 import type { Editor, ItemSnapshot } from "@wisp/canvas-core";
-import { blockTouched, buildBrief, type Brief, type BriefBlock } from "@wisp/shared";
+import { blockTouched, buildBrief, inPolygon, type Brief, type BriefBlock } from "@wisp/shared";
 import { useEffect, useState } from "react";
 import { now } from "./clock.js";
 import type { WispDoc } from "./doc.js";
@@ -13,19 +13,6 @@ interface LoopInfo {
   name: string | null;
   outline: { x: number; y: number }[];
   area: number;
-}
-
-function inPolygon(
-  p: { x: number; y: number },
-  poly: readonly { x: number; y: number }[],
-): boolean {
-  let c = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const a = poly[i]!,
-      b = poly[j]!;
-    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) c = !c;
-  }
-  return c;
 }
 
 /** Text blocks in brief form, each tagged with the innermost loop it sits in. */

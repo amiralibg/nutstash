@@ -20,6 +20,13 @@ export function Icon({ children, size = 17 }: { children: ReactNode; size?: numb
 }
 
 export const icons = {
+  tidy: (
+    <>
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="3.5" y="13.5" width="17" height="7" rx="1.5" />
+    </>
+  ),
   move: <path d="M5.5 3.5l13 6.3-5.7 1.9-1.9 5.8z" />,
   write: (
     <>
