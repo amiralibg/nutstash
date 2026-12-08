@@ -60,7 +60,7 @@ export interface EditorEvents {
   hold: { id: string };
   /** An item was opened (double-click, Enter). */
   open: { id: string };
-  /** A drag or resize of these items finished. */
+  /** A drag or resize of these items finished. Changes made here join its undo step. */
   transformEnd: { ids: readonly string[]; kind: "move" | "resize" };
   /** A click on empty canvas. */
   canvasClick: { world: Point; screen: Point; pointerType: string };

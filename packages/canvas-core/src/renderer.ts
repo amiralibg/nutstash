@@ -1,3 +1,4 @@
+import { HANDLES } from "./resize.js";
 import type { Camera } from "./camera.js";
 import { inkPath, inkPoints, type InkData } from "./ink.js";
 import type { AnyItemType, ItemSnapshot, Lod } from "./item-type.js";
@@ -690,17 +691,17 @@ export class Renderer {
     group.hidden = false;
     setBox(group, toScreen(union), "cv-sel-group");
     if (!group.firstChild) {
-      for (const h of ["nw", "ne", "se", "sw"]) {
+      for (const h of HANDLES) {
         const handle = div("cv-handle");
         handle.dataset.handle = h;
         group.append(handle);
       }
     }
-    const resizable = ids.some((id) => {
-      const t = this.host.types.get(this.host.store.get(id)?.type ?? "");
-      return t && t.resize !== "none";
-    });
+    const modes = ids.map((id) => this.host.types.get(this.host.store.get(id)?.type ?? "")?.resize);
+    const resizable = modes.some((m) => m !== "none");
     group.classList.toggle("cv-no-handles", !resizable);
+    // Edges change one dimension: only items that resize as a box can do that.
+    group.classList.toggle("cv-corners-only", !modes.some((m) => m === "box"));
   }
 }
 
@@ -772,6 +773,11 @@ export const CORE_CSS = `
 .cv-handle[data-handle=ne]{right:-8px;top:-8px;cursor:nesw-resize}
 .cv-handle[data-handle=se]{right:-8px;bottom:-8px;cursor:nwse-resize}
 .cv-handle[data-handle=sw]{left:-8px;bottom:-8px;cursor:nesw-resize}
+.cv-handle[data-handle=n]{left:50%;top:-8px;cursor:ns-resize}
+.cv-handle[data-handle=s]{left:50%;bottom:-8px;cursor:ns-resize}
+.cv-handle[data-handle=e]{right:-8px;top:50%;cursor:ew-resize}
+.cv-handle[data-handle=w]{left:-8px;top:50%;cursor:ew-resize}
+.cv-corners-only .cv-handle[data-handle=n],.cv-corners-only .cv-handle[data-handle=s],.cv-corners-only .cv-handle[data-handle=e],.cv-corners-only .cv-handle[data-handle=w]{display:none}
 .cv-marquee{background:color-mix(in srgb,var(--canvas-accent,#8d9aff) 10%,transparent);border:1px solid color-mix(in srgb,var(--canvas-accent,#8d9aff) 55%,transparent);border-radius:2px}
 .cv-marquee[hidden]{display:none}
 .cv-guide{position:absolute;left:0;top:0;background:var(--canvas-guide,var(--canvas-accent,#8d9aff))}

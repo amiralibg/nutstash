@@ -71,8 +71,28 @@ export interface ItemType<D extends object = Record<string, unknown>, R = unknow
   open?(ctx: ItemContext<D>): void;
   readonly actions?: Readonly<Record<string, (ctx: ItemContext<D>, arg?: unknown) => void>>;
   hitTest?(item: ItemSnapshot<D>, p: Point, tolerance: number): boolean;
+  /**
+   * How resize handles change the item: `scale` (uniformly, the default), `box` (width and
+   * height on their own, through {@link ItemType.resizeTo}) or `none` (it only moves).
+   */
   readonly resize?: "scale" | "box" | "none";
+  /**
+   * For `resize: "box"`: the change that fits the item to `to`, its new world box (where
+   * `x`/`y` and `w`/`h` times `scale` land). Default: `{ x, y, w, h }` with scale undone.
+   * Ink uses it to move its points, so the pen keeps its width.
+   */
+  resizeTo?(item: ItemSnapshot<D>, to: Box): ResizePatch<D>;
   readonly clipboard?: { toText?(d: D): string; toHtml?(d: D): string };
+}
+
+/** What {@link ItemType.resizeTo} returns: new geometry, and data when the shape changes. */
+export interface ResizePatch<D extends object> {
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  scale?: number;
+  data?: Partial<D>;
 }
 
 /** Any item type, for collections. */

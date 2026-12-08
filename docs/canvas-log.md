@@ -198,3 +198,13 @@ The owner tried v0.3.0 and asked for readable glass, hand-drawn shapes, free res
 - Users already migrated keep their canvas. **Add → Tidy this loop** re-lays out what is directly inside the selected loop (or the loop at the centre of the screen): heading first, then the rest in reading order in rows as wide as the loop; nested loops move with what is in them; the loop grows to fit. One undo step.
 - When a text edit leaves a block running past the edge of the loop it starts in, the loop stretches around it (checked again as the block is re-measured).
 - Fixed on the way: after choosing an Add menu entry, keyboard focus was left on a button that no longer existed, so ⌘Z and the arrows did nothing until you clicked the canvas. The menu now hands focus back to the canvas.
+
+**Resize freely** (resize PR).
+
+- Selections have eight handles. Edges change one dimension and corners both, on their own; Shift keeps the ratio (an edge then grows the other side evenly about the middle); Alt resizes from the centre. Text and images still scale evenly, so a selection of only those shows corners only and keeps its shape.
+- Item types pick `resize: "scale" | "box" | "none"`, and `box` types may define `resizeTo`. Ink (and so every loop) is now `box`: `resizeInk` moves the points and keeps the pen at the width it showed, so a loop gets wider without a fatter line.
+- Snapping while resizing: the edges a handle moves snap to the left, centre and right (top, middle, bottom) of items around the viewport, with the same guides; ⌘/Ctrl skips it. Snapping nudges the pointer, so Shift and Alt still hold. This closes the "snapping while resizing" leftover from the Phase 2 follow-up.
+- One undo step per drag. Fixed on the way: `transformEnd` fired after the gesture's undo step closed, so Wisp's "touched" update became a step of its own and the first ⌘Z after any drag or resize seemed to do nothing. It now fires inside the step.
+- Tests: `resizeBox`, `mapBox`, `snapResize` and editor flows (ink stretched by its points with the same pen, Alt from the centre, snapping, undo) in `packages/canvas-core/test/resize.test.ts`; an e2e flow resizes a loop by its right edge (wider, same height, same pen thickness measured on the outline), then by a corner with Shift, then undoes each drag.
+
+**Benchmarks** (M4 Air, production build, same harness): pan/zoom p95 16.8 ms, main thread 0.61 ms/frame; zoom across every LOD p95 16.7 ms; drag 0.57 ms scripting per frame; open 7,000 items median 94 ms. core + react 26.3 KB gzipped of 40.

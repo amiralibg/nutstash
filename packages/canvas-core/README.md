@@ -69,7 +69,7 @@ Ink is the built-in `ink` type: points are simplified (Ramer–Douglas–Peucker
 
 ### Input
 
-Pointer Events with coalesced samples for ink and pen pressure. Ctrl/⌘+wheel and trackpad pinch zoom at the cursor, wheel pans, Alt+wheel resizes the item under the cursor, space- or middle-drag pans, Shift+drag draws from any tool, two-finger pinch on touch, Safari gesture events.
+Pointer Events with coalesced samples for ink and pen pressure. Ctrl/⌘+wheel and trackpad pinch zoom at the cursor, wheel pans, Alt+wheel resizes the item under the cursor, eight selection handles resize (Shift keeps the ratio, Alt from the centre, edges snap to neighbours), space- or middle-drag pans, Shift+drag draws from any tool, two-finger pinch on touch, Safari gesture events.
 
 Keys (when the canvas has focus): ⌘/Ctrl+Z, ⇧⌘Z, ⌘A, ⌘D, ⌘C/X/V, Delete, arrows nudge (Shift: 10px), Alt+arrows (or arrows with nothing selected) move to the nearest item that way, Enter opens, Escape, `+`/`-`, Shift+1 fit, Shift+2 zoom to selection, `]`/`[` front/back.
 

@@ -364,3 +364,64 @@ test("a loop grows when the text inside it runs past its edge", async ({ page })
     .toBe(true);
   expect((await loop.boundingBox())!.width).toBeGreaterThan(small.width);
 });
+
+test("resize a loop by its edges and corners; the pen keeps its width", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Got it" }).click();
+  await drawLoop(page, 640, 400, 200, 120);
+  await page.keyboard.press("v");
+  const loop = page.locator(".cv-stroke").first();
+  const start = (await loop.boundingBox())!;
+  await page.mouse.click(start.x + 2, start.y + start.height / 2); // on the stroke
+  const handle = (h: string) => page.locator(`.cv-handle[data-handle="${h}"]`);
+  await expect(handle("e")).toBeVisible();
+  // Pen thickness in screen pixels: scan down through the outline at the top centre.
+  const penWidth = () =>
+    loop.evaluate((g) => {
+      const path = g.querySelector("path")!;
+      const r = path.getBoundingClientRect();
+      const inv = path.getScreenCTM()!.inverse();
+      let n = 0;
+      for (let y = r.top - 2; y < r.top + 30; y += 0.25) {
+        const p = new DOMPoint(r.left + r.width / 2, y).matrixTransform(inv);
+        if (path.isPointInFill(p) && !path.isPointInFill(new DOMPoint(p.x, p.y + 0.01))) break;
+        if (path.isPointInFill(p)) n++;
+      }
+      return n / 4;
+    });
+  const pen = await penWidth();
+  expect(pen).toBeGreaterThan(1);
+
+  // Right edge: wider, same height.
+  const e = (await handle("e").boundingBox())!;
+  await page.mouse.move(e.x + e.width / 2, e.y + e.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(e.x + 150, e.y + 40, { steps: 6 });
+  await page.mouse.up();
+  const wide = (await loop.boundingBox())!;
+  expect(wide.width).toBeGreaterThan(start.width + 120);
+  expect(Math.abs(wide.height - start.height)).toBeLessThan(3);
+  expect(Math.abs(wide.x - start.x)).toBeLessThan(3);
+  expect(Math.abs((await penWidth()) - pen)).toBeLessThan(0.6);
+
+  // Bottom-right corner with Shift keeps the new ratio.
+  const se = (await handle("se").boundingBox())!;
+  await page.keyboard.down("Shift");
+  await page.mouse.move(se.x + se.width / 2, se.y + se.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(se.x + 60, se.y + 200, { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  const big = (await loop.boundingBox())!;
+  expect(big.width / big.height).toBeCloseTo(wide.width / wide.height, 1);
+
+  // Each drag is one undo step.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect
+    .poll(async () => Math.round((await loop.boundingBox())!.height))
+    .toBe(Math.round(wide.height));
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect
+    .poll(async () => Math.round((await loop.boundingBox())!.width))
+    .toBe(Math.round(start.width));
+});
