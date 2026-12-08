@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+
+- New mark: a small flame with a bright heart, on a near-black tile with a faint glow. Every icon is regenerated (web, PWA, macOS, Windows, Linux, menu bar, tray, bot avatar, social and README images), and there's a new Telegram description picture (`brand/out/bot-description.png`). The menu bar and tray use a one-colour version.
+
 ### Added
 
 - **Archive**, beside Let go: put a task away from its date chip (or a quiet block from the brief) and it stays until you restore or delete it. Let go still purges after 30 days. The Archive panel (toolbar) has both tabs, with Restore and Delete for good; ⌘K finds both.
