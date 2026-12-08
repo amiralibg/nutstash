@@ -192,10 +192,11 @@ function WispCanvas({
     });
 
     offs.push(
-      editor.on("strokeCommit", ({ id, points }) => {
+      editor.on("strokeCommit", ({ id, points, shape }) => {
         const t = clockNow();
         editor.store.update(id, { meta: { touched: t, created: t } });
-        if (isClosedLoop(points)) makeLoop(editor, id);
+        // A rectangle or ellipse is always a loop; an arrow never is.
+        if (shape ? shape !== "arrow" : isClosedLoop(points)) makeLoop(editor, id);
       }),
       editor.on("transformEnd", ({ ids }) => {
         const now = clockNow();
@@ -505,6 +506,7 @@ function WispCanvas({
               task: (p) => startBlock(editor, p, "[ ] "),
               image: () => pickImages(),
               link: (p) => void addLink(editor, p),
+              tool: (id) => pick(id),
               tidy: (p) => {
                 const loop = loopToTidy(editor, { x: p.x + 80, y: p.y + 40 });
                 const done = loop ? tidyLoop(editor, loop.id) : false;

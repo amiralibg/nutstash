@@ -8,6 +8,10 @@ export const TOOLS = [
   { id: "write", icon: icons.write, key: "w", name: "write" },
   { id: "task", icon: icons.task, key: "t", name: "task" },
   { id: "draw", icon: icons.draw, key: "i", name: "draw" },
+  { id: "rect", icon: icons.rect, key: "r", name: "rect" },
+  { id: "ellipse", icon: icons.ellipse, key: "o", name: "ellipse" },
+  // A is Add, so arrows take L (for "line"), as in Figma and Excalidraw.
+  { id: "arrow", icon: icons.arrow, key: "l", name: "arrow" },
   { id: "erase", icon: icons.erase, key: "e", name: "erase" },
 ] as const;
 

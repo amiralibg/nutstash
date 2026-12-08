@@ -12,7 +12,8 @@ export interface DrawData {
   frame: number;
 }
 
-function screenPath(
+/** A live stroke's outline in screen space, for the overlay while drawing. */
+export function screenPath(
   editor: Editor,
   pts: readonly InkPoint[],
   size: number,

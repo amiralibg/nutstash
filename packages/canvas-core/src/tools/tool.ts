@@ -48,6 +48,8 @@ export interface ToolDefinition<S extends string = string, C = unknown, E = unkn
   readonly id: string;
   /** CSS cursor while the tool is active. */
   readonly cursor?: string;
+  /** The tool reads Shift itself, so Shift+drag doesn't hand the gesture to Draw. */
+  readonly usesShift?: boolean;
   readonly initial: S;
   /** Fresh scratch data, created when the tool is activated. */
   context(): C;
@@ -126,6 +128,11 @@ export class ToolManager<E> {
   /** State of the tool receiving input right now. */
   get state(): string {
     return (this.temp ?? this.run)?.state ?? "";
+  }
+
+  /** Whether the active tool reads Shift itself. */
+  get usesShift(): boolean {
+    return this.run?.def.usesShift === true;
   }
 
   get cursor(): string {

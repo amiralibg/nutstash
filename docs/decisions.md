@@ -60,4 +60,6 @@ Morning brief 09:00, evening shutdown 21:30, quiet hours 23:00 to 08:00, 3 picks
 
 Nutstash becomes **Wisp**, a freeform canvas. Every decision for it, with the reasons, lives in [canvas-plan.md](canvas-plan.md). Where it contradicts an entry above (Mini App, rituals, Telegram-only login, the amber look), the canvas plan wins from v0.2.0 on.
 
+**Shapes are ink (v0.4, decided 2026-12-08).** Rectangles, ellipses and arrows live in `canvas-core` as part of the built-in `ink` type (a `shape` record in its data, plus three core tools), not as a separate item type or a Wisp-only example. A shape is a stroke someone could have drawn: the same SVG layer, codec, hit test, eraser and box resize apply, and Wisp's loop rule (`ink` + `meta.loop`) makes a rectangle or ellipse a project with no new code in the brief, the Inbox, the server or the AI summary. A separate type would have needed its own renderer path and loop detection in four places. The cost is that the engine owns a small amount of drawing style (the wobble), which is why it is seeded and deterministic.
+
 Since v0.2.0 the sections above describe Nutstash v0.1 and are kept for history. The bot's menu button now lists commands: Telegram's menu button can only open a Mini App or the command list, and the Mini App is gone, so links to the canvas ride on the bot's replies instead.

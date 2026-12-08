@@ -1,3 +1,5 @@
+import { keepArrowsAttached } from "./bindings.js";
+import type { ShapeKind } from "./shapes.js";
 import * as Y from "yjs";
 import type { BlobStore } from "./blobs.js";
 import { Camera, type CameraStore, type FitOptions } from "./camera.js";
@@ -53,7 +55,8 @@ export interface EditorEvents {
   change: StoreChange;
   unknownType: string;
   /** A stroke was drawn; `points` are the raw world points. */
-  strokeCommit: { id: string; points: readonly InkPoint[] };
+  /** A stroke or shape was drawn. `shape` says which shape, when it is one. */
+  strokeCommit: { id: string; points: readonly InkPoint[]; shape?: ShapeKind };
   itemCreate: { ids: readonly string[] };
   itemDelete: { ids: readonly string[]; items: readonly ItemSnapshot[] };
   /** Long press on an item without moving. */
@@ -177,6 +180,7 @@ export class Editor {
       this.emitter.emit("change", c);
     });
     this.store.events.on("unknownType", (t) => this.emitter.emit("unknownType", t));
+    keepArrowsAttached(this);
   }
 
   // ---- lifecycle ----

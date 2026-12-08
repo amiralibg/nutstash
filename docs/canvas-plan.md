@@ -106,6 +106,7 @@ Y.Doc
 ```
 
 - Ink strokes are items of the built-in `ink` type rendered in the SVG layer; points RDP-simplified, delta-encoded fixed-point in a `Uint8Array`.
+- Hand-drawn shapes (rectangle, ellipse, arrow; v0.4) are `ink` items whose data also carries `shape: { kind, seed, from, to, start?, end? }`. The engine generates their jittered points from that record (`shapePoints`), redraws them on resize so the wobble stays pen-sized, and keeps arrows bound to items. They stay ink, so layer, hit test, erasing, box resize and Wisp's loops need no special case.
 - Images: the doc holds only blob refs (`{ id, w, h, variants: [{ px, key }] }`); bytes in a `BlobStore` adapter (IndexedDB locally, `/api/blobs` on the server). Variants 256 / 1024 / original ≤ 2560px, decoded off the main thread.
 - Camera is not in the doc: in memory, persisted debounced to a `CameraStore` (localStorage default).
 
