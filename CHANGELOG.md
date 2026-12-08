@@ -16,6 +16,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- Tidy made loops bigger every time, and could drag a whole area around when tidying a project inside it. Tidy now fits each loop snugly around what is in it (keeping its drawn corners), shrinks loops that are too big, and a second Tidy changes nothing.
 - Bot: "Moved to …" showed the section in braces (`{Work}`), and names with `&` were escaped twice.
 
 ## [0.2.0] - 2026-12-07
