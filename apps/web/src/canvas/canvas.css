@@ -1,5 +1,5 @@
 /* Wisp canvas. Black, a faint dot grid, one periwinkle accent, warm amber for "hot".
-   Glass panels; nothing on the canvas casts a shadow. Geist everywhere. */
+   Glass panels (blur, an opaque-enough tint, hairline, top highlight); nothing casts a shadow. Geist everywhere. */
 
 :root[data-wisp] {
   --w-bg: #000;
@@ -7,13 +7,13 @@
   --w-soft: #8b8b94;
   --w-accent: #8d9aff;
   --w-hot: #ffa24c;
-  --w-glass: rgb(255 255 255 / 0.045);
-  --w-glass-2: rgb(255 255 255 / 0.08);
+  /* Opaque enough that loop outlines and headings behind a panel can't be read through it. */
+  --w-glass: rgb(18 18 22 / 0.78);
   --w-rim: rgb(255 255 255 / 0.13);
   --w-edge: rgb(255 255 255 / 0.1);
   --w-tint: rgb(255 255 255 / 0.05);
+  --w-scrim: rgb(0 0 0 / 0.35);
   --w-dots: rgb(255 255 255 / 0.075);
-  --w-lift: 0 16px 40px rgb(0 0 0 / 0.6);
   /* engine tokens */
   --canvas-bg: var(--w-bg);
   --canvas-ink: rgb(242 242 245 / 0.8);
@@ -27,13 +27,12 @@
   --w-soft: #6a6f82;
   --w-accent: #5466ff;
   --w-hot: #e07a12;
-  --w-glass: rgb(255 255 255 / 0.55);
-  --w-glass-2: rgb(255 255 255 / 0.72);
+  --w-glass: rgb(248 249 253 / 0.82);
   --w-rim: rgb(255 255 255 / 0.85);
   --w-edge: rgb(20 24 48 / 0.09);
   --w-tint: rgb(20 24 48 / 0.04);
+  --w-scrim: rgb(20 24 48 / 0.1);
   --w-dots: rgb(20 24 48 / 0.09);
-  --w-lift: 0 8px 30px rgb(20 24 48 / 0.08);
   --canvas-ink: rgb(20 22 32 / 0.8);
   --canvas-block: rgb(84 102 255 / 0.2);
   color-scheme: light;
@@ -78,12 +77,11 @@
 /* glass recipe */
 .wisp-glass {
   background: var(--w-glass);
-  backdrop-filter: blur(34px) saturate(180%);
   -webkit-backdrop-filter: blur(34px) saturate(180%);
+  backdrop-filter: blur(34px) saturate(180%);
   border: 1px solid var(--w-edge);
-  box-shadow:
-    inset 0 1px 0 var(--w-rim),
-    var(--w-lift);
+  /* the thin top highlight; no drop shadow */
+  box-shadow: inset 0 1px 0 var(--w-rim);
   color: var(--w-ink);
 }
 .wisp button {
@@ -604,7 +602,7 @@
   justify-items: center;
   align-items: start;
   padding-top: 14vh;
-  background: rgb(0 0 0 / 0.25);
+  background: var(--w-scrim);
 }
 .search {
   width: min(560px, calc(100vw - 32px));
@@ -1018,9 +1016,10 @@
   color: var(--w-ink);
   white-space: nowrap;
   background: var(--w-glass);
-  backdrop-filter: blur(34px) saturate(180%);
   -webkit-backdrop-filter: blur(34px) saturate(180%);
+  backdrop-filter: blur(34px) saturate(180%);
   border: 1px solid var(--w-edge);
+  box-shadow: inset 0 1px 0 var(--w-rim);
   animation: rise 0.5s ease-out both;
 }
 .whisper .dot {

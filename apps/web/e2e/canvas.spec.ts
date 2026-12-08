@@ -258,3 +258,21 @@ test("a share lands in the Inbox through /api/capture", async ({ page }) => {
     ),
   ).toBe(0);
 });
+
+test("glass panels blur what's behind them and cast no shadow", async ({ page }) => {
+  await open(page);
+  // The minifier once dropped the unprefixed backdrop-filter, leaving Chrome with see-through panels.
+  for (const panel of [page.locator(".tips"), page.locator(".toolbar"), page.locator(".brief")]) {
+    const style = await panel.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { filter: cs.backdropFilter, shadow: cs.boxShadow, bg: cs.backgroundColor };
+    });
+    expect(style.filter).toContain("blur(34px)");
+    expect(style.filter).toContain("saturate(1.8)");
+    // Only the inset top highlight: every shadow layer is inset.
+    for (const layer of style.shadow.split(/,(?![^(]*\))/)) expect(layer).toContain("inset");
+    // Opaque enough to read over a busy canvas.
+    const alpha = Number(/rgba?\([^)]*,\s*([\d.]+)\)/.exec(style.bg)?.[1] ?? 1);
+    expect(alpha).toBeGreaterThanOrEqual(0.7);
+  }
+});
