@@ -329,3 +329,20 @@ The stress case grows 300 boxes, half on the open 5,000-item grid and half insid
 **Benchmarks** (same setup as stage 1): drag one item 0.79 ms scripting per frame (budget 4 ms; 0.75 without preview), pan/zoom p95 16.8 ms, open 90 ms, awareness p95 0.2 ms. Gzipped awareness entry 4.2 KB (limit raised to 5 KB).
 
 **Open questions:** none.
+
+## Awareness, stage 3: pin and stack
+
+**Done** (PR "feat: awareness, stage 3"):
+
+- **Pin.** Select something and press `P` (or Add → Pin or unpin) to pin it; again to unpin. A pinned block or loop is never pushed, and what gets pushed toward it moves past it instead of onto it. Pinned blocks show a small accent dot at their top corner and pinned loops a faint glow. Stored as `meta.pinned`, so it syncs, and pinning is one undo step.
+- **Stack mode.** Add → Stack this loop (the selected loop, or the one in the middle of the screen) turns a loop into a list: its blocks line up under the first one, in their current top-to-bottom order, 24 px apart, and stay that way as they grow, when one is dropped in (at the place in the list where you drop it), or when one is removed, which closes the gap on the next change. Pinned blocks in it stay put and the list flows past them. The same entry turns it back into a free layout, which leaves things where they are. Stored as `meta.stack` on the loop.
+- Engine: `pinned` now makes items obstacles too, and there's a new `stack` option and `api.arrange(id)`.
+
+**Demo:** write two blocks one above the other, select the lower one with Move and press `P` (a dot appears); drag the upper one onto it: no ghost, and it stays. Draw a rectangle in the middle of the screen with a `# heading` and two blocks scattered inside, click empty canvas, Add → Stack this loop: they line up as a list. Add a few lines to the first one: the others move down and the rectangle stretches.
+
+**Benchmarks:** stack and pin add no per-frame work; the stress case is unchanged (p95 0.2 ms locally). Awareness entry 4.6 KB gzipped (limit 5 KB).
+
+**Open questions:**
+
+- Stack mode lays out every member of the loop on each change inside it, so a very long stacked list costs in proportion to its length (fine at hundreds; not measured beyond).
+- Removing an item from a stacked loop doesn't close the gap until the next change inside it: awareness only reacts to items that changed size or position, and a deleted item has neither.

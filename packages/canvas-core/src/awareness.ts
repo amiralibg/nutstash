@@ -63,8 +63,17 @@ export interface AwarenessOptions {
    * (for example while a modifier key is held during a drop). Default: never.
    */
   bypass?: () => boolean;
-  /** Items that are never pushed. Default: none. */
+  /**
+   * Items that are never pushed. They still take up room: pushed items move past them.
+   * Default: none.
+   */
   pinned?: (item: ItemSnapshot) => boolean;
+  /**
+   * Containers that keep their items as a vertical list: after any change inside, every
+   * member (except pinned ones) is laid out top to bottom in its current order, `gap`
+   * apart, from where the first one starts. Default: none.
+   */
+  stack?: (container: ItemSnapshot) => boolean;
   /** World pixels kept between a pushed item and what pushed it. Default 24. */
   gap?: number;
   /** Air between a container's edge and its content when it grows. Default: `gap`. */
@@ -127,6 +136,11 @@ export interface AwarenessApi {
    * transaction: inside a gesture or `history.group` they join its undo step.
    */
   resolve(ids: Iterable<string>): AwarenessResult;
+  /**
+   * Lays out a stack container now (after it becomes one), growing what holds it as needed.
+   * One local transaction.
+   */
+  arrange(containerId: string): AwarenessResult;
   /** What {@link AwarenessApi.resolve} would do, without writing anything. */
   preview(ids: Iterable<string>): AwarenessResult;
   readonly stats: Readonly<AwarenessStats>;
@@ -169,6 +183,7 @@ function defaults(editor: Editor, o: AwarenessOptions): Resolved {
       }),
     grow: o.grow ?? growBox,
     pinned: o.pinned ?? (() => false),
+    stack: o.stack ?? (() => false),
     editing: o.editing ?? (() => false),
     bypass: o.bypass ?? (() => false),
     gap,
@@ -394,12 +409,62 @@ class Plan {
   }
 
   /** The first placed item `b` overlaps. */
-  private obstacle(b: Box, placed: ReadonlySet<string>): string | null {
+  /** The first placed (or pinned) member of `k` that `b` overlaps. */
+  private obstacle(k: string | null, b: Box, placed: ReadonlySet<string>): string | null {
     for (const id of placed) {
       const ob = this.box(id);
       if (ob && overlaps(b, ob)) return id;
     }
+    for (const id of this.editor.store.query(b)) {
+      if (placed.has(id) || !this.isPinned(id) || this.containerOf(id) !== k) continue;
+      const ob = this.box(id);
+      if (ob && overlaps(b, ob)) return id;
+    }
     return null;
+  }
+
+  private isPinned(id: string): boolean {
+    const it = this.snap(id);
+    return this.isSolid(it) && this.o.pinned(it);
+  }
+
+  /** Every solid member of `k`, in reading order (top to bottom, then left to right). */
+  private members(k: string): string[] {
+    const kb = this.orig(k);
+    if (!kb) return [];
+    return this.editor.store
+      .query(kb)
+      .filter((id) => id !== k && this.isSolid(this.snap(id)) && this.containerOf(id) === k)
+      .map((id) => ({ id, b: this.box(id)! }))
+      .sort((a, c) => a.b.y - c.b.y || a.b.x - c.b.x)
+      .map((m) => m.id);
+  }
+
+  /** A stack container: its members become a list, `gap` apart, from the first one's corner. */
+  private stackLayout(k: string): Set<string> {
+    const ids = this.members(k);
+    const out = new Set<string>();
+    const first = ids.find((id) => !this.isPinned(id));
+    if (!first) return out;
+    const start = this.box(first)!;
+    let y = start.y;
+    for (const id of ids) {
+      if (this.isPinned(id)) continue;
+      let b = shift(this.box(id)!, { x: start.x - this.box(id)!.x, y: y - this.box(id)!.y });
+      // Pinned members stay put; the list flows past them.
+      for (let n = 0; n < 16; n++) {
+        const pin = ids.find((p) => this.isPinned(p) && overlaps(b, this.box(p)!));
+        if (!pin) break;
+        const pb = this.box(pin)!;
+        b = { ...b, y: pb.y + pb.h + this.o.gap };
+      }
+      const cur = this.box(id)!;
+      const d = { x: b.x - cur.x, y: b.y - cur.y };
+      if (Math.abs(d.x) > EPS || Math.abs(d.y) > EPS) this.move(id, d, true);
+      out.add(id);
+      y = b.y + b.h + this.o.gap;
+    }
+    return out;
   }
 
   /**
@@ -435,7 +500,7 @@ class Plan {
       const total = { x: 0, y: 0 };
       let lvl = 0;
       for (let n = 0; n < 64; n++) {
-        const o = this.obstacle(at, placed);
+        const o = this.obstacle(k, at, placed);
         if (!o) break;
         const d = this.away(o, this.box(o)!, at);
         total.x += d.x;
@@ -471,8 +536,9 @@ class Plan {
    * Plans for items that changed: `before` is each one's box before the change, when it
    * grew or shrank in place (its container is judged from where it was).
    */
-  run(changes: ReadonlyMap<string, Box | undefined>): void {
+  run(changes: ReadonlyMap<string, Box | undefined>, arrange: Iterable<string> = []): void {
     const groups = new Map<string | null, Set<string>>();
+    for (const k of arrange) if (this.isContainer(this.snap(k))) groups.set(k, new Set());
     const add = (k: string | null, id: string) => {
       let g = groups.get(k);
       if (!g) groups.set(k, (g = new Set()));
@@ -502,10 +568,9 @@ class Plan {
       }
       const pushers = groups.get(k)!;
       groups.delete(k);
-      const touched = this.cascade(k, pushers);
-      if (k === null) continue;
-      const c = this.snap(k);
-      if (!c) continue;
+      const c = k === null ? undefined : this.snap(k);
+      const touched = c && this.o.stack(c) ? this.stackLayout(k!) : this.cascade(k, pushers);
+      if (k === null || !c) continue;
       const content = unionBoxes(
         [...pushers, ...touched].map((id) => this.box(id)).filter((b): b is Box => !!b),
       );
@@ -679,9 +744,12 @@ export function awareness(options: AwarenessOptions = {}): EditorPlugin<Awarenes
         });
       };
 
-      const plan = (changes: ReadonlyMap<string, Box | undefined>): Plan => {
+      const plan = (
+        changes: ReadonlyMap<string, Box | undefined>,
+        arrange: Iterable<string> = [],
+      ): Plan => {
         const p = new Plan(editor, o);
-        p.run(changes);
+        p.run(changes, arrange);
         return p;
       };
 
@@ -689,10 +757,11 @@ export function awareness(options: AwarenessOptions = {}): EditorPlugin<Awarenes
       const apply = (
         changes: ReadonlyMap<string, Box | undefined>,
         write: (fn: () => void) => void = (fn) => fn(),
+        arrange: readonly string[] = [],
       ): AwarenessResult => {
-        if (!changes.size || changes.size > o.maxBatch) return EMPTY;
+        if ((!changes.size && !arrange.length) || changes.size > o.maxBatch) return EMPTY;
         const t0 = now();
-        const p = plan(changes);
+        const p = plan(changes, arrange);
         const ms = now() - t0;
         let wrote: string[] = [];
         if (p.moved.size || p.grown.size) {
@@ -827,6 +896,7 @@ export function awareness(options: AwarenessOptions = {}): EditorPlugin<Awarenes
           }
         },
         resolve: (ids) => apply(toChanges(ids)),
+        arrange: (id) => apply(new Map(), undefined, [id]),
         preview: (ids) => plan(toChanges(ids)).result(),
         stats,
       };

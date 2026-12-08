@@ -456,6 +456,58 @@ test("awareness: while dragging, the block underneath shows where it will go", a
   await expect.poll(async () => Math.round((await target.boundingBox())!.y)).toBe(Math.round(g.y));
 });
 
+test("awareness: a pinned block stays put; a stacked loop keeps a list", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Got it" }).click();
+  // Pin: the block underneath doesn't move when another is dropped onto it.
+  await write(page, 1000, 330, "[ ] I am pinned");
+  await write(page, 1000, 230, "[ ] dropped on it");
+  await page.keyboard.press("v");
+  const blocks = page.locator(".cv-item:has(.text)");
+  const pinned = blocks.filter({ hasText: "I am pinned" });
+  await pinned.click();
+  await page.keyboard.press("p");
+  await expect(page.locator(".pop")).toContainText("Pinned");
+  await expect(pinned).toHaveClass(/is-pinned/);
+  const at = (await pinned.boundingBox())!;
+  const from = (await blocks.filter({ hasText: "dropped on it" }).boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 20, at.y + 10, { steps: 8 });
+  await expect(page.locator(".cv-ghost")).toHaveCount(0);
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  expect(Math.round((await pinned.boundingBox())!.y)).toBe(Math.round(at.y));
+
+  // Stack: a loop's blocks line up as a list, and stay one as they grow.
+  await page.mouse.click(1200, 760);
+  await page.keyboard.press("r");
+  await page.mouse.move(480, 220);
+  await page.mouse.down();
+  await page.mouse.move(940, 620, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.press("w");
+  await write(page, 520, 260, "# Errands");
+  await write(page, 660, 400, "[ ] post office");
+  await write(page, 560, 520, "[ ] pharmacy");
+  await page.keyboard.press("v");
+  await page.mouse.click(1200, 760); // nothing selected: the loop at the centre
+  await page.keyboard.press("a");
+  await page.getByRole("menuitem", { name: /Stack this loop/ }).click();
+  await expect(page.locator(".pop")).toContainText("Stacked");
+  const list = ["Errands", "post office", "pharmacy"].map((t) => blocks.filter({ hasText: t }));
+  await expect
+    .poll(async () => {
+      const xs = await Promise.all(list.map(async (b) => Math.round((await b.boundingBox())!.x)));
+      return new Set(xs).size;
+    })
+    .toBe(1);
+  const boxes = await Promise.all(list.map(async (b) => (await b.boundingBox())!));
+  expect(boxes[0]!.y).toBeLessThan(boxes[1]!.y);
+  expect(boxes[1]!.y).toBeGreaterThanOrEqual(boxes[0]!.y + boxes[0]!.height);
+  expect(boxes[2]!.y).toBeGreaterThanOrEqual(boxes[1]!.y + boxes[1]!.height);
+});
+
 test("resize a loop by its edges and corners; the pen keeps its width", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Got it" }).click();

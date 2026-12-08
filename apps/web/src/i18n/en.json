@@ -136,7 +136,17 @@
       "tidyDone": "Tidied",
       "tidyAll": "Tidy all loops",
       "tidyAllDesc": "Every project fits its text",
-      "tidyAllDone": "Tidied {{count}} loops"
+      "tidyAllDone": "Tidied {{count}} loops",
+      "pin": "Pin or unpin",
+      "pinDesc": "Selected things stay put (P)",
+      "pinned": "Pinned: it stays put",
+      "unpinned": "Unpinned",
+      "pinNone": "Select something to pin first",
+      "stack": "Stack this loop",
+      "stackDesc": "What's inside stays a neat list",
+      "stacked": "Stacked: this loop keeps a list",
+      "unstacked": "Free layout again",
+      "stackNone": "Select a loop first"
     },
     "tips": {
       "title": "How this works",

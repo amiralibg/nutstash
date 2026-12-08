@@ -17,6 +17,10 @@ export interface AddActions {
   tidy(at: Point): boolean;
   /** Tidies every loop. */
   tidyAll(): void;
+  /** Pins or unpins the selection (pinned things are never pushed aside). */
+  pin(): void;
+  /** Turns the selected loop (or the one at `at`) into a list, or back. */
+  stack(at: Point): void;
 }
 
 const ENTRIES = [
@@ -30,6 +34,8 @@ const ENTRIES = [
   { key: "arrow", icon: icons.arrow },
   { key: "tidy", icon: icons.tidy },
   { key: "tidyAll", icon: icons.tidy },
+  { key: "pin", icon: icons.pin },
+  { key: "stack", icon: icons.stack },
   { key: "voice", icon: icons.voice, soon: true },
   { key: "habit", icon: icons.habit, soon: true },
   { key: "calendar", icon: icons.calendar, soon: true },
@@ -77,6 +83,8 @@ export function AddMenu({ actions, center }: { actions: AddActions; center: () =
             else if (e.key === "link") actions.link(at);
             else if (e.key === "tidy") actions.tidy(at);
             else if (e.key === "tidyAll") actions.tidyAll();
+            else if (e.key === "pin") actions.pin();
+            else if (e.key === "stack") actions.stack(at);
             else if (e.key === "rect" || e.key === "ellipse" || e.key === "arrow")
               actions.tool(e.key);
           }}
