@@ -303,7 +303,12 @@ function fitInboxLoop(
 export function captureInto(
   doc: Y.Doc,
   input: CaptureInput,
-  opts: { now: number; timeZone: string },
+  opts: {
+    now: number;
+    timeZone: string;
+    /** Text arrives as a task (`[ ]` on its first line), not only when it reads like one. */
+    asTask?: boolean;
+  },
 ): CaptureResult {
   const { now, timeZone } = opts;
   const inbox = ensureInbox(doc, now);
@@ -335,7 +340,9 @@ export function captureInto(
   let task = false;
   if (text) {
     const rows = text.split("\n");
-    if (rows.length && readsLikeTask(rows[0]!, timeZone, now)) {
+    const first = rows[0] ?? "";
+    const plain = first.trim() !== "" && parseLine(first).kind === "text";
+    if (plain && ((opts.asTask && input.kind === "text") || readsLikeTask(first, timeZone, now))) {
       rows[0] = `[ ] ${rows[0]}`;
       task = true;
     }
@@ -535,6 +542,27 @@ export function makeTask(
         ? { ...l, text: `[ ] ${l.text}` }
         : l,
     ),
+  );
+  setLines(y, reconcileLines(lines, text, { ...opts, newId: newLineId }));
+  return true;
+}
+
+/** "Make it a note": takes the box off the captured lines that are still open tasks. */
+export function makeNote(
+  doc: Y.Doc,
+  r: Pick<CaptureResult, "itemId" | "lineIds">,
+  opts: { now: number; timeZone: string },
+): boolean {
+  const y = items(doc).get(captureBlock(doc, r));
+  if (!y || y.get("type") !== "text") return false;
+  const lines = linesOf(y);
+  const text = blockText(
+    lines.map((l) => {
+      const p = parseLine(l.text);
+      return r.lineIds.includes(l.id) && p.kind === "task" && !p.done
+        ? { ...l, text: `${"  ".repeat(p.indent)}${p.body}` }
+        : l;
+    }),
   );
   setLines(y, reconcileLines(lines, text, { ...opts, newId: newLineId }));
   return true;

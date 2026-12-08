@@ -13,6 +13,7 @@ import * as Y from "yjs";
 import {
   captureInto,
   findInbox,
+  makeNote,
   makeTask,
   readsLikeTask,
   snoozeLine,
@@ -256,6 +257,28 @@ describe("actions on captures", () => {
     expect(texts(d, a.itemId)).toEqual(["one"]);
     undoCapture(d, a);
     expect(items(d).has(a.itemId)).toBe(false);
+  });
+
+  it("asTask boxes the first plain line; make it a note takes the box off again", () => {
+    const d = new Y.Doc();
+    const r = captureInto(
+      d,
+      { kind: "text", text: "renew passport\nform is in the drawer", source: "s" },
+      { ...opts, asTask: true },
+    );
+    expect(r.task).toBe(true);
+    expect(texts(d, r.itemId)).toEqual(["[ ] renew passport", "form is in the drawer"]);
+    const ids = lines(d, r.itemId).map((l) => l.id);
+    makeNote(d, r, opts);
+    expect(texts(d, r.itemId)).toEqual(["renew passport", "form is in the drawer"]);
+    expect(lines(d, r.itemId).map((l) => l.id)).toEqual(ids);
+    // A heading or a task someone typed stays as written.
+    const h = captureInto(
+      d,
+      { kind: "text", text: "# Trip", source: "t" },
+      { ...opts, asTask: true },
+    );
+    expect(h.task).toBe(false);
   });
 
   it("make it a task, tick and snooze keep line ids", () => {
