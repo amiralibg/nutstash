@@ -1,6 +1,6 @@
 import { inkFromPoints } from "@wisp/canvas-core/headless";
 import { exportUserData, users, type Db } from "@wisp/db";
-import { legacyToCanvas, type LegacyExport } from "@wisp/shared";
+import { legacyToCanvas, starterExport, type LegacyExport } from "@wisp/shared";
 import { randomUUID } from "node:crypto";
 import { eq, isNull } from "drizzle-orm";
 import type { Logger } from "pino";
@@ -19,7 +19,13 @@ export async function migrateUser(
   userId: number,
   now = Date.now(),
 ): Promise<{ placed: number }> {
-  const data = (await exportUserData(db, userId)) as unknown as LegacyExport;
+  const old = (await exportUserData(db, userId)) as unknown as LegacyExport;
+  // Someone new (nothing from v0.1 but perhaps its default, empty areas) starts with the
+  // starter canvas instead of empty loops, when their canvas is still empty.
+  const fresh = !old.items?.length && !old.projects?.length;
+  const docId0 = await canvas.docIdFor(userId);
+  const empty = (await canvas.doc(docId0)).getMap("items").size === 0;
+  const data = fresh && empty ? starterExport(now, old.profile?.timezone || "UTC") : old;
   const layout = legacyToCanvas(data, { now });
   const docId = await canvas.docIdFor(userId);
   let placed = 0;

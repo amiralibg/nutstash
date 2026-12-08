@@ -25,8 +25,8 @@ import { Notes } from "./chrome/Notes.js";
 import { absorb, pop } from "./chrome/effects.js";
 import { OneThingPill } from "./chrome/OneThing.js";
 import { Search } from "./chrome/Search.js";
+import { TaskMenu } from "./chrome/TaskMenu.js";
 import { Tips } from "./chrome/Tips.js";
-import { addExamples, hasExamples, removeExamples } from "./examples.js";
 import { loopToTidy, tidyAll, tidyLoop } from "./tidy.js";
 import { Hint, TOOLS, Toolbar, useSetTool } from "./chrome/Toolbar.js";
 import { WispContext, tickClock, type WispContextValue } from "./context.js";
@@ -209,7 +209,6 @@ function WispCanvas({
         // Everything removed on purpose goes to Let go, restorable for 30 days.
         const keep = items.filter(
           (it: ItemSnapshot) =>
-            it.meta.example !== true &&
             !(it.type === "text" && !(it.data as { lines?: unknown[] }).lines?.length),
         );
         if (keep.length) wisp.archiveItems(keep);
@@ -537,23 +536,6 @@ function WispCanvas({
             onDone={() => wisp.setPref("tipsSeen", true)}
             onImport={wisp.pref("importedAt", 0) ? null : () => void doImport()}
             importing={importing}
-            examples={{
-              present: () => hasExamples(editor),
-              toggle: () => {
-                if (hasExamples(editor)) {
-                  removeExamples(editor);
-                  pop(innerWidth / 2 - 60, innerHeight / 2, t("canvas.examples.removed"));
-                  return;
-                }
-                const n = addExamples(editor);
-                editor.commands.fitContent({ insets: { bottom: 70 } });
-                pop(
-                  innerWidth / 2 - 160,
-                  innerHeight / 2,
-                  t("canvas.examples.added", { count: n }),
-                );
-              },
-            }}
             theme={theme}
             onTheme={() => {
               const next = theme === "dark" ? "light" : "dark";
@@ -566,6 +548,7 @@ function WispCanvas({
             }}
           />
           <Search editor={editor} wisp={wisp} onGo={go} />
+          <TaskMenu editor={editor} wisp={wisp} timeZone={timeZone} />
           <Toolbar
             setTool={pick}
             onFit={() => editor.commands.fitContent({ insets: { bottom: 70 } })}

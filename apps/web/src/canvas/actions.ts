@@ -1,5 +1,6 @@
 import type { Editor } from "@wisp/canvas-core";
 import {
+  taskWithChildren,
   blockText,
   HOUR,
   parseLine,
@@ -8,6 +9,7 @@ import {
   type LineRecord,
 } from "@wisp/shared";
 import { now } from "./clock.js";
+import type { WispDoc } from "./doc.js";
 import type { TextData } from "./types/text.js";
 import { newLineId } from "./types/text.js";
 
@@ -107,4 +109,21 @@ export function insertStep(
   texts.splice(i + 1, 0, `${indent}→ ${step.trim()}`);
   const next = reconcileLines(ls, texts.join("\n"), { now: now(), timeZone, newId: newLineId });
   save(editor, itemId, next);
+}
+
+/**
+ * "Let go" of one task (and its steps): into the archive as a block of its own, so search
+ * finds it and Restore brings it back; the rest of the block stays.
+ */
+export function letGoTask(editor: Editor, wisp: WispDoc, itemId: string, lineId: string): void {
+  const it = editor.store.get<TextData>(itemId);
+  if (!it) return;
+  const ids = new Set(taskWithChildren(it.data.lines, lineId));
+  const keep = it.data.lines.filter((l) => !ids.has(l.id));
+  if (!keep.some((l) => l.text.trim())) return letGo(editor, itemId);
+  const gone = it.data.lines.filter((l) => ids.has(l.id));
+  editor.history.group(() => {
+    wisp.archiveItems([{ ...it, id: `${itemId}:${lineId}`, data: { lines: gone } }]);
+    save(editor, itemId, keep);
+  });
 }

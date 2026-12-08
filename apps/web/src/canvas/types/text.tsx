@@ -3,7 +3,6 @@ import { defineItemType, type ItemSnapshot, type Validator } from "@wisp/canvas-
 import type { ItemComponent } from "@wisp/canvas-react";
 import {
   blockText,
-  dueToken,
   extractRemember,
   fadeAmount,
   findAtTime,
@@ -20,7 +19,6 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
   type ClipboardEvent,
   type KeyboardEvent,
   type ReactNode,
@@ -82,38 +80,58 @@ function Body({
   line,
   now,
   timeZone,
-  onPick,
+  onMenu,
 }: {
   line: LineRecord;
   now: number;
   timeZone: string;
-  onPick: (raw: string) => void;
+  /** Opens the task popover (dates, move to, done) at the clicked chip. */
+  onMenu: (at: { x: number; y: number }) => void;
 }) {
   const p = parseLine(line.text);
   const tok = findAtTime(p.body, line.created, timeZone);
-  if (!tok) return <>{p.body || " "}</>;
+  const open = (e: { currentTarget: Element }) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    onMenu({ x: r.left, y: r.bottom + 6 });
+  };
+  if (!tok)
+    return (
+      <>
+        {p.body || " "}
+        {p.kind === "task" && !p.done && (
+          <button
+            type="button"
+            data-canvas-interactive
+            className="addat"
+            aria-label="Add a date"
+            onClick={open}
+          >
+            <svg viewBox="0 0 20 20" aria-hidden>
+              <rect x="3.5" y="4.5" width="13" height="12" rx="2.5" />
+              <path d="M3.5 8.5h13M7 2.8v3.4M13 2.8v3.4" />
+            </svg>
+          </button>
+        )}
+      </>
+    );
   const before = p.body.slice(0, tok.index);
   const after = p.body.slice(tok.index + tok.raw.length);
   const due = line.due ?? tok.due;
   const hot = !!due && due <= now && !p.done && !(line.snoozeUntil && line.snoozeUntil > now);
-  let chip: ReactNode;
-  // An unread token stays dimmed with "?" until AI or a pick gives the line a due time.
-  if (tok.kind === "unknown" && !line.due) {
-    chip = (
-      <span className="at unknown">
-        {tok.raw}
-        <button
-          type="button"
-          data-canvas-interactive
-          className="pick"
-          aria-label="Pick a time"
-          onClick={() => onPick(tok.raw)}
-        >
-          ?
-        </button>
-      </span>
-    );
-  } else chip = <span className={hot ? "at due" : "at"}>{tok.raw}</span>;
+  // The chip opens the popover; an unread token stays dimmed with "?" until a time is set.
+  const unknown = tok.kind === "unknown" && !line.due;
+  const chip: ReactNode = (
+    <button
+      type="button"
+      data-canvas-interactive
+      className={unknown ? "at unknown" : hot ? "at due" : "at"}
+      aria-label={`${tok.raw}: change the date`}
+      onClick={open}
+    >
+      {tok.raw}
+      {unknown && <span className="pick">?</span>}
+    </button>
+  );
   return (
     <>
       {before}
@@ -227,7 +245,6 @@ const TextView: ItemComponent<TextData> = ({ item, lod }) => {
     }
   }, [ai.on, lines0, editor, item.id, timeZone]);
   const now = useMinute();
-  const [, force] = useState(0);
   if (editing) return <TextEditor item={item} />;
 
   const lines = item.data.lines;
@@ -247,34 +264,6 @@ const TextView: ItemComponent<TextData> = ({ item, lod }) => {
     );
     editor.store.update<TextData>(item.id, { data: { lines: next } });
     if (!parseLine(line.text).done) onTick(x, y);
-  };
-
-  const pick = (i: number, raw: string) => {
-    const input = document.createElement("input");
-    input.type = "datetime-local";
-    input.style.cssText = "position:fixed;opacity:0;pointer-events:none;left:50%;top:50%";
-    document.body.append(input);
-    input.addEventListener("change", () => {
-      const t = new Date(input.value).getTime();
-      if (Number.isFinite(t)) {
-        const line = lines[i]!;
-        const text = line.text.replace(raw, dueToken(t, clockNow(), timeZone));
-        const next = reconcileLines(
-          lines,
-          blockText(lines.map((l, k) => (k === i ? { ...l, text } : l))),
-          {
-            now: clockNow(),
-            timeZone,
-            newId: newLineId,
-          },
-        );
-        editor.store.update<TextData>(item.id, { data: { lines: next } });
-      }
-      input.remove();
-      force((n) => n + 1);
-    });
-    input.addEventListener("blur", () => setTimeout(() => input.remove(), 0));
-    input.showPicker?.();
   };
 
   if (lod === "simple") {
@@ -318,7 +307,12 @@ const TextView: ItemComponent<TextData> = ({ item, lod }) => {
           paddingInlineStart: p.indent ? `${p.indent * 1.2}em` : undefined,
         };
         const body = (
-          <Body line={line} now={now} timeZone={timeZone} onPick={(raw) => pick(i, raw)} />
+          <Body
+            line={line}
+            now={now}
+            timeZone={timeZone}
+            onMenu={(at) => ui.set({ taskMenu: { itemId: item.id, lineId: line.id, ...at } })}
+          />
         );
         return (
           <Fragment key={line.id}>

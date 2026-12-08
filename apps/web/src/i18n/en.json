@@ -152,7 +152,8 @@
         "Rectangles and ellipses are projects, like a drawn loop · an arrow that ends on something follows it",
         "<b>Alt+arrows</b> step between things · hold <b>⌘</b> while dragging to skip snapping",
         "Drag a handle to resize · <b>Shift</b> keeps the shape · <b>Alt</b> resizes from the centre",
-        "Double-click a loop, drawing or shape (or <b>Enter</b>) to reshape it by its points · <b>Esc</b> when done"
+        "Double-click a loop, drawing or shape (or <b>Enter</b>) to reshape it by its points · <b>Esc</b> when done",
+        "Click a task's date (or the little calendar on it) to change it, or to move the task to another loop · from Telegram, <b>#work +landing</b> sends a task straight there"
       ],
       "done": "Got it"
     },
@@ -160,11 +161,21 @@
       "saved": "Saved to Inbox",
       "failed": "Couldn't save what you shared. Try again."
     },
-    "examples": {
-      "add": "Fill with examples",
-      "remove": "Remove examples",
-      "added": "Added {{count}} example lines · edit them, or remove them from here",
-      "removed": "Examples removed"
+    "task": {
+      "title": "Task",
+      "when": "When",
+      "today": "Today",
+      "tonight": "Tonight",
+      "tomorrow": "Tomorrow",
+      "weekend": "This weekend",
+      "nextWeek": "Next week",
+      "pick": "Pick…",
+      "clear": "Clear",
+      "moveTo": "Move to",
+      "here": "here",
+      "done": "Done",
+      "undone": "Not done",
+      "letGo": "Let go"
     },
     "import": {
       "button": "Import from Nutstash",
