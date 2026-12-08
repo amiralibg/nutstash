@@ -82,6 +82,13 @@ export interface AwarenessOptions {
    * re-wraps once rendered) still counts as part of that change. Default 1500 ms.
    */
   watchMs?: number;
+  /**
+   * While a drag or resize is in progress, show where neighbours will be pushed as dashed
+   * ghosts (`.cv-ghost`), refreshed at most every `previewMs`; applied on drop. Default true.
+   */
+  preview?: boolean;
+  /** Minimum time between two drag previews, in ms. Default 80. */
+  previewMs?: number;
   /** Changes touching more items than this (a load or a big paste) are left alone. Default 200. */
   maxBatch?: number;
 }
@@ -170,6 +177,8 @@ function defaults(editor: Editor, o: AwarenessOptions): Resolved {
     glideMs: o.glideMs ?? 200,
     watchMs: o.watchMs ?? 1500,
     maxBatch: o.maxBatch ?? 200,
+    preview: o.preview ?? true,
+    previewMs: o.previewMs ?? 80,
   };
 }
 
@@ -541,6 +550,80 @@ class Plan {
   }
 }
 
+const GHOST_CSS = `.cv-ghosts{position:absolute;inset:0;pointer-events:none}
+.cv-ghost{position:absolute;left:0;top:0;transform-origin:0 0;box-sizing:border-box;border:1.5px dashed color-mix(in srgb,var(--canvas-accent,#8d9aff) 70%,transparent);background:color-mix(in srgb,var(--canvas-accent,#8d9aff) 7%,transparent);border-radius:8px;transition:transform .12s ease-out,width .12s ease-out,height .12s ease-out}
+.cv-ghost[data-kind=grow]{background:none;border-style:dotted}
+@media (prefers-reduced-motion:reduce){.cv-ghost{transition:none}}`;
+
+/**
+ * Dashed boxes in the overlay showing where items will go: one per pushed item and grown
+ * container, in screen space, kept in place while the camera moves.
+ */
+class Ghosts {
+  private layer: HTMLDivElement | null = null;
+  private boxes: { box: Box; kind: "push" | "grow" }[] = [];
+  private offCamera: (() => void) | null = null;
+
+  constructor(private readonly editor: Editor) {}
+
+  show(r: AwarenessResult): void {
+    this.boxes = [
+      ...[...r.pushed.values()].map((box) => ({ box, kind: "push" as const })),
+      ...[...r.grown.values()].map((box) => ({ box, kind: "grow" as const })),
+    ];
+    if (!this.boxes.length) return this.clear();
+    const view = this.editor.view;
+    if (!view) return;
+    if (!this.layer) {
+      const doc = view.overlay.ownerDocument;
+      if (!doc.getElementById("cv-ghost-styles")) {
+        const st = doc.createElement("style");
+        st.id = "cv-ghost-styles";
+        st.textContent = GHOST_CSS;
+        doc.head.append(st);
+      }
+      this.layer = doc.createElement("div");
+      this.layer.className = "cv-ghosts";
+      this.layer.setAttribute("aria-hidden", "true");
+      view.overlay.append(this.layer);
+    }
+    this.offCamera ??= this.editor.camera.subscribe(() => this.place());
+    this.place();
+  }
+
+  private place(): void {
+    const layer = this.layer;
+    if (!layer) return;
+    const z = this.editor.camera.get().z;
+    while (layer.children.length > this.boxes.length) layer.lastChild?.remove();
+    while (layer.children.length < this.boxes.length) {
+      const el = layer.ownerDocument.createElement("div");
+      el.className = "cv-ghost";
+      layer.append(el);
+    }
+    this.boxes.forEach(({ box, kind }, i) => {
+      const el = layer.children[i] as HTMLElement;
+      const p = this.editor.worldToScreen(box);
+      el.dataset.kind = kind;
+      el.style.transform = `translate(${p.x}px,${p.y}px)`;
+      el.style.width = `${box.w * z}px`;
+      el.style.height = `${box.h * z}px`;
+    });
+  }
+
+  clear(): void {
+    this.boxes = [];
+    this.offCamera?.();
+    this.offCamera = null;
+    this.layer?.remove();
+    this.layer = null;
+  }
+
+  destroy(): void {
+    this.clear();
+  }
+}
+
 function reducedMotion(): boolean {
   return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -627,10 +710,38 @@ export function awareness(options: AwarenessOptions = {}): EditorPlugin<Awarenes
         return p.result();
       };
 
+      /** Pending changes, minus items back where they started (a cancelled drag). */
+      const net = (): Map<string, Box | undefined> => {
+        const out = new Map<string, Box | undefined>();
+        for (const [id, before] of pending) {
+          const cur = editor.store.bounds(id);
+          if (before && cur && sameBox(before, cur)) continue;
+          out.set(id, before);
+        }
+        return out;
+      };
+
+      const ghosts = new Ghosts(editor);
+      let previewTimer: ReturnType<typeof setTimeout> | undefined;
+      let lastPreview = -Infinity;
+      /** Mid-gesture: plan without writing and show the result, throttled. */
+      const schedulePreview = () => {
+        if (!o.preview || previewTimer !== undefined || !editor.view) return;
+        const run = () => {
+          previewTimer = undefined;
+          if (!editor.history.inGesture || !pending.size || o.bypass()) return ghosts.clear();
+          lastPreview = now();
+          const batch = net();
+          ghosts.show(batch.size && batch.size <= o.maxBatch ? plan(batch).result() : EMPTY);
+        };
+        previewTimer = setTimeout(run, Math.max(0, lastPreview + o.previewMs - now()));
+      };
+
       const flush = (write?: (fn: () => void) => void): void => {
         if (!enabled || !pending.size) return;
-        const batch = new Map(pending);
+        const batch = net();
         pending.clear();
+        ghosts.clear();
         if (o.bypass()) return;
         apply(batch, write);
       };
@@ -668,6 +779,7 @@ export function awareness(options: AwarenessOptions = {}): EditorPlugin<Awarenes
           if (!before || !cur || !sameBox(before, cur)) mark(id, before);
         }
         if (!editor.history.inGesture) flush();
+        else schedulePreview();
       };
 
       const onMeasure = ({ id, before }: MeasureChange) => {
@@ -689,7 +801,16 @@ export function awareness(options: AwarenessOptions = {}): EditorPlugin<Awarenes
       const offs = [
         editor.store.events.on("change", onChange),
         editor.store.events.on("measure", onMeasure),
-        editor.history.onSettle(() => flush()),
+        editor.history.onSettle(() => {
+          clearTimeout(previewTimer);
+          previewTimer = undefined;
+          flush();
+          ghosts.clear();
+        }),
+        () => {
+          clearTimeout(previewTimer);
+          ghosts.destroy();
+        },
       ];
 
       const toChanges = (ids: Iterable<string>) => new Map([...ids].map((id) => [id, undefined]));
@@ -702,6 +823,7 @@ export function awareness(options: AwarenessOptions = {}): EditorPlugin<Awarenes
           if (!on) {
             pending.clear();
             held.clear();
+            ghosts.clear();
           }
         },
         resolve: (ids) => apply(toChanges(ids)),

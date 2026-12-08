@@ -4,6 +4,7 @@
 
 - Plugins: `createEditor({ plugins })` sets up opt-in extensions (`EditorPlugin`, `PluginInstance`); `editor.plugin(name)` returns a plugin's API, and `editor.destroy()` disposes them.
 - Awareness plugin (`@wisp/canvas-core/awareness`, its own entry point): pushes overlapped siblings out of the way of a changed item (down or right, cascading up to `maxCascade`, then sliding the rest of the column), carries a pushed container's contents, grows containers up the chain, joins the change's undo step and glides. Local changes only. Options: `solid`, `container`, `contains`, `grow`, `editing`, `bypass`, `pinned`, `gap`, `padding`, `maxCascade`, `glideMs`, `watchMs`, `maxBatch`; API: `resolve`, `preview`, `setEnabled`, `stats`.
+- Awareness drag preview: during a gesture, a throttled dry run (`previewMs`, default 80) draws dashed `.cv-ghost` boxes where neighbours will be pushed and containers will grow; cleared on drop. A drag that ends where it started pushes nothing.
 - `StoreChange.before`: the bounds updated and removed items had before the change. The store emits `measure` when a measured DOM size changes.
 - `history.inGesture`, `history.onSettle(cb)` (runs as the outermost gesture or group closes, still inside its undo step) and `history.amend(fn)` (edits join the latest undo step).
 - `renderer.itemElement(id)`.
