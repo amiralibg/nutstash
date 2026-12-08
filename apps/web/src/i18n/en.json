@@ -132,7 +132,10 @@
       "tidy": "Tidy this loop",
       "tidyDesc": "Lay it out, nothing overlapping",
       "tidyNone": "Select a loop to tidy first",
-      "tidyDone": "Tidied"
+      "tidyDone": "Tidied",
+      "tidyAll": "Tidy all loops",
+      "tidyAllDesc": "Every project fits its text",
+      "tidyAllDone": "Tidied {{count}} loops"
     },
     "tips": {
       "title": "How this works",
@@ -156,6 +159,12 @@
     "share": {
       "saved": "Saved to Inbox",
       "failed": "Couldn't save what you shared. Try again."
+    },
+    "examples": {
+      "add": "Fill with examples",
+      "remove": "Remove examples",
+      "added": "Added {{count}} example lines · edit them, or remove them from here",
+      "removed": "Examples removed"
     },
     "import": {
       "button": "Import from Nutstash",

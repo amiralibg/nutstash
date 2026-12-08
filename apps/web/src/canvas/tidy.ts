@@ -1,5 +1,6 @@
 import { inkFromPoints, type Editor, type InkData, type ItemSnapshot } from "@wisp/canvas-core";
 import {
+  estimateTextSize,
   growOutlineToFit,
   inPolygon,
   LOOP_PAD,
@@ -12,9 +13,35 @@ import type { TextData } from "./types/text.js";
 
 const center = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
+/**
+ * An item's box. Text that hasn't been measured yet (just created, or off screen) is
+ * estimated from its lines, so tidying right after adding blocks lays them out properly.
+ */
+export function boxOf(editor: Editor, id: string): Box | undefined {
+  const it = editor.store.get<TextData>(id);
+  if (it?.type === "text" && !editor.store.getMeasured(id))
+    return { x: it.x, y: it.y, ...estimateTextSize(it.data.lines, it.scale) };
+  return editor.store.bounds(id);
+}
+
+/**
+ * The loop an imported block belongs to, by id: the migration names a project's blocks
+ * `legacy-project-N`, `legacy-note-N`, `legacy-project-items-N` and its loop
+ * `legacy-loop-project-N` (areas likewise). Text that spilled out of its loop under the old
+ * layout still goes back in.
+ */
+export function legacyHome(id: string): string | null {
+  const p = /^legacy-(?:project|note|project-items)-(\d+)$/.exec(id);
+  if (p) return `legacy-loop-project-${p[1]}`;
+  const a = /^legacy-area(?:-items)?-(\d+)$/.exec(id);
+  return a ? `legacy-loop-area-${a[1]}` : null;
+}
+
 /** The innermost loop around a box's centre, other than the item itself. */
 function ownerOf(editor: Editor, id: string, loops: ItemSnapshot[]): ItemSnapshot | null {
-  const b = editor.store.bounds(id);
+  const home = legacyHome(id);
+  if (home && loops.some((l) => l.id === home)) return editor.store.get(home) ?? null;
+  const b = boxOf(editor, id);
   if (!b) return null;
   const c = center(b);
   let best: ItemSnapshot | null = null;
@@ -65,30 +92,57 @@ export function growLoopTo(editor: Editor, loop: ItemSnapshot, content: Box, pad
  * to fit. Loops inside it move as a unit with everything in them. One undo step.
  */
 export function tidyLoop(editor: Editor, loopId: string): boolean {
+  let done = false;
+  editor.history.group(() => {
+    done = tidyOne(editor, loopId);
+  });
+  return done;
+}
+
+/**
+ * "Tidy all loops": every loop (or those in `only`), the innermost first, so projects fit
+ * their text before their area makes room for them. One undo step.
+ */
+export function tidyAll(editor: Editor, only?: ReadonlySet<string>): number {
+  const loops = editor.store
+    .all()
+    .filter((l) => isLoop(l) && (!only || only.has(l.id)))
+    .sort((a, b) => a.w * a.h * a.scale * a.scale - b.w * b.h * b.scale * b.scale);
+  let n = 0;
+  editor.history.group(() => {
+    for (const l of loops) if (tidyOne(editor, l.id)) n++;
+  });
+  return n;
+}
+
+function tidyOne(editor: Editor, loopId: string): boolean {
   const loop = editor.store.get(loopId);
   if (!loop || !isLoop(loop)) return false;
   const loops = editor.store.all().filter(isLoop);
   const box = editor.store.bounds(loopId);
   if (!box) return false;
 
-  // Direct children, and what each nested loop carries with it.
+  // Direct children (by place, or by import id), and what each nested loop carries.
+  const near = new Set(editor.store.query(box));
+  for (const it of editor.store.all()) if (legacyHome(it.id) === loopId) near.add(it.id);
   const kids: string[] = [];
   const carried = new Map<string, string[]>();
-  for (const id of editor.store.query(box)) {
+  for (const id of near) {
     if (id === loopId) continue;
-    const owner = ownerOf(editor, id, loops);
-    if (owner?.id === loopId) kids.push(id);
+    if (ownerOf(editor, id, loops)?.id === loopId) kids.push(id);
   }
   for (const id of kids) {
     const it = editor.store.get(id);
     if (!it || !isLoop(it)) continue;
-    const b = editor.store.bounds(id)!;
     const outline = loopOutline(it);
     carried.set(
       id,
-      editor.store
-        .query(b)
-        .filter((o) => o !== id && inPolygon(center(editor.store.bounds(o)!), outline)),
+      editor.store.all().flatMap((o) => {
+        if (o.id === id) return [];
+        if (legacyHome(o.id) === id) return [o.id];
+        const b = boxOf(editor, o.id);
+        return b && inPolygon(center(b), outline) ? [o.id] : [];
+      }),
     );
   }
   if (!kids.length) return false;
@@ -99,7 +153,7 @@ export function tidyLoop(editor: Editor, loopId: string): boolean {
   });
   const children = kids.map((id) => ({
     id,
-    box: editor.store.bounds(id)!,
+    box: boxOf(editor, id)!,
     heading: id === headingId,
   }));
   const { pos, content } = tidyLayout(children, {
@@ -108,20 +162,18 @@ export function tidyLoop(editor: Editor, loopId: string): boolean {
     gap: 32,
   });
 
-  editor.history.group(() => {
-    editor.store.transact(() => {
-      for (const c of children) {
-        const to = pos.get(c.id)!;
-        const dx = to.x - c.box.x,
-          dy = to.y - c.box.y;
-        if (!dx && !dy) continue;
-        for (const id of [c.id, ...(carried.get(c.id) ?? [])]) {
-          const it = editor.store.get(id)!;
-          editor.store.update(id, { x: it.x + dx, y: it.y + dy });
-        }
+  editor.store.transact(() => {
+    for (const c of children) {
+      const to = pos.get(c.id)!;
+      const dx = to.x - c.box.x,
+        dy = to.y - c.box.y;
+      if (!dx && !dy) continue;
+      for (const id of [c.id, ...(carried.get(c.id) ?? [])]) {
+        const it = editor.store.get(id)!;
+        editor.store.update(id, { x: it.x + dx, y: it.y + dy });
       }
-      growLoopTo(editor, editor.store.get(loopId)!, content, LOOP_PAD - 8);
-    });
+    }
+    growLoopTo(editor, editor.store.get(loopId)!, content, LOOP_PAD - 8);
   });
   return true;
 }

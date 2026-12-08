@@ -14,6 +14,8 @@ export interface AddActions {
   tool(id: "rect" | "ellipse" | "arrow"): void;
   /** Tidies the selected loop (or the one at `at`); false when there is none. */
   tidy(at: Point): boolean;
+  /** Tidies every loop. */
+  tidyAll(): void;
 }
 
 const ENTRIES = [
@@ -26,6 +28,7 @@ const ENTRIES = [
   { key: "ellipse", icon: icons.ellipse },
   { key: "arrow", icon: icons.arrow },
   { key: "tidy", icon: icons.tidy },
+  { key: "tidyAll", icon: icons.tidy },
   { key: "voice", icon: icons.voice, soon: true },
   { key: "habit", icon: icons.habit, soon: true },
   { key: "calendar", icon: icons.calendar, soon: true },
@@ -65,6 +68,7 @@ export function AddMenu({ actions, center }: { actions: AddActions; center: () =
             else if (e.key === "timer") actions.timer(at);
             else if (e.key === "link") actions.link(at);
             else if (e.key === "tidy") actions.tidy(at);
+            else if (e.key === "tidyAll") actions.tidyAll();
             else if (e.key === "rect" || e.key === "ellipse" || e.key === "arrow")
               actions.tool(e.key);
           }}

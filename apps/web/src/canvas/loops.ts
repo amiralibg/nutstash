@@ -109,16 +109,29 @@ export function loopAt(editor: Editor, p: Point): ItemSnapshot | null {
   return best;
 }
 
-/** A loop's name: the first `# heading` inside it. */
+/**
+ * A loop's name: its own `# heading`, the topmost one directly inside it (headings inside a
+ * smaller loop within it name that loop instead).
+ */
 export function loopName(editor: Editor, loop: ItemSnapshot): string | null {
   const outline = loopOutline(loop);
   const box = editor.store.bounds(loop.id);
   if (!box) return null;
+  const area = (l: ItemSnapshot) => l.w * l.h * l.scale * l.scale;
+  const inner = editor.store
+    .query(box)
+    .map((id) => editor.store.get(id))
+    .filter((l): l is ItemSnapshot => !!l && l.id !== loop.id && isLoop(l) && area(l) < area(loop));
+  let best: { y: number; name: string; own: boolean } | null = null;
   for (const id of editor.store.query(box)) {
     const it = editor.store.get<TextData>(id);
     if (!it || it.type !== "text") continue;
     const h = it.data.lines.find((l) => parseLine(l.text).kind === "heading");
-    if (h && inPolygon({ x: it.x + 10, y: it.y + 10 }, outline)) return parseLine(h.text).body;
+    const p = { x: it.x + 10, y: it.y + 10 };
+    if (!h || !inPolygon(p, outline)) continue;
+    const own = !inner.some((l) => inPolygon(p, loopOutline(l)));
+    if (!best || (own && !best.own) || (own === best.own && it.y < best.y))
+      best = { y: it.y, name: parseLine(h.text).body, own };
   }
-  return null;
+  return best?.own ? best.name : null;
 }

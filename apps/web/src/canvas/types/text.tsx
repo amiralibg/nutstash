@@ -278,11 +278,27 @@ const TextView: ItemComponent<TextData> = ({ item, lod }) => {
   };
 
   if (lod === "simple") {
+    // Zoomed out: the heading stays readable; other lines become quiet bars as long as the
+    // text, so a full block looks full and keeps its size (nothing spills into neighbours).
     const heading = lines.find((l) => parseLine(l.text).kind === "heading");
-    const first = heading ?? lines.find((l) => l.text.trim());
+    const rest = lines.filter((l) => l !== heading && l.text.trim()).slice(0, 12);
     return (
-      <div className={heading ? "text simple heading" : "text simple"} dir="auto">
-        {first ? lineLabel(first.text) : ""}
+      <div className="text simple" dir="auto">
+        {heading && <div className="sh">{lineLabel(heading.text)}</div>}
+        {rest.map((l) => {
+          const p = parseLine(l.text);
+          return (
+            <div
+              key={l.id}
+              className={p.kind === "task" ? (p.done ? "sb task done" : "sb task") : "sb"}
+              style={{ paddingInlineStart: p.indent ? `${p.indent * 1.2}em` : undefined }}
+            >
+              <i
+                style={{ width: `${Math.min(24, Math.max(2, lineLabel(l.text).length * 0.56))}em` }}
+              />
+            </div>
+          );
+        })}
       </div>
     );
   }
