@@ -12,6 +12,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Changed
 
 - Bot: text captures arrive as tasks (`[ ]` on the first line; the rest stays as plain lines under it). **Make it a note** under the reply takes the box off, and **Make it a task** puts it back. The reply says which: "☑️ Task in your Inbox." / "📝 Note in Work".
+- New mark: a small flame with a bright heart, on a near-black tile with a faint glow. Every icon is regenerated (web, PWA, macOS, Windows, Linux, menu bar, tray, bot avatar, social and README images), and there's a new Telegram description picture (`brand/out/bot-description.png`). The menu bar and tray use a one-colour version.
 
 ### Fixed
 

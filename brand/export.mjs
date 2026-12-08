@@ -3,8 +3,9 @@
 // Exports every Wisp brand asset from the SVG sources in brand/src.
 // Run: pnpm brand   (needs Playwright's Chromium: pnpm --filter @wisp/web exec playwright install chromium)
 //
-// Marks: src/mark.svg (A, one stroke that thins away) for large sizes,
-// src/mark-small.svg (B, a dot with a fading trail) for 32px and below.
+// Mark: a small flame with a bright heart, the light that holds what matters.
+// src/mark.svg (with glow) for large sizes, src/mark-small.svg (no blur, bigger heart) for
+// 32px and below, src/mark-mono.svg (one colour, heart cut out) for menu bar and tray.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
@@ -28,30 +29,35 @@ const inner = (file) => {
 };
 const LARGE = inner("mark.svg");
 const SMALL = inner("mark-small.svg");
+const MONO = inner("mark-mono.svg");
+/** Icon tiles: near black with a faint periwinkle glow behind the flame. */
+const GLOW = `<defs><radialGradient id="w-bg" cx="50%" cy="42%" r="75%"><stop offset="0" stop-color="#1c1f42"/><stop offset="0.55" stop-color="#0a0b17"/><stop offset="1" stop-color="#020203"/></radialGradient></defs>`;
 const font = `data:font/woff2;base64,${readFileSync(resolve(web, "node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2")).toString("base64")}`;
 
 /** The mark at `pad`% inset inside a 100×100 box, with an optional background shape. */
 function svg({ mark = LARGE, color = ACCENT, bg = null, radius = 0, pad = 0, size = 100 }) {
   const k = (100 - 2 * pad) / 100;
-  const back = bg ? `<rect width="100" height="100" rx="${radius}" fill="${bg}"/>` : "";
+  const back = bg ? `${GLOW}<rect width="100" height="100" rx="${radius}" fill="url(#w-bg)"/>` : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size}" height="${size}" style="color:${color}">${back}<g transform="translate(${pad} ${pad}) scale(${k})">${mark}</g></svg>`;
 }
 
 const sources = {
-  // App icon tile: black rounded square, mark A.
-  "app-icon.svg": svg({ bg: BG, radius: 22.5, pad: 18 }),
-  // Full-bleed square for places that crop it themselves (Apple touch, bot avatar).
-  "app-icon-square.svg": svg({ bg: BG, pad: 18 }),
+  // App icon tile: dark rounded square with a glow, the flame.
+  "app-icon.svg": svg({ bg: BG, radius: 22.5, pad: 14 }),
+  // Full-bleed square for places that crop it themselves (Apple touch).
+  "app-icon-square.svg": svg({ bg: BG, pad: 14 }),
+  // Telegram crops the avatar to a circle: a little more room around the flame.
+  "bot-avatar.svg": svg({ bg: BG, pad: 19 }),
   // Android maskable: mark inside the 80 % safe zone.
-  "app-icon-maskable.svg": svg({ bg: BG, pad: 26 }),
+  "app-icon-maskable.svg": svg({ bg: BG, pad: 24 }),
   // macOS: 824px tile on a 1024 canvas (Big Sur grid), no drop shadow.
-  "app-icon-macos.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" style="color:${ACCENT}"><rect x="100" y="100" width="824" height="824" rx="185" fill="${BG}"/><g transform="translate(250 250) scale(5.24)">${LARGE}</g></svg>`,
-  // Tiny sizes: mark B.
-  "favicon.svg": svg({ mark: SMALL, bg: BG, radius: 22.5, pad: 12 }),
+  "app-icon-macos.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${GLOW}<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#w-bg)"/><g transform="translate(212 212) scale(6)">${LARGE}</g></svg>`,
+  // Tiny sizes: no blur, a bigger heart.
+  "favicon.svg": svg({ mark: SMALL, bg: BG, radius: 22.5, pad: 8 }),
   // macOS menu bar template (black on transparent; the system tints it).
-  "menubar-template.svg": svg({ mark: SMALL, color: "#000", pad: 6 }),
-  "tray-light.svg": svg({ mark: SMALL, color: "#1a1a1f", pad: 6 }),
-  "tray-dark.svg": svg({ mark: SMALL, color: INK, pad: 6 }),
+  "menubar-template.svg": svg({ mark: MONO, color: "#000", pad: 4 }),
+  "tray-light.svg": svg({ mark: MONO, color: "#1a1a1f", pad: 4 }),
+  "tray-dark.svg": svg({ mark: MONO, color: INK, pad: 4 }),
 };
 
 const wordmark = (h, color = INK) =>
@@ -60,14 +66,27 @@ const wordmark = (h, color = INK) =>
      <div style="font:650 ${h * 0.82}px/1 Geist;letter-spacing:-0.035em;margin-top:-${h * 0.1}px">wisp</div>
    </div>`;
 
-const banner = ({ w, h, mark, name, line }) => `
-  <div style="width:${w}px;height:${h}px;background:${BG};color:${INK};display:flex;align-items:center;justify-content:center;gap:${mark * 0.32}px;
-              background-image:radial-gradient(rgba(255,255,255,.075) 1px,transparent 1px);background-size:26px 26px">
+const TAGLINE = "Your mind, held for you. Throw anything at it; get back what needs you.";
+const banner = ({ w, h, mark, name, line, text = TAGLINE }) => `
+  <div style="width:${w}px;height:${h}px;background:${BG};color:${INK};display:flex;align-items:center;justify-content:center;gap:${mark * 0.3}px;
+              background-image:radial-gradient(circle at 30% 50%,rgba(111,125,255,.2),transparent 45%),radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:auto,26px 26px">
     <div style="width:${mark}px;height:${mark}px">${svg({ size: mark })}</div>
     <div>
-      <div style="font:650 ${name}px/1 Geist;letter-spacing:-0.035em">wisp</div>
-      <div style="font:400 ${line}px/1.35 Geist;color:#8b8b94;margin-top:${line * 0.6}px;max-width:16em">A black canvas that remembers what matters and tells you what needs you.</div>
+      <div style="font:650 ${name}px/1 Geist;letter-spacing:-0.04em">wisp</div>
+      <div style="font:400 ${line}px/1.35 Geist;color:#9a9aa6;margin-top:${line * 0.6}px;max-width:15em">${text}</div>
     </div>
+  </div>`;
+
+/**
+ * Telegram's "What can this bot do?" picture (640×360): the flame over a soft glow, the
+ * name, and what the bot does, as Telegram shows it above the description text.
+ */
+const botBanner = () => `
+  <div style="width:640px;height:360px;background:#020203;color:${INK};position:relative;overflow:hidden;font-family:Geist;
+              background-image:radial-gradient(ellipse 60% 70% at 50% 30%,rgba(111,125,255,.28),transparent 70%),radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:auto,22px 22px">
+    <div style="position:absolute;left:50%;top:44px;width:132px;height:132px;transform:translateX(-50%)">${svg({ size: 132 })}</div>
+    <div style="position:absolute;inset:auto 0 70px;text-align:center;font:650 62px/1 Geist;letter-spacing:-0.045em">wisp</div>
+    <div style="position:absolute;inset:auto 0 34px;text-align:center;font:450 19px/1 Geist;color:#a3a3b0;letter-spacing:-0.01em">Send it anything. It becomes a task on your canvas.</div>
   </div>`;
 
 const css = `@font-face{font-family:Geist;src:url("${font}") format("woff2");font-weight:100 900}
@@ -103,7 +122,8 @@ png(`${out}/menubar/iconTemplate@2x.png`, [36, 36], tile("menubar-template.svg")
 for (const v of ["light", "dark"])
   for (const s of [16, 32]) png(`${out}/tray/tray-${v}-${s}.png`, [s, s], tile(`tray-${v}.svg`));
 // Telegram, GitHub, README
-png(`${out}/bot-avatar.png`, [640, 640], tile("app-icon-square.svg"));
+png(`${out}/bot-avatar.png`, [640, 640], tile("bot-avatar.svg"));
+png(`${out}/bot-description.png`, [640, 360], botBanner());
 png(
   `${out}/github-social.png`,
   [1280, 640],
