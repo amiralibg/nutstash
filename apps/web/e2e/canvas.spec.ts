@@ -529,3 +529,18 @@ test("reshape a loop by dragging points along its outline", async ({ page }) => 
   await page.keyboard.press("Escape");
   await expect(points).toHaveCount(0);
 });
+
+test("fill the canvas with examples, edit one, then remove them", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Fill with examples" }).click();
+  await expect(page.locator(".pop")).toContainText("example lines");
+  // Named loops with tasks inside: Inbox, Work (with two projects), Life, Health, Admin.
+  await expect(page.locator(".cv-stroke")).toHaveCount(7);
+  const tasks = page.locator(".cv-item .text .task, .cv-item .text .sb.task");
+  await expect.poll(() => tasks.count()).toBeGreaterThan(14);
+  // They are ordinary items, and Tips now offers to take them away.
+  await page.keyboard.press("?");
+  await page.getByRole("button", { name: "Remove examples" }).click();
+  await expect(page.locator(".cv-stroke")).toHaveCount(0);
+  await expect(page.locator(".cv-item")).toHaveCount(0);
+});

@@ -7,12 +7,15 @@ export function Tips({
   importing,
   theme,
   onTheme,
+  examples,
 }: {
   onDone: () => void;
   onImport: (() => void) | null;
   importing: boolean;
   theme: string;
   onTheme: () => void;
+  /** Example content: whether some is on the canvas, and the toggle. */
+  examples: { present: () => boolean; toggle: () => void };
 }) {
   const { t } = useTranslation();
   const open = useUi("tipsOpen");
@@ -36,6 +39,15 @@ export function Tips({
             {importing ? t("canvas.import.running") : t("canvas.import.button")}
           </button>
         )}
+        <button
+          type="button"
+          onClick={() => {
+            ui.set({ tipsOpen: false });
+            examples.toggle();
+          }}
+        >
+          {examples.present() ? t("canvas.examples.remove") : t("canvas.examples.add")}
+        </button>
         <button type="button" onClick={onTheme}>
           {theme === "dark" ? t("canvas.theme.light") : t("canvas.theme.dark")}
         </button>

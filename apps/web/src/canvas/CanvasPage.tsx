@@ -26,7 +26,8 @@ import { absorb, pop } from "./chrome/effects.js";
 import { OneThingPill } from "./chrome/OneThing.js";
 import { Search } from "./chrome/Search.js";
 import { Tips } from "./chrome/Tips.js";
-import { loopToTidy, tidyLoop } from "./tidy.js";
+import { addExamples, hasExamples, removeExamples } from "./examples.js";
+import { loopToTidy, tidyAll, tidyLoop } from "./tidy.js";
 import { Hint, TOOLS, Toolbar, useSetTool } from "./chrome/Toolbar.js";
 import { WispContext, tickClock, type WispContextValue } from "./context.js";
 import { wispDecorate, type DecorateState } from "./decorate.js";
@@ -208,6 +209,7 @@ function WispCanvas({
         // Everything removed on purpose goes to Let go, restorable for 30 days.
         const keep = items.filter(
           (it: ItemSnapshot) =>
+            it.meta.example !== true &&
             !(it.type === "text" && !(it.data as { lines?: unknown[] }).lines?.length),
         );
         if (keep.length) wisp.archiveItems(keep);
@@ -507,6 +509,14 @@ function WispCanvas({
               image: () => pickImages(),
               link: (p) => void addLink(editor, p),
               tool: (id) => pick(id),
+              tidyAll: () => {
+                const n = tidyAll(editor);
+                pop(
+                  innerWidth / 2 - 60,
+                  innerHeight / 2,
+                  t("canvas.add.tidyAllDone", { count: n }),
+                );
+              },
               tidy: (p) => {
                 const loop = loopToTidy(editor, { x: p.x + 80, y: p.y + 40 });
                 const done = loop ? tidyLoop(editor, loop.id) : false;
@@ -527,6 +537,23 @@ function WispCanvas({
             onDone={() => wisp.setPref("tipsSeen", true)}
             onImport={wisp.pref("importedAt", 0) ? null : () => void doImport()}
             importing={importing}
+            examples={{
+              present: () => hasExamples(editor),
+              toggle: () => {
+                if (hasExamples(editor)) {
+                  removeExamples(editor);
+                  pop(innerWidth / 2 - 60, innerHeight / 2, t("canvas.examples.removed"));
+                  return;
+                }
+                const n = addExamples(editor);
+                editor.commands.fitContent({ insets: { bottom: 70 } });
+                pop(
+                  innerWidth / 2 - 160,
+                  innerHeight / 2,
+                  t("canvas.examples.added", { count: n }),
+                );
+              },
+            }}
             theme={theme}
             onTheme={() => {
               const next = theme === "dark" ? "light" : "dark";
