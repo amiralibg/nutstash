@@ -245,29 +245,70 @@
     opacity: 0.55;
   }
 }
+/* Editing looks like the block itself: same type and line kinds, no box, just the caret. */
 .text-edit {
-  font-size: 19px;
-  line-height: 1.42;
-  white-space: pre-wrap;
   min-width: 6em;
-  width: max-content;
-  max-width: 24em;
   outline: none;
   cursor: text;
   user-select: text;
   -webkit-user-select: text;
-  position: relative;
   caret-color: var(--w-accent);
 }
-.text-edit::before {
-  content: "";
-  position: absolute;
-  inset: -8px -12px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--w-accent) 45%, transparent);
-  pointer-events: none;
+/* The caret is the only sign of editing: no focus ring, even from the keyboard. */
+.text-edit:focus,
+[data-input="keyboard"] .text-edit:focus-visible {
+  outline: none;
 }
-.text-edit:empty::after {
+.text-edit .ln.h {
+  font-size: 2em;
+  line-height: 1.05;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  margin-bottom: 0.18em;
+  position: relative;
+}
+.text-edit .ln.task {
+  display: flex;
+  gap: 0.5em;
+  align-items: baseline;
+}
+.text-edit .ln.task.done {
+  color: var(--w-soft);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--w-soft) 70%, transparent);
+}
+.text-edit .ln.step {
+  color: var(--w-soft);
+}
+/* The task box is drawn where the checkbox sits in the finished block. */
+.text-edit .ln.task::before {
+  content: "";
+  flex: none;
+  width: 0.92em;
+  height: 0.92em;
+  box-sizing: border-box;
+  position: relative;
+  top: 0.12em;
+  border-radius: 50%;
+  border: 1.5px solid var(--w-soft);
+}
+.text-edit .ln.task.done::before {
+  background: var(--w-accent);
+  border-color: var(--w-accent);
+}
+/* A heading shows a dim "#" in the margin, so it sits where it will stay. */
+.text-edit .ln.h::before {
+  content: "#";
+  position: absolute;
+  right: 100%;
+  padding-right: 0.35em;
+  font-size: 0.45em;
+  line-height: 2.4;
+  font-weight: 500;
+  color: var(--w-soft);
+}
+.text-edit:empty::after,
+.text-edit > .ln:only-child:not(.task, .h):has(> br:only-child)::after {
   content: "Type…";
   color: var(--w-soft);
 }
