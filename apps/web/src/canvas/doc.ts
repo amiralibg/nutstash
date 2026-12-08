@@ -10,10 +10,14 @@ export interface MemoryEntry {
   at: number;
 }
 
-/** An item that was let go, kept for 30 days. */
+/**
+ * An item off the canvas. Let go: kept for 30 days, then purged. Archived (`kept`): put away
+ * on purpose and kept until restored or deleted.
+ */
 export interface ArchivedItem {
   item: Omit<ItemSnapshot, "id"> & { id: string };
   archivedAt: number;
+  kept?: boolean;
 }
 
 /** Today's focus. Clears at 4am local. */
@@ -37,6 +41,9 @@ export class WispDoc {
   readonly archive: Y.Map<ArchivedItem>;
   readonly state: Y.Map<unknown>;
 
+  /** Items about to be deleted that should be archived (kept), not let go. */
+  private readonly keeping = new Set<string>();
+
   constructor(readonly doc: Y.Doc) {
     this.memory = doc.getArray("memory");
     this.archive = doc.getMap("archive");
@@ -52,15 +59,28 @@ export class WispDoc {
     if (i >= 0) this.memory.delete(i, 1);
   }
 
-  /** Keeps a deleted item in the Let go archive. */
-  archiveItems(items: readonly ItemSnapshot[], at = clockNow()): void {
+  /** The next delete of these items archives them (kept) instead of letting them go. */
+  keepOnDelete(ids: readonly string[]): void {
+    for (const id of ids) this.keeping.add(id);
+  }
+
+  /** Keeps a deleted item: in Let go, or archived for good when `kept`. */
+  archiveItems(items: readonly ItemSnapshot[], at = clockNow(), kept = false): void {
     this.doc.transact(() => {
-      for (const it of items)
+      for (const it of items) {
+        const keep = kept || this.keeping.delete(it.id);
         this.archive.set(it.id, {
           item: { ...it, data: { ...it.data }, meta: { ...it.meta } },
           archivedAt: at,
+          ...(keep && { kept: true }),
         });
+      }
     });
+  }
+
+  /** Removes an archive entry for good. */
+  forgetArchived(id: string): void {
+    this.archive.delete(id);
   }
 
   /** Puts an archived item back on the canvas, where it was. */
@@ -86,10 +106,10 @@ export class WispDoc {
     return newIdOut ?? null;
   }
 
-  /** Drops archive entries older than 30 days. */
+  /** Drops Let go entries older than 30 days. Archived ones stay. */
   purgeArchive(now = clockNow()): void {
     const old = [...this.archive.entries()]
-      .filter(([, v]) => now - v.archivedAt > ARCHIVE_DAYS * DAY)
+      .filter(([, v]) => !v.kept && now - v.archivedAt > ARCHIVE_DAYS * DAY)
       .map(([k]) => k);
     if (old.length) this.doc.transact(() => old.forEach((k) => this.archive.delete(k)));
   }

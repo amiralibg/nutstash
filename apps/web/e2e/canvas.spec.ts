@@ -589,3 +589,36 @@ test("a task's popover: add a date, change it, move the task to a section", asyn
     )
     .toBeGreaterThan(rect.y + rect.height);
 });
+
+test("archive a task from its popover, find it in the Archive, restore it", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Got it" }).click();
+  await page.mouse.click(420, 420);
+  await page.keyboard.type("[ ] renew the domain");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("water the plants");
+  await page.keyboard.press("Escape");
+  const task = page.locator(".cv-item .task", { hasText: "renew the domain" });
+  await task.hover();
+  await task.getByRole("button", { name: "Add a date" }).click();
+  await page.getByRole("dialog", { name: "Task" }).getByRole("button", { name: "Archive" }).click();
+  await expect(task).toHaveCount(0);
+  await expect(page.locator(".cv-item .task", { hasText: "water the plants" })).toHaveCount(1);
+
+  await page.getByRole("navigation", { name: "Tools" }).getByTitle("Archive").click();
+  const archive = page.getByRole("complementary", { name: "Archive" });
+  await expect(archive.getByRole("tab", { name: /Archived/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(archive).toContainText("renew the domain");
+  // It isn't in Let go: that's for things on their way out.
+  await archive.getByRole("tab", { name: /Let go/ }).click();
+  await expect(archive).not.toContainText("renew the domain");
+  await archive.getByRole("tab", { name: /Archived/ }).click();
+  await archive.getByRole("button", { name: "Restore" }).click();
+  await expect(page.locator(".cv-item .task", { hasText: "renew the domain" })).toHaveCount(1);
+  await expect(archive).toContainText("Nothing archived yet");
+  await page.keyboard.press("Escape");
+  await expect(archive).toHaveCount(0);
+});

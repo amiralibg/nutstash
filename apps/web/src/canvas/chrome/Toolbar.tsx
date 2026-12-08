@@ -38,6 +38,7 @@ export function Toolbar({
   const tool = useTool();
   const addOpen = useUi("addOpen");
   const briefOpen = useUi("briefOpen");
+  const archiveOpen = useUi("archiveOpen");
   return (
     <nav className="wisp-glass toolbar" aria-label={t("canvas.toolbar")}>
       {TOOLS.map((x) => (
@@ -83,6 +84,15 @@ export function Toolbar({
         onClick={() => ui.set({ searchOpen: true })}
       >
         <Icon>{icons.search}</Icon>
+      </button>
+      <button
+        type="button"
+        className={archiveOpen ? "on" : ""}
+        aria-pressed={archiveOpen}
+        title={t("canvas.tools.archive")}
+        onClick={() => ui.set({ archiveOpen: !archiveOpen })}
+      >
+        <Icon>{icons.archive}</Icon>
       </button>
       <button type="button" title={`${t("canvas.tools.fit")} (F)`} onClick={onFit}>
         <Icon>{icons.fit}</Icon>

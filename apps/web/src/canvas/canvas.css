@@ -1326,3 +1326,319 @@
   color: #fff;
   background: var(--w-accent);
 }
+
+/* ---- motion ----
+   Panels grow out of what opened them (--ox/--oy, set in chrome/motion.ts) and shrink back
+   into it, quicker on the way out. `scale` and `translate` are their own properties, so they
+   compose with panels that centre themselves with transform. Reduced motion turns all of
+   this off (see the block above). */
+:root[data-wisp] {
+  --w-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --w-ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+.wisp-pop {
+  transform-origin: var(--ox, 50%) var(--oy, 100%);
+  animation: w-grow 0.42s var(--w-ease) both;
+}
+.wisp-pop.leaving {
+  animation: w-shrink 0.2s var(--w-ease-in) forwards;
+  pointer-events: none;
+}
+@keyframes w-grow {
+  from {
+    opacity: 0;
+    scale: 0.55;
+    filter: blur(10px);
+  }
+  60% {
+    filter: blur(0);
+  }
+}
+@keyframes w-shrink {
+  to {
+    opacity: 0;
+    scale: 0.7;
+    filter: blur(6px);
+  }
+}
+/* Menus a bit snappier than panels. */
+.addmenu.wisp-pop,
+.taskmenu.wisp-pop {
+  animation-duration: 0.34s;
+}
+.addmenu.wisp-pop.leaving,
+.taskmenu.wisp-pop.leaving {
+  animation-duration: 0.16s;
+}
+/* Their rows follow the panel in, one after another. */
+.addmenu.wisp-pop button,
+.archive li {
+  animation: w-rise 0.38s var(--w-ease) both;
+}
+.addmenu.wisp-pop button:nth-of-type(2n) {
+  animation-delay: 30ms;
+}
+.addmenu.wisp-pop button:nth-of-type(n + 5) {
+  animation-delay: 60ms;
+}
+.addmenu.wisp-pop button:nth-of-type(n + 9) {
+  animation-delay: 90ms;
+}
+@keyframes w-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* The brief unfolds out of its pill (top left) and folds back into it. */
+.brief:not(.mini) {
+  transform-origin: 0 0;
+  animation: w-unfold 0.5s var(--w-ease) both;
+}
+.brief.fold {
+  animation: w-fold 0.24s var(--w-ease-in) forwards;
+  pointer-events: none;
+}
+.brief:not(.mini) > * {
+  animation: w-rise 0.45s var(--w-ease) 0.08s both;
+}
+.brief.fold > * {
+  animation: none;
+}
+@keyframes w-unfold {
+  from {
+    clip-path: inset(0 55% calc(100% - 44px) 0 round 99px);
+    scale: 0.92;
+    opacity: 0.4;
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 22px);
+  }
+}
+@keyframes w-fold {
+  to {
+    clip-path: inset(0 55% calc(100% - 44px) 0 round 99px);
+    scale: 0.92;
+    opacity: 0;
+  }
+}
+.wisp-pill-in {
+  transform-origin: 0 50%;
+  animation: w-pill 0.36s var(--w-ease) both;
+}
+@keyframes w-pill {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+@media (max-width: 640px) {
+  /* Phones: the brief is a bottom sheet; it rises and sinks instead. */
+  .brief:not(.mini) {
+    transform-origin: 50% 100%;
+    animation-name: w-sheet-up;
+  }
+  .brief.fold {
+    animation-name: w-sheet-down;
+  }
+  @keyframes w-sheet-up {
+    from {
+      translate: 0 110%;
+    }
+  }
+  @keyframes w-sheet-down {
+    to {
+      translate: 0 110%;
+      opacity: 0.6;
+    }
+  }
+}
+
+/* Search: the scrim fades, the panel drops in from where you pressed (or the top). */
+.search-scrim {
+  animation: w-fade 0.24s ease-out both;
+}
+.search-scrim .search {
+  transform-origin: 50% 0;
+  animation: w-grow 0.36s var(--w-ease) both;
+}
+.search-scrim.leaving {
+  animation: w-fade-out 0.16s ease-in forwards;
+  pointer-events: none;
+}
+@keyframes w-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes w-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---- archive ---- */
+.archive {
+  position: fixed;
+  right: 16px;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 62px);
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(560px, calc(100vh - 140px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  padding: 16px 10px 10px;
+  z-index: 11;
+}
+.archive button {
+  all: unset;
+  cursor: pointer;
+}
+.archive button:focus-visible {
+  outline: 2px solid var(--w-accent);
+  outline-offset: 2px;
+}
+.archive .ar-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 0 8px;
+}
+.archive h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.archive .ar-x {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--w-soft);
+}
+.archive .ar-x:hover {
+  background: var(--w-tint);
+  color: var(--w-ink);
+}
+.archive .ar-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin: 12px 4px 0;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--w-tint);
+}
+.archive .ar-tabs button {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--w-soft);
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.archive .ar-tabs button.on {
+  background: var(--w-glass);
+  color: var(--w-ink);
+  box-shadow: inset 0 1px 0 var(--w-rim);
+}
+.archive .ar-tabs .n {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  opacity: 0.7;
+}
+.archive .ar-sub {
+  margin: 10px 8px 6px;
+  font-size: 12px;
+  color: var(--w-soft);
+}
+.archive .ar-none {
+  margin: 18px 8px 14px;
+  font-size: 13.5px;
+  color: var(--w-soft);
+  line-height: 1.5;
+}
+.archive ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.archive li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 6px 8px 10px;
+  border-radius: 12px;
+}
+.archive li:hover {
+  background: var(--w-tint);
+}
+.archive .ar-l {
+  flex: 1;
+  min-width: 0;
+}
+.archive .ar-t {
+  display: block;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.archive .ar-s {
+  display: block;
+  font-size: 11.5px;
+  color: var(--w-soft);
+  margin-top: 1px;
+}
+.archive .ar-go {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 99px;
+  color: var(--w-accent);
+  background: color-mix(in srgb, var(--w-accent) 13%, transparent);
+}
+.archive .ar-go:hover {
+  background: color-mix(in srgb, var(--w-accent) 22%, transparent);
+}
+.archive .ar-del {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: var(--w-soft);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.archive li:hover .ar-del,
+.archive .ar-del:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .archive .ar-del {
+    opacity: 1;
+  }
+}
+.archive .ar-del:hover {
+  color: var(--w-ink);
+  background: var(--w-tint);
+}
+@media (max-width: 640px) {
+  .archive {
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+}

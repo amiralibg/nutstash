@@ -9,6 +9,7 @@ export interface UiState {
   tipsOpen: boolean;
   searchOpen: boolean;
   briefOpen: boolean;
+  archiveOpen: boolean;
   hint: string | null;
   /** An item to flash briefly after flying to it. */
   flashId: string | null;
@@ -23,6 +24,7 @@ let state: UiState = {
   tipsOpen: false,
   searchOpen: false,
   briefOpen: true,
+  archiveOpen: false,
   hint: null,
   flashId: null,
   taskMenu: null,

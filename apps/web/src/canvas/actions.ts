@@ -77,6 +77,17 @@ export function keepBlock(editor: Editor, itemId: string): void {
 
 /** "Let go": out of the canvas, into the archive (via the editor's itemDelete). */
 export function letGo(editor: Editor, itemId: string): void {
+  fadeOut(editor, itemId, -16);
+}
+
+/** "Archive": out of the canvas and into the Archive, kept until restored. */
+export function archiveBlock(editor: Editor, wisp: WispDoc, itemId: string): void {
+  wisp.keepOnDelete([itemId]);
+  fadeOut(editor, itemId, 16);
+}
+
+/** Fades an item away (up for Let go, down into the Archive), then deletes it. */
+function fadeOut(editor: Editor, itemId: string, dy: number): void {
   const el = editor.view?.elementFor(itemId);
   const done = () => editor.deleteItems([itemId]);
   if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
@@ -86,7 +97,7 @@ export function letGo(editor: Editor, itemId: string): void {
       {
         opacity: 0,
         filter: "blur(8px)",
-        transform: `${el.style.transform} translateY(-16px) scale(1.06)`,
+        transform: `${el.style.transform} translateY(${dy}px) scale(${dy < 0 ? 1.06 : 0.94})`,
       },
     ],
     { duration: 550, easing: "ease-in" },
@@ -115,15 +126,31 @@ export function insertStep(
  * "Let go" of one task (and its steps): into the archive as a block of its own, so search
  * finds it and Restore brings it back; the rest of the block stays.
  */
-export function letGoTask(editor: Editor, wisp: WispDoc, itemId: string, lineId: string): void {
+export function letGoTask(
+  editor: Editor,
+  wisp: WispDoc,
+  itemId: string,
+  lineId: string,
+  kept = false,
+): void {
   const it = editor.store.get<TextData>(itemId);
   if (!it) return;
   const ids = new Set(taskWithChildren(it.data.lines, lineId));
   const keep = it.data.lines.filter((l) => !ids.has(l.id));
-  if (!keep.some((l) => l.text.trim())) return letGo(editor, itemId);
+  if (!keep.some((l) => l.text.trim()))
+    return kept ? archiveBlock(editor, wisp, itemId) : letGo(editor, itemId);
   const gone = it.data.lines.filter((l) => ids.has(l.id));
   editor.history.group(() => {
-    wisp.archiveItems([{ ...it, id: `${itemId}:${lineId}`, data: { lines: gone } }]);
+    wisp.archiveItems(
+      [{ ...it, id: `${itemId}:${lineId}`, data: { lines: gone } }],
+      undefined,
+      kept,
+    );
     save(editor, itemId, keep);
   });
+}
+
+/** "Archive" one task (and its steps): like Let go, but kept until restored. */
+export function archiveTask(editor: Editor, wisp: WispDoc, itemId: string, lineId: string): void {
+  letGoTask(editor, wisp, itemId, lineId, true);
 }

@@ -24,6 +24,7 @@ import { Brief } from "./chrome/Brief.js";
 import { Notes } from "./chrome/Notes.js";
 import { absorb, pop } from "./chrome/effects.js";
 import { OneThingPill } from "./chrome/OneThing.js";
+import { Archive } from "./chrome/Archive.js";
 import { Search } from "./chrome/Search.js";
 import { TaskMenu } from "./chrome/TaskMenu.js";
 import { Tips } from "./chrome/Tips.js";
@@ -351,6 +352,7 @@ function WispCanvas({
         const s = ui.get();
         if (s.addOpen) ui.set({ addOpen: false });
         else if (s.tipsOpen) ui.set({ tipsOpen: false });
+        else if (s.archiveOpen) ui.set({ archiveOpen: false });
         else if (s.spotlight) ui.set({ spotlight: false });
       }
     };
@@ -548,6 +550,7 @@ function WispCanvas({
             }}
           />
           <Search editor={editor} wisp={wisp} onGo={go} />
+          <Archive editor={editor} wisp={wisp} onGo={go} />
           <TaskMenu editor={editor} wisp={wisp} timeZone={timeZone} />
           <Toolbar
             setTool={pick}
