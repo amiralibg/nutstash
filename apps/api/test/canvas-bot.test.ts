@@ -36,29 +36,46 @@ const textBlocks = (d: Y.Doc) =>
     );
 
 describe("the bot on the canvas", () => {
-  it("lands captures in the Inbox with Undo and Make it a task", async () => {
+  it("lands captures in the Inbox as tasks, with Undo and Make it a note", async () => {
     await t.sendText(me, "buy oat milk");
     const d = await doc(me);
-    expect(textBlocks(d)).toEqual(expect.arrayContaining([["# Inbox"], ["buy oat milk"]]));
+    expect(textBlocks(d)).toEqual(expect.arrayContaining([["# Inbox"], ["[ ] buy oat milk"]]));
     const reply = t.lastCall("sendMessage")!;
-    expect(reply.payload.text).toBe("📥 In your Inbox.");
+    expect(reply.payload.text).toBe("☑️ Task in your Inbox.");
     const buttons = JSON.stringify(reply.payload.reply_markup);
-    expect(buttons).toContain("Make it a task");
+    expect(buttons).toContain("Make it a note");
     expect(buttons).toContain("https://wisp.example.com/");
 
-    const task = /"callback_data":"(wt:[^"]+)"/.exec(buttons)![1]!;
+    const note = /"callback_data":"(wn:[^"]+)"/.exec(buttons)![1]!;
+    await t.press(me, note);
+    expect(textBlocks(await doc(me))).toEqual(expect.arrayContaining([["buy oat milk"]]));
+    const edited = t.lastCall("editMessageText")!.payload;
+    expect(edited.text).toBe("📝 Note in your Inbox.");
+    const task = /"callback_data":"(wt:[^"]+)"/.exec(JSON.stringify(edited.reply_markup))![1]!;
     await t.press(me, task);
     expect(textBlocks(await doc(me))).toEqual(expect.arrayContaining([["[ ] buy oat milk"]]));
+    expect(t.lastCall("editMessageText")!.payload.text).toBe("☑️ Task in your Inbox.");
+
     const undo = /"callback_data":"(wu:[^"]+)"/.exec(buttons)![1]!;
     await t.press(me, undo);
     expect(textBlocks(await doc(me)).flat()).not.toContain("[ ] buy oat milk");
+  });
+
+  it("keeps the rest of a long capture as plain lines under the task", async () => {
+    await t.sendText(me, "call the plumber\nthe one from last time, number on the fridge");
+    expect(textBlocks(await doc(me)).flat()).toEqual(
+      expect.arrayContaining([
+        "[ ] call the plumber",
+        "the one from last time, number on the fridge",
+      ]),
+    );
   });
 
   it("makes @time captures tasks and keeps remember: for memory", async () => {
     await t.sendText(me, "remember: I work best before noon");
     expect(t.lastCall("sendMessage")!.payload.text).toBe("🧠 Remembered: I work best before noon");
     await t.sendText(me, "pay rent @tomorrow");
-    expect(t.lastCall("sendMessage")!.payload.text).toBe("📥 In your Inbox, as a task.");
+    expect(t.lastCall("sendMessage")!.payload.text).toBe("☑️ Task in your Inbox.");
     const d = await doc(me);
     expect(d.getArray("memory").length).toBe(1);
     expect(textBlocks(d).flat()).toContain("[ ] pay rent @tomorrow");

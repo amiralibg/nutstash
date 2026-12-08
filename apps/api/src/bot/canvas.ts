@@ -18,6 +18,7 @@ import type { Message, PhotoSize } from "grammy/types";
 import type * as Y from "yjs";
 import {
   captureInto,
+  makeNote,
   makeTask,
   snoozeLine,
   tickLine,
@@ -39,6 +40,10 @@ interface Receipt {
   userId: number;
   docId: string;
   capture?: Pick<CaptureResult, "itemId" | "lineIds" | "merged">;
+  /** The capture is a task now (it can be flipped to a note and back). */
+  task?: boolean;
+  /** Where it is, for the reply text: a section path, or the Inbox. */
+  where?: string[] | null;
   line?: { itemId: string; lineId: string };
   /** Section ids behind the "move to" buttons, in button order. */
   sections?: string[];
@@ -181,16 +186,19 @@ async function inputFor(
   return { kind: "text", text, source };
 }
 
+/** "☑️ Task in your Inbox." / "📝 Note in Work › Landing page." */
+function landed(task: boolean, where: string[] | null | undefined): string {
+  return where
+    ? t(task ? "canvas.taskIn" : "canvas.noteIn", { where: where.join(" › ") })
+    : t(task ? "canvas.savedTask" : "canvas.saved");
+}
+
 function replyFor(r: CaptureResult): string {
   if (r.onlyMemory) return t("canvas.remembered", { fact: r.remembered.join("; ") });
   const parts = [
-    r.section
-      ? t("canvas.savedIn", { where: esc(r.section.join(" › ")) })
-      : r.merged
-        ? t("canvas.addedToLast")
-        : r.task
-          ? t("canvas.savedTask")
-          : t("canvas.saved"),
+    r.merged && !r.section
+      ? t(r.task ? "canvas.addedToLastTask" : "canvas.addedToLast")
+      : landed(r.task, r.section ?? null),
   ];
   if (r.remembered.length) parts.push(t("canvas.remembered", { fact: r.remembered.join("; ") }));
   return parts.join("\n");
@@ -313,6 +321,39 @@ function sectionButtons(
   return ids;
 }
 
+/**
+ * Buttons under a capture reply: Undo, the task/note flip (text only), and a button per
+ * section to move it to. Built again after every tap, so the reply always matches.
+ */
+async function receiptKeyboard(
+  ctx: BotContext,
+  id: string,
+  flippable: boolean,
+): Promise<InlineKeyboard> {
+  const r = receipts.get(id)!;
+  const kb = new InlineKeyboard().text(t("canvas.btn.undo"), `wu:${id}`);
+  if (flippable && r.capture?.lineIds.length)
+    kb.text(t(r.task ? "canvas.btn.note" : "canvas.btn.task"), r.task ? `wn:${id}` : `wt:${id}`);
+  if (r.capture?.lineIds.length) {
+    const doc = await ctx.deps.canvas!.doc(r.docId);
+    const here = sectionHolding(doc, captureItem(doc, r.capture));
+    r.sections = sectionButtons(kb, id, docSections(doc), here);
+  }
+  return kb;
+}
+
+/** The block holding a capture's first line now; it may have moved since. */
+function captureItem(doc: Y.Doc, c: NonNullable<Receipt["capture"]>): string {
+  const first = c.lineIds[0];
+  if (!first) return c.itemId;
+  for (const [id, y] of doc.getMap<Y.Map<unknown>>("items").entries()) {
+    if (y.get("type") !== "text") continue;
+    const lines = (y.get("data") as Y.Map<unknown>).get("lines") as LineRecord[] | undefined;
+    if (lines?.some((l) => l.id === first)) return id;
+  }
+  return c.itemId;
+}
+
 /** The section a block sits in. */
 function sectionHolding(doc: Y.Doc, itemId: string): string | null {
   const its = docItems(doc);
@@ -330,22 +371,22 @@ canvasBot.on("message", async (ctx, next) => {
   const docId = await canvas.docIdFor(ctx.user.id);
   let result: CaptureResult | null = null;
   await canvas.change(docId, (doc) => {
-    result = captureInto(doc, input, { now: nowMs(ctx), timeZone: ctx.user.timezone });
+    // Text arrives as a task; "Make it a note" under the reply takes the box off.
+    result = captureInto(doc, input, {
+      now: nowMs(ctx),
+      timeZone: ctx.user.timezone,
+      asTask: true,
+    });
   });
   const r = result as CaptureResult | null;
   if (!r) return;
-  const kb = new InlineKeyboard();
+  let kb = new InlineKeyboard();
   if (!r.onlyMemory) {
-    const id = receipt({ userId: ctx.user.id, docId, capture: r }, nowMs(ctx));
-    kb.text(t("canvas.btn.undo"), `wu:${id}`);
-    if (input.kind === "text" && !r.task && r.lineIds.length)
-      kb.text(t("canvas.btn.task"), `wt:${id}`);
-    // Text can go to any section with one tap.
-    if (r.lineIds.length) {
-      const doc = await canvas.doc(docId);
-      const ids = sectionButtons(kb, id, docSections(doc), sectionHolding(doc, r.itemId));
-      receipts.get(id)!.sections = ids;
-    }
+    const id = receipt(
+      { userId: ctx.user.id, docId, capture: r, task: r.task, where: r.section ?? null },
+      nowMs(ctx),
+    );
+    kb = await receiptKeyboard(ctx, id, input.kind === "text");
   }
   await ctx.reply(replyFor(r), {
     parse_mode: "HTML",
@@ -389,34 +430,39 @@ canvasBot.callbackQuery(/^wm:([^:]+):(\d+)$/, (ctx) =>
     });
     if (!itemId || !where) return t("canvas.lineGone");
     r.capture = { ...r.capture, itemId };
+    r.where = where;
     // Same buttons again, minus where it is now, so it can move on.
-    const kb = new InlineKeyboard().text(t("canvas.btn.undo"), `wu:${ctx.match[1]}`);
-    const doc = await ctx.deps.canvas!.doc(r.docId);
-    r.sections = sectionButtons(kb, String(ctx.match[1]), docSections(doc), sectionId);
-    await ctx.editMessageText(
-      t("canvas.movedTo", { where: esc((where as string[]).join(" › ")) }),
-      {
-        parse_mode: "HTML",
-        reply_markup: openCanvas(ctx, kb),
-      },
-    );
-    return null;
-  }),
-);
-
-canvasBot.callbackQuery(/^wt:(.+)$/, (ctx) =>
-  withReceipt(ctx, async (r) => {
-    if (!r.capture) return null;
-    await ctx.deps.canvas!.change(
-      r.docId,
-      (doc) => void makeTask(doc, r.capture!, { now: nowMs(ctx), timeZone: ctx.user.timezone }),
-    );
-    await ctx.editMessageText(t("canvas.savedTask"), {
-      reply_markup: new InlineKeyboard().text(t("canvas.btn.undo"), `wu:${ctx.match[1]}`),
+    const kb = await receiptKeyboard(ctx, String(ctx.match[1]), r.task !== undefined);
+    await ctx.editMessageText(t("canvas.movedTo", { where: (where as string[]).join(" › ") }), {
+      parse_mode: "HTML",
+      reply_markup: openCanvas(ctx, kb),
     });
     return null;
   }),
 );
+
+/** "Make it a task" / "Make it a note": flips the capture and redraws the reply. */
+async function flip(ctx: BotContext, task: boolean): Promise<void> {
+  await withReceipt(ctx, async (r) => {
+    if (!r.capture) return null;
+    const opts = { now: nowMs(ctx), timeZone: ctx.user.timezone };
+    let ok = false;
+    await ctx.deps.canvas!.change(r.docId, (doc) => {
+      ok = task ? makeTask(doc, r.capture!, opts) : makeNote(doc, r.capture!, opts);
+    });
+    if (!ok) return t("canvas.lineGone");
+    r.task = task;
+    const kb = await receiptKeyboard(ctx, String(ctx.match![1]), true);
+    await ctx.editMessageText(landed(task, r.where), {
+      parse_mode: "HTML",
+      reply_markup: openCanvas(ctx, kb),
+    });
+    return null;
+  });
+}
+
+canvasBot.callbackQuery(/^wt:(.+)$/, (ctx) => flip(ctx, true));
+canvasBot.callbackQuery(/^wn:(.+)$/, (ctx) => flip(ctx, false));
 
 canvasBot.callbackQuery(/^wd:(.+)$/, (ctx) =>
   withReceipt(ctx, async (r) => {
