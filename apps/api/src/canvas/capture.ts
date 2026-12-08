@@ -1,6 +1,12 @@
-import { inkFromPoints, keyBetween, type InkPoint } from "@wisp/canvas-core/headless";
+import { decodePoints, inkFromPoints, keyBetween, type InkPoint } from "@wisp/canvas-core/headless";
 import {
   blockText,
+  estimateTextSize,
+  growOutlineToFit,
+  inPolygon,
+  LOOP_PAD,
+  loopOutline,
+  unionBoxes,
   extractRemember,
   findAtTime,
   HOUR,
@@ -15,7 +21,8 @@ import * as Y from "yjs";
 
 /** Captures arriving this close together from the same chat go into one block. */
 export const BURST_MS = 2 * 60_000;
-const LINE_H = 27;
+/** Space between capture blocks stacked in the Inbox. */
+const CAPTURE_GAP = 32;
 const INBOX_W = 1100;
 const INBOX_H = 900;
 
@@ -119,18 +126,9 @@ export function findInbox(doc: Y.Doc): { id: string; x: number; y: number } | nu
   return null;
 }
 
-/** A hand-drawn-looking loop around a box (same shape as the canvas's imported loops). */
+/** A hand-drawn-looking loop along a box's edge (the same shape the canvas draws). */
 export function loopPoints(x: number, y: number, w: number, h: number, seed = 1): InkPoint[] {
-  const out: InkPoint[] = [];
-  for (let a = -0.25; a <= Math.PI * 2 + 0.2; a += 0.08) {
-    const j = 1 + 0.035 * Math.sin(a * 3 + seed) + 0.02 * Math.sin(a * 7 + seed * 2);
-    out.push({
-      x: x + w / 2 + Math.cos(a) * (w / 2) * j,
-      y: y + h / 2 + Math.sin(a) * (h / 2) * j,
-      p: 0.5,
-    });
-  }
-  return out;
+  return loopOutline({ x, y, w, h }, seed);
 }
 
 /** Creates the Inbox heading and its loop, above everything else on the canvas. */
@@ -145,7 +143,7 @@ export function ensureInbox(doc: Y.Doc, now: number): { id: string; x: number; y
   }
   const x = Number.isFinite(minX) ? minX : 0;
   const y = Number.isFinite(minY) ? minY - INBOX_H - 200 : 0;
-  const ink = inkFromPoints(loopPoints(x - 60, y - 60, INBOX_W, INBOX_H), {
+  const ink = inkFromPoints(loopPoints(x - LOOP_PAD, y - LOOP_PAD, INBOX_W, INBOX_H), {
     size: 2.4,
     pressure: false,
     color: "hsl(230 55% 58%)",
@@ -182,31 +180,95 @@ export function readsLikeTask(line: string, timeZone: string, now: number): bool
   return words <= 15 && !/\?\s*$/.test(p.body);
 }
 
+/** The innermost loop around the Inbox heading, with its outline in world points. */
+function inboxLoop(
+  doc: Y.Doc,
+  inbox: { x: number; y: number },
+): { y: Y.Map<unknown>; pts: InkPoint[] } | null {
+  const head = { x: inbox.x + 10, y: inbox.y + 10 };
+  let best: { y: Y.Map<unknown>; pts: InkPoint[]; area: number } | null = null;
+  for (const y of items(doc).values()) {
+    const meta = y.get("meta") as Y.Map<unknown> | undefined;
+    if (y.get("type") !== "ink" || meta?.get("loop") !== true) continue;
+    const pts = inkWorldPoints(y);
+    const area = Number(y.get("w")) * Number(y.get("h"));
+    if (inPolygon(head, pts) && (!best || area < best.area)) best = { y, pts, area };
+  }
+  return best;
+}
+
+/** Capture blocks stacked in the Inbox: inside its loop (or near the heading, without one). */
 function captureBlocks(doc: Y.Doc, inbox: { id: string; x: number; y: number }) {
+  const loop = inboxLoop(doc, inbox);
   const out: { id: string; y: Y.Map<unknown> }[] = [];
   for (const [id, y] of items(doc).entries()) {
     const meta = y.get("meta") as Y.Map<unknown> | undefined;
     if (!meta?.get("capture") || id === inbox.id) continue;
     const x = Number(y.get("x")),
       yy = Number(y.get("y"));
-    if (
-      x >= inbox.x - 100 &&
-      x <= inbox.x + INBOX_W &&
-      yy >= inbox.y &&
-      yy <= inbox.y + INBOX_H * 2
-    )
-      out.push({ id, y });
+    const inside = loop
+      ? inPolygon({ x: x + 5, y: yy + 5 }, loop.pts)
+      : x >= inbox.x - 100 && x <= inbox.x + INBOX_W && yy >= inbox.y && yy <= inbox.y + INBOX_H;
+    if (inside) out.push({ id, y });
   }
   return out;
 }
 
-/** Height a block takes, roughly, for pushing older captures down. */
-const heightOf = (y: Y.Map<unknown>) => {
+/** Size a block takes, estimated (nothing is rendered here), for stacking captures. */
+const sizeOf = (y: Y.Map<unknown>): { w: number; h: number } => {
   const t = y.get("type");
-  if (t === "text") return linesOf(y).length * LINE_H + 24;
-  if (t === "image") return Number((y.get("data") as Y.Map<unknown>).get("h") ?? 180) + 24;
-  return 90;
+  const data = y.get("data") as Y.Map<unknown> | undefined;
+  if (t === "text") return estimateTextSize(linesOf(y), Number(y.get("scale") ?? 1));
+  if (t === "image") return { w: Number(data?.get("w") ?? 260), h: Number(data?.get("h") ?? 180) };
+  if (t === "link") return { w: 320, h: 110 };
+  return { w: 280, h: 70 };
 };
+const heightOf = (y: Y.Map<unknown>) => sizeOf(y).h;
+
+/** World points of an ink item's stroke. */
+function inkWorldPoints(y: Y.Map<unknown>): InkPoint[] {
+  const data = y.get("data") as Y.Map<unknown>;
+  const x = Number(y.get("x")),
+    yy = Number(y.get("y")),
+    s = Number(y.get("scale") ?? 1);
+  return decodePoints(data.get("points") as Uint8Array).points.map((p) => ({
+    x: x + p.x * s,
+    y: yy + p.y * s,
+    p: p.p,
+  }));
+}
+
+/**
+ * Grows the loop around the Inbox heading when the captures stacked in it run past its
+ * outline, so new captures never spill out of the Inbox.
+ */
+function fitInboxLoop(
+  doc: Y.Doc,
+  inbox: { id: string; x: number; y: number },
+  stacked: readonly { y: Y.Map<unknown> }[],
+): void {
+  const loop = inboxLoop(doc, inbox);
+  if (!loop) return;
+  const boxes = stacked.map((b) => ({
+    x: Number(b.y.get("x")),
+    y: Number(b.y.get("y")),
+    ...sizeOf(b.y),
+  }));
+  const content = unionBoxes([{ x: inbox.x, y: inbox.y, w: 200, h: 60 }, ...boxes])!;
+  const grown = growOutlineToFit(loop.pts, content, 32);
+  if (!grown) return;
+  const data = loop.y.get("data") as Y.Map<unknown>;
+  const ink = inkFromPoints(
+    grown.map((p) => ({ ...p, p: 0.5 })),
+    { size: Number(data.get("size") ?? 2.4), pressure: false },
+  );
+  loop.y.set("x", ink.x);
+  loop.y.set("y", ink.y);
+  loop.y.set("w", ink.w);
+  loop.y.set("h", ink.h);
+  loop.y.set("scale", 1);
+  data.set("points", ink.data.points);
+}
 
 /**
  * Puts a capture into the `# Inbox` loop, newest on top: older capture blocks move down to
@@ -243,10 +305,13 @@ export function captureInto(
     lines = linesFromText(rows.join("\n"), { now, timeZone, newId: newLineId });
   }
 
+  // What is stacked in the Inbox now, before anything moves.
+  const stacked = captureBlocks(doc, inbox);
+
   // A burst: join the last capture block from the same source.
   if (input.kind === "text") {
     let last: { id: string; y: Y.Map<unknown>; at: number } | null = null;
-    for (const b of captureBlocks(doc, inbox)) {
+    for (const b of stacked) {
       const meta = b.y.get("meta") as Y.Map<unknown>;
       const at = Number(meta.get("capturedAt") ?? 0);
       if (
@@ -258,7 +323,16 @@ export function captureInto(
         last = { ...b, at };
     }
     if (last) {
+      const before = heightOf(last.y);
+      const top = Number(last.y.get("y"));
       setLines(last.y, [...linesOf(last.y), ...lines]);
+      // The block grew: move what sits below it down by as much, so nothing overlaps.
+      const grew = heightOf(last.y) - before;
+      if (grew > 0)
+        for (const b of stacked)
+          if (b.id !== last.id && Number(b.y.get("y")) > top)
+            b.y.set("y", Number(b.y.get("y")) + grew);
+      fitInboxLoop(doc, inbox, stacked);
       (last.y.get("meta") as Y.Map<unknown>).set("capturedAt", now);
       (last.y.get("meta") as Y.Map<unknown>).set("touched", now);
       return {
@@ -327,7 +401,7 @@ export function captureInto(
     });
   }
   const created = items(doc).get(id)!;
-  let pushed = heightOf(created) + 20;
+  let pushed = heightOf(created) + CAPTURE_GAP;
   if (captionLines.length) {
     // A photo's caption sits under it as its own text block.
     addItem(doc, {
@@ -337,12 +411,13 @@ export function captureInto(
       data: { lines: captionLines },
       meta: { ...meta, captionOf: id },
     });
-    pushed += captionLines.length * LINE_H + 24;
+    pushed += estimateTextSize(captionLines).h + CAPTURE_GAP;
   }
-  for (const b of captureBlocks(doc, inbox)) {
-    if (b.id === id || (b.y.get("meta") as Y.Map<unknown>).get("captionOf") === id) continue;
-    b.y.set("y", Number(b.y.get("y")) + pushed);
-  }
+  for (const b of stacked) b.y.set("y", Number(b.y.get("y")) + pushed);
+  const fresh = [...items(doc).entries()]
+    .filter(([k, v]) => k === id || (v.get("meta") as Y.Map<unknown>).get("captionOf") === id)
+    .map(([k, v]) => ({ id: k, y: v }));
+  fitInboxLoop(doc, inbox, [...stacked, ...fresh]);
   return {
     itemId: id,
     lineIds: lines.map((l) => l.id),

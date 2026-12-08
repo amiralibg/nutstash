@@ -26,6 +26,7 @@ import { absorb, pop } from "./chrome/effects.js";
 import { OneThingPill } from "./chrome/OneThing.js";
 import { Search } from "./chrome/Search.js";
 import { Tips } from "./chrome/Tips.js";
+import { loopToTidy, tidyLoop } from "./tidy.js";
 import { Hint, TOOLS, Toolbar, useSetTool } from "./chrome/Toolbar.js";
 import { WispContext, tickClock, type WispContextValue } from "./context.js";
 import { wispDecorate, type DecorateState } from "./decorate.js";
@@ -504,6 +505,16 @@ function WispCanvas({
               task: (p) => startBlock(editor, p, "[ ] "),
               image: () => pickImages(),
               link: (p) => void addLink(editor, p),
+              tidy: (p) => {
+                const loop = loopToTidy(editor, { x: p.x + 80, y: p.y + 40 });
+                const done = loop ? tidyLoop(editor, loop.id) : false;
+                pop(
+                  innerWidth / 2 - 60,
+                  innerHeight / 2,
+                  t(done ? "canvas.add.tidyDone" : "canvas.add.tidyNone"),
+                );
+                return done;
+              },
               timer: (p) =>
                 editor.createItems([
                   { type: "timer", x: p.x, y: p.y, data: {}, meta: { touched: clockNow() } },

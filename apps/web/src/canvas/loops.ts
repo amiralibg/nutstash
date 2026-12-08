@@ -7,7 +7,7 @@ import {
   type ItemSnapshot,
   type Point,
 } from "@wisp/canvas-core";
-import { LOOP_HUES, parseLine } from "@wisp/shared";
+import { inPolygon, LOOP_HUES, loopOutline as outlineAround, parseLine } from "@wisp/shared";
 import type { TextData } from "./types/text.js";
 
 /** A stroke reads as a closed loop when it is long, roomy and ends near where it began. */
@@ -51,7 +51,7 @@ export function makeLoop(editor: Editor, id: string, hue = nextHue(editor)): voi
   });
 }
 
-/** Points of a hand-drawn-looking loop around a box, for imported areas and projects. */
+/** Points of a hand-drawn-looking loop along a box's edge, for imported areas and projects. */
 export function loopPointsAround(
   x: number,
   y: number,
@@ -59,16 +59,7 @@ export function loopPointsAround(
   h: number,
   seed: number,
 ): InkPoint[] {
-  const out: InkPoint[] = [];
-  const cx = x + w / 2,
-    cy = y + h / 2,
-    rx = w / 2,
-    ry = h / 2;
-  for (let a = -0.25; a <= Math.PI * 2 + 0.2; a += 0.08) {
-    const j = 1 + 0.035 * Math.sin(a * 3 + seed) + 0.02 * Math.sin(a * 7 + seed * 2);
-    out.push({ x: cx + Math.cos(a) * rx * j, y: cy + Math.sin(a) * ry * j, p: 0.5 });
-  }
-  return out;
+  return outlineAround({ x, y, w, h }, seed);
 }
 
 /** Input for a loop item around a box. */
@@ -92,16 +83,6 @@ export function loopItem(
     data: { ...ink.data },
     meta: { loop: true, hue, touched },
   };
-}
-
-function inPolygon(p: Point, poly: readonly Point[]): boolean {
-  let c = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const a = poly[i]!,
-      b = poly[j]!;
-    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) c = !c;
-  }
-  return c;
 }
 
 /** World points of a loop's outline. */

@@ -26,6 +26,7 @@ import {
 } from "react";
 import { resolveFuzzyDate } from "../ai.js";
 import { useMinute, useWisp } from "../context.js";
+import { fitLoopAround } from "../tidy.js";
 import { ui, useUi } from "../ui.js";
 
 /** A text block: lines of loose text, `[ ]` tasks, `# headings` and `→ steps`. */
@@ -155,6 +156,8 @@ function TextEditor({ item }: { item: ItemSnapshot<TextData> }) {
       lines.some((l, i) => l !== item.data.lines[i])
     ) {
       editor.store.update<TextData>(item.id, { data: { lines } });
+      // Once the new text is measured, grow its loop if the text now runs past the edge.
+      fitLoopAround(editor, item.id);
     }
   };
 

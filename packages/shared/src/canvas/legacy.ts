@@ -1,5 +1,6 @@
 import { localDate } from "../triage/time.js";
 import { addDays, DAY, localClock } from "./day.js";
+import { estimateTextSize, LOOP_PAD, packRows, unionBoxes } from "./layout.js";
 import type { LineRecord } from "./lines.js";
 
 /** The parts of a v0.1 export (`GET /api/export`) the migration reads. */
@@ -59,9 +60,17 @@ export interface LegacyCanvas {
 /** Hues handed to loops in order (the same set the canvas uses for new loops). */
 export const LOOP_HUES = [230, 150, 18, 275, 42, 330, 190] as const;
 
-const LINE_H = 27;
-const BLOCK_W = 380;
-const PAD = 60;
+/** Between project loops inside an area, and between an area's parts. */
+const GAP = 56;
+/** Between an area loop's outline and what is inside it. */
+const AREA_PAD = 64;
+/** Between area loops. */
+const AREA_GAP = 220;
+/** Project rows inside an area wrap at about this width. */
+const AREA_ROW_W = 1500;
+const MIN_PROJECT_W = 320;
+const MIN_AREA_W = 640;
+const MIN_AREA_H = 360;
 const SHORT_DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const SHORT_MONTHS = [
   "jan",
@@ -98,11 +107,11 @@ export function dueToken(dueAt: number, now: number, timeZone: string): string {
   return `@${SHORT_MONTHS[mo - 1]} ${dd}`;
 }
 
-const blockHeight = (lines: number) => lines * LINE_H + 10;
-
 /**
  * Lays out a v0.1 export as a canvas, deterministically: the Inbox loop at the origin,
  * other areas on a grid, active and paused projects as smaller loops inside their area,
+ * each loop sized from its estimated content plus padding, with no two loops overlapping
+ * and clear space between them;
  * open items as `[ ]` lines (one block per project or area), sub-tasks indented, first
  * steps as `→` lines, items done in the last 7 days as `[x]`. Old items start faded.
  */
@@ -171,95 +180,70 @@ export function legacyToCanvas(data: LegacyExport, opts: { now: number }): Legac
     .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.id - b.id);
   const inbox = areas.find((a) => a.name.toLowerCase() === "inbox");
   const ordered = inbox ? [inbox, ...areas.filter((a) => a !== inbox)] : areas;
-  const COLS = 3;
-  const CELL_W = 1500,
-    CELL_H = 1100;
   let hue = 0;
+  const nextHue = () => LOOP_HUES[hue++ % LOOP_HUES.length]!;
 
   // Items with no area at all go to the Inbox loop.
   const orphan = (i: LegacyExport["items"][number]) =>
     i.areaId === null || !areas.some((a) => a.id === i.areaId);
 
-  ordered.forEach((area, idx) => {
-    const col = idx % COLS,
-      row = Math.floor(idx / COLS);
-    const ox = col * CELL_W,
-      oy = row * CELL_H;
-    const areaTouched: number[] = [];
-    const x = ox + PAD;
-    let y = oy + PAD;
-    const heading: CanvasBlock = {
-      id: `legacy-area-${area.id}`,
-      x,
-      y,
-      scale: 1,
-      lines: [
-        {
-          id: `legacy-area-h-${area.id}`,
-          text: `# ${area.name}`,
-          created: now,
-          touched: now,
-          postpones: 0,
-        },
-      ],
-    };
-    blocks.push(heading);
-    y += 70;
-
-    const own = topLevel(
-      (i) => i.projectId === null && (i.areaId === area.id || (area === inbox && orphan(i))),
-    );
-    if (own.length) {
-      const lines = own.flatMap((i) => lineFor(i, 0));
-      blocks.push({ id: `legacy-area-items-${area.id}`, x, y, scale: 1, lines });
-      lines.forEach((l) => areaTouched.push(l.touched));
-      y += blockHeight(lines.length) + 40;
+  // Everything is laid out at a local origin first, measured, then moved into place.
+  interface Unit {
+    w: number;
+    h: number;
+    blocks: CanvasBlock[];
+    loops: CanvasLoop[];
+  }
+  const shift = (u: Unit, dx: number, dy: number) => {
+    for (const b of u.blocks) {
+      b.x += dx;
+      b.y += dy;
     }
+    for (const l of u.loops) {
+      l.x += dx;
+      l.y += dy;
+    }
+  };
+  const block = (id: string, scale: number, lines: LineRecord[], y: number): CanvasBlock => ({
+    id,
+    x: 0,
+    y,
+    scale,
+    lines,
+  });
+  const heading = (id: string, name: string): LineRecord => ({
+    id,
+    text: `# ${name}`,
+    created: now,
+    touched: now,
+    postpones: 0,
+  });
+  const sizeOf = (b: CanvasBlock) => estimateTextSize(b.lines, b.scale);
 
-    const projects = data.projects
-      .filter((p) => p.areaId === area.id && p.status !== "done")
-      .sort((a, b) => a.id - b.id);
-    let px = x,
-      py = y;
-    let rowH = 0;
-    for (const p of projects) {
-      const lines = topLevel((i) => i.projectId === p.id).flatMap((i) => lineFor(i, 0));
-      const note = data.projectNotes
-        .filter((n) => n.projectId === p.id)
-        .sort((a, b) => t(b.createdAt) - t(a.createdAt))[0];
-      const h =
-        70 + (note ? blockHeight(1) + 16 : 0) + blockHeight(Math.max(lines.length, 1)) + PAD;
-      const w = BLOCK_W + 2 * PAD;
-      if (px + w > ox + CELL_W - PAD) {
-        px = x;
-        py += rowH + 40;
-        rowH = 0;
-      }
-      let by = py + PAD / 2;
-      blocks.push({
-        id: `legacy-project-${p.id}`,
-        x: px + PAD / 2,
-        y: by,
-        scale: 0.8,
-        lines: [
-          {
-            id: `legacy-project-h-${p.id}`,
-            text: `# ${p.name}`,
-            created: now,
-            touched: now,
-            postpones: 0,
-          },
-        ],
-      });
-      by += 56;
-      if (note) {
-        const touched = t(note.createdAt);
-        blocks.push({
-          id: `legacy-note-${p.id}`,
-          x: px + PAD / 2,
-          y: by,
-          scale: 0.85,
-          lines: [
+  /** A project: heading, the latest note, its items, inside a loop with room to spare. */
+  const projectUnit = (p: LegacyExport["projects"][number]): Unit & { touched: number } => {
+    const lines = topLevel((i) => i.projectId === p.id).flatMap((i) => lineFor(i, 0));
+    const note = data.projectNotes
+      .filter((n) => n.projectId === p.id)
+      .sort((a, b) => t(b.createdAt) - t(a.createdAt))[0];
+    const blocks: CanvasBlock[] = [];
+    let y = 0;
+    const stack = (b: CanvasBlock, gap: number) => {
+      b.y = y;
+      blocks.push(b);
+      y += sizeOf(b).h + gap;
+    };
+    stack(
+      block(`legacy-project-${p.id}`, 0.8, [heading(`legacy-project-h-${p.id}`, p.name)], 0),
+      12,
+    );
+    if (note) {
+      const touched = t(note.createdAt);
+      stack(
+        block(
+          `legacy-note-${p.id}`,
+          0.85,
+          [
             {
               id: `legacy-note-${note.id}`,
               text: `left off: ${note.body.split("\n")[0]}`,
@@ -268,44 +252,123 @@ export function legacyToCanvas(data: LegacyExport, opts: { now: number }): Legac
               postpones: 0,
             },
           ],
-        });
-        by += blockHeight(1) + 16;
-      }
-      if (lines.length)
-        blocks.push({
-          id: `legacy-project-items-${p.id}`,
-          x: px + PAD / 2,
-          y: by,
-          scale: 1,
-          lines,
-        });
-      const touchedP = Math.max(0, ...lines.map((l) => l.touched));
-      loops.push({
-        id: `legacy-loop-project-${p.id}`,
-        name: p.name,
-        x: px,
-        y: py,
-        w,
-        h,
-        hue: LOOP_HUES[hue++ % LOOP_HUES.length]!,
-        touched: touchedP || now,
-      });
-      areaTouched.push(touchedP);
-      px += w + 40;
-      rowH = Math.max(rowH, h);
+          0,
+        ),
+        14,
+      );
     }
-    const bottom = Math.max(py + rowH, y) + PAD;
+    if (lines.length) stack(block(`legacy-project-items-${p.id}`, 1, lines, 0), 0);
+    const content = unionBoxes(blocks.map((b) => ({ x: b.x, y: b.y, ...sizeOf(b) })))!;
+    const touched = Math.max(0, ...lines.map((l) => l.touched)) || now;
+    for (const b of blocks) {
+      b.x += LOOP_PAD;
+      b.y += LOOP_PAD;
+    }
+    const w = Math.max(MIN_PROJECT_W, content.w + 2 * LOOP_PAD),
+      h = content.h + 2 * LOOP_PAD;
+    return {
+      w,
+      h,
+      blocks,
+      touched,
+      loops: [
+        {
+          id: `legacy-loop-project-${p.id}`,
+          name: p.name,
+          x: 0,
+          y: 0,
+          w,
+          h,
+          hue: nextHue(),
+          touched,
+        },
+      ],
+    };
+  };
+
+  /** An area: heading, its own items, then its project loops in rows, all inside one loop. */
+  const areaUnit = (area: (typeof areas)[number]): Unit => {
+    const blocks: CanvasBlock[] = [];
+    const loops: CanvasLoop[] = [];
+    const touchedAll: number[] = [];
+    const head = block(
+      `legacy-area-${area.id}`,
+      1,
+      [heading(`legacy-area-h-${area.id}`, area.name)],
+      0,
+    );
+    blocks.push(head);
+    let y = sizeOf(head).h + 18;
+    let w = sizeOf(head).w;
+    const own = topLevel(
+      (i) => i.projectId === null && (i.areaId === area.id || (area === inbox && orphan(i))),
+    );
+    if (own.length) {
+      const lines = own.flatMap((i) => lineFor(i, 0));
+      const b = block(`legacy-area-items-${area.id}`, 1, lines, y);
+      blocks.push(b);
+      lines.forEach((l) => touchedAll.push(l.touched));
+      y += sizeOf(b).h + GAP;
+      w = Math.max(w, sizeOf(b).w);
+    }
+    const projects = data.projects
+      .filter((p) => p.areaId === area.id && p.status !== "done")
+      .sort((a, b) => a.id - b.id)
+      .map(projectUnit);
+    if (projects.length) {
+      // Rows about as wide as a screen, or as wide as the widest project.
+      const packed = packRows(projects, { maxW: AREA_ROW_W, gap: GAP });
+      projects.forEach((u, i) => {
+        shift(u, packed.at[i]!.x, y + packed.at[i]!.y);
+        blocks.push(...u.blocks);
+        loops.push(...u.loops);
+        touchedAll.push(u.touched);
+      });
+      y += packed.h;
+      w = Math.max(w, packed.w);
+    } else if (own.length) y -= GAP;
+    for (const b of blocks) {
+      b.x += AREA_PAD;
+      b.y += AREA_PAD;
+    }
+    for (const l of loops) {
+      l.x += AREA_PAD;
+      l.y += AREA_PAD;
+    }
+    const aw = Math.max(MIN_AREA_W, w + 2 * AREA_PAD),
+      ah = Math.max(MIN_AREA_H, y + 2 * AREA_PAD);
     loops.push({
       id: `legacy-loop-area-${area.id}`,
       name: area.name,
-      x: ox,
-      y: oy,
-      w: CELL_W - 100,
-      h: Math.max(400, bottom - oy),
-      hue: LOOP_HUES[hue++ % LOOP_HUES.length]!,
-      touched: Math.max(now, ...areaTouched),
+      x: 0,
+      y: 0,
+      w: aw,
+      h: ah,
+      hue: nextHue(),
+      touched: Math.max(now, ...touchedAll),
     });
-  });
+    return { w: aw, h: ah, blocks, loops };
+  };
+
+  // Areas on a grid, three to a row; each column as wide as its widest area, each row as
+  // tall as its tallest, with clear space between.
+  const units = ordered.map(areaUnit);
+  const COLS = 3;
+  const colW = Array.from({ length: COLS }, (_, c) =>
+    Math.max(0, ...units.filter((_, i) => i % COLS === c).map((u) => u.w)),
+  );
+  let rowY = 0;
+  for (let r = 0; r * COLS < units.length; r++) {
+    const row = units.slice(r * COLS, r * COLS + COLS);
+    let x = 0;
+    row.forEach((u, c) => {
+      shift(u, x, rowY);
+      blocks.push(...u.blocks);
+      loops.push(...u.loops);
+      x += colW[c]! + AREA_GAP;
+    });
+    rowY += Math.max(...row.map((u) => u.h)) + AREA_GAP;
+  }
 
   const memory: string[] = [];
   const morning = data.profile.morningAt?.slice(0, 5);

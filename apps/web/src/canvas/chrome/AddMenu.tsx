@@ -10,6 +10,8 @@ export interface AddActions {
   image(): void;
   link(at: Point): void;
   timer(at: Point): void;
+  /** Tidies the selected loop (or the one at `at`); false when there is none. */
+  tidy(at: Point): boolean;
 }
 
 const ENTRIES = [
@@ -18,6 +20,7 @@ const ENTRIES = [
   { key: "image", icon: icons.image },
   { key: "timer", icon: icons.timer },
   { key: "link", icon: icons.link },
+  { key: "tidy", icon: icons.tidy },
   { key: "voice", icon: icons.voice, soon: true },
   { key: "habit", icon: icons.habit, soon: true },
   { key: "calendar", icon: icons.calendar, soon: true },
@@ -48,12 +51,15 @@ export function AddMenu({ actions, center }: { actions: AddActions; center: () =
           disabled={"soon" in e}
           onClick={() => {
             ui.set({ addOpen: false });
+            // The menu is going away: give the keyboard back to the canvas (⌘Z, arrows…).
+            document.querySelector<HTMLElement>(".cv-root")?.focus({ preventScroll: true });
             const at = center();
             if (e.key === "text") actions.text(at);
             else if (e.key === "task") actions.task(at);
             else if (e.key === "image") actions.image();
             else if (e.key === "timer") actions.timer(at);
             else if (e.key === "link") actions.link(at);
+            else if (e.key === "tidy") actions.tidy(at);
           }}
         >
           <Icon size={18}>{e.icon}</Icon>

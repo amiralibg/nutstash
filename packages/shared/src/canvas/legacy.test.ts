@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { at, DAY } from "./day.js";
+import { boxesOverlap, estimateTextSize, LOOP_PAD, type Box } from "./layout.js";
 import { dueToken, legacyToCanvas, type LegacyExport } from "./legacy.js";
 
 const TZ = "Europe/Berlin";
@@ -172,5 +173,95 @@ describe("legacyToCanvas", () => {
     ]);
     expect(legacyToCanvas(sample, { now: NOW })).toEqual(out);
     expect(out).toMatchSnapshot();
+  });
+});
+
+describe("legacyToCanvas layout", () => {
+  // The owner's case: an area crowded with projects whose items run long.
+  const long = "need to test and fix landing page templates before the launch on friday";
+  const crowded: LegacyExport = {
+    ...sample,
+    areas: [
+      { id: 1, name: "Inbox", sort: 0 },
+      { id: 2, name: "Work", sort: 1 },
+      { id: 3, name: "Day to Day", sort: 2 },
+      { id: 5, name: "Health", sort: 3 },
+    ],
+    projects: [10, 11, 12, 13, 14, 15].map((id) => ({
+      id,
+      areaId: 2,
+      name: id === 11 ? "Wesend" : `Project number ${id} with a long name`,
+      status: "active" as const,
+    })),
+    projectNotes: [],
+    items: [
+      ...[10, 11, 12, 13, 14, 15].flatMap((pid) =>
+        [0, 1, 2, 3].map((k) => ({
+          id: pid * 10 + k,
+          title: k === 0 ? long : `task ${k} for ${pid}`,
+          status: "next" as const,
+          areaId: 2,
+          projectId: pid,
+          parentId: null,
+          createdAt: iso(NOW),
+          updatedAt: iso(NOW),
+        })),
+      ),
+      ...[0, 1, 2, 3, 4, 5, 6].map((k) => ({
+        id: 900 + k,
+        title: `${long} ${k}`,
+        status: "next" as const,
+        areaId: 3,
+        projectId: null,
+        parentId: null,
+        createdAt: iso(NOW),
+        updatedAt: iso(NOW),
+      })),
+    ],
+  };
+  const out = legacyToCanvas(crowded, { now: NOW });
+  const boxOf = (b: (typeof out.blocks)[number]): Box => ({
+    x: b.x,
+    y: b.y,
+    ...estimateTextSize(b.lines, b.scale),
+  });
+  const within = (inner: Box, outer: Box, pad: number) =>
+    inner.x >= outer.x + pad - 0.5 &&
+    inner.y >= outer.y + pad - 0.5 &&
+    inner.x + inner.w <= outer.x + outer.w - pad + 0.5 &&
+    inner.y + inner.h <= outer.y + outer.h - pad + 0.5;
+  const contains = (o: Box, i: Box) => within(i, o, 0);
+
+  it("keeps every block inside its innermost loop, with padding", () => {
+    for (const b of out.blocks) {
+      const box = boxOf(b);
+      const home = out.loops
+        .filter((l) => contains(l, { x: box.x, y: box.y, w: 1, h: 1 }))
+        .sort((a, c) => a.w * a.h - c.w * c.h)[0];
+      expect(home, b.id).toBeTruthy();
+      expect(within(box, home!, LOOP_PAD), `${b.id} in ${home!.id}`).toBe(true);
+    }
+  });
+
+  it("never overlaps two loops unless one holds the other, and leaves space between", () => {
+    const gap = 40;
+    for (const a of out.loops)
+      for (const c of out.loops) {
+        if (a === c || contains(a, c) || contains(c, a)) continue;
+        const grown = { x: a.x - gap / 2, y: a.y - gap / 2, w: a.w + gap, h: a.h + gap };
+        expect(boxesOverlap(grown, c), `${a.id} vs ${c.id}`).toBe(false);
+      }
+  });
+
+  it("never overlaps two blocks", () => {
+    for (const a of out.blocks)
+      for (const c of out.blocks)
+        if (a !== c) expect(boxesOverlap(boxOf(a), boxOf(c)), `${a.id} vs ${c.id}`).toBe(false);
+  });
+
+  it("puts each project loop inside its area loop", () => {
+    const work = out.loops.find((l) => l.id === "legacy-loop-area-2")!;
+    for (const l of out.loops.filter((x) => x.id.startsWith("legacy-loop-project-")))
+      expect(within(l, work, LOOP_PAD), l.id).toBe(true);
   });
 });

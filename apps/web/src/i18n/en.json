@@ -116,7 +116,11 @@
       "habit": "Habit streak",
       "calendar": "Today's calendar",
       "soon": "Coming soon",
-      "linkDesc": "Paste a URL, get a preview"
+      "linkDesc": "Paste a URL, get a preview",
+      "tidy": "Tidy this loop",
+      "tidyDesc": "Lay it out, nothing overlapping",
+      "tidyNone": "Select a loop to tidy first",
+      "tidyDone": "Tidied"
     },
     "tips": {
       "title": "How this works",

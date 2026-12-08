@@ -1,4 +1,12 @@
-import { at, parseLine, type LineRecord } from "@wisp/shared";
+import { decodePoints } from "@wisp/canvas-core/headless";
+import {
+  at,
+  boxesOverlap,
+  boxInside,
+  estimateTextSize,
+  parseLine,
+  type LineRecord,
+} from "@wisp/shared";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import {
@@ -47,6 +55,48 @@ describe("captureInto", () => {
     const ya = Number(items(d).get(a.itemId)!.get("y"));
     const yb = Number(items(d).get(b.itemId)!.get("y"));
     expect(yb).toBeLessThan(ya);
+  });
+
+  it("keeps every capture inside the Inbox loop, apart, growing the loop as they pile up", () => {
+    const d = new Y.Doc();
+    const ids: string[] = [];
+    const long = "an idea that runs on for a while, long enough to wrap onto a few lines here";
+    for (let k = 0; k < 30; k++) {
+      const r = captureInto(
+        d,
+        { kind: "text", text: k % 3 ? `thing ${k}` : long, source: `tg:${k % 2}` },
+        { ...opts, now: NOW + k * 5 * 60_000 },
+      );
+      ids.push(r.itemId);
+    }
+    // A burst that grows the top block pushes the rest down.
+    captureInto(
+      d,
+      { kind: "text", text: `${long}\n${long}`, source: "tg:1" },
+      { ...opts, now: NOW + 29 * 5 * 60_000 + 1000 },
+    );
+    const loop = [...items(d).values()].find(
+      (y) => (y.get("meta") as Y.Map<unknown>).get("loop") === true,
+    )!;
+    const s = Number(loop.get("scale"));
+    const outline = decodePoints(
+      (loop.get("data") as Y.Map<unknown>).get("points") as Uint8Array,
+    ).points.map((p) => ({
+      x: Number(loop.get("x")) + p.x * s,
+      y: Number(loop.get("y")) + p.y * s,
+    }));
+    const boxes = [...new Set(ids)].map((id) => {
+      const y = items(d).get(id)!;
+      return {
+        id,
+        x: Number(y.get("x")),
+        y: Number(y.get("y")),
+        ...estimateTextSize(lines(d, id)),
+      };
+    });
+    for (const b of boxes) expect(boxInside(b, outline), b.id).toBe(true);
+    for (const a of boxes)
+      for (const b of boxes) if (a !== b) expect(boxesOverlap(a, b), `${a.id}/${b.id}`).toBe(false);
   });
 
   it("joins a burst within two minutes from the same source", () => {

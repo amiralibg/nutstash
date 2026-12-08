@@ -276,3 +276,91 @@ test("glass panels blur what's behind them and cast no shadow", async ({ page })
     expect(alpha).toBeGreaterThanOrEqual(0.7);
   }
 });
+
+async function drawLoop(page: Page, cx: number, cy: number, rx: number, ry: number) {
+  await page.keyboard.press("i");
+  await page.mouse.move(cx + rx, cy);
+  await page.mouse.down();
+  for (let a = 0; a <= Math.PI * 2 + 0.15; a += 0.1)
+    await page.mouse.move(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry);
+  await page.mouse.up();
+  await page.keyboard.press("w"); // inside a loop a click with Move selects the loop
+}
+
+type Rect = { x: number; y: number; width: number; height: number };
+const overlaps = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const inside = (i: Rect, o: Rect) =>
+  i.x >= o.x && i.y >= o.y && i.x + i.width <= o.x + o.width && i.y + i.height <= o.y + o.height;
+
+test("Tidy this loop lays out what's inside without overlaps and grows the loop", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("button", { name: "Got it" }).click();
+  await drawLoop(page, 640, 400, 300, 190);
+  await write(page, 470, 290, "# Errands");
+  await write(page, 470, 380, "[ ] call the bank about the card");
+  await write(page, 470, 470, "[ ] pick up the parcel from the post office");
+  await page.keyboard.press("v");
+  // Pile the last block onto the one above it (⌘ skips snapping).
+  const blocks = page.locator(".cv-item:has(.text)");
+  await expect(blocks).toHaveCount(3);
+  const from = (await blocks.nth(2).boundingBox())!,
+    onto = (await blocks.nth(1).boundingBox())!;
+  await page.keyboard.down("Meta");
+  await page.mouse.move(from.x + 40, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(onto.x + 60, onto.y + onto.height / 2 + 8, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.up("Meta");
+  const before = await Promise.all([1, 2].map((i) => blocks.nth(i).boundingBox()));
+  expect(overlaps(before[0]!, before[1]!)).toBe(true);
+
+  await page.mouse.click(60, 700); // nothing selected: tidy the loop at the centre
+  await page.keyboard.press("a");
+  await page.getByRole("menuitem", { name: /Tidy this loop/ }).click();
+  await expect(page.locator(".pop")).toContainText("Tidied");
+
+  const boxes = () => Promise.all([0, 1, 2].map((i) => blocks.nth(i).boundingBox()));
+  await expect
+    .poll(async () => {
+      const [, b, c] = await boxes();
+      return overlaps(b!, c!);
+    })
+    .toBe(false);
+  const after = await boxes();
+  for (const a of after) for (const b of after) if (a !== b) expect(overlaps(a!, b!)).toBe(false);
+  const heading = after[0]!;
+  for (const b of after.slice(1)) expect(b!.y).toBeGreaterThan(heading.y + heading.height - 1);
+  const loop = (await page.locator(".cv-stroke").first().boundingBox())!;
+  for (const b of after) expect(inside(b!, loop)).toBe(true);
+
+  // One undo puts everything back.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect
+    .poll(async () => {
+      const [, b, c] = await boxes();
+      return overlaps(b!, c!);
+    })
+    .toBe(true);
+});
+
+test("a loop grows when the text inside it runs past its edge", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Got it" }).click();
+  await drawLoop(page, 640, 400, 170, 100);
+  const loop = page.locator(".cv-stroke").first();
+  const small = (await loop.boundingBox())!;
+  await write(
+    page,
+    520,
+    350,
+    "[ ] need to test and fix landing page templates before the launch, then tell Wesend",
+  );
+  const text = page.locator(".cv-item:has(.text)").first();
+  await expect
+    .poll(async () => inside((await text.boundingBox())!, (await loop.boundingBox())!))
+    .toBe(true);
+  expect((await loop.boundingBox())!.width).toBeGreaterThan(small.width);
+});
