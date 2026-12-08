@@ -1,6 +1,7 @@
 import type { Editor } from "../editor.js";
 import type { ItemSnapshot } from "../item-type.js";
 import { boxesIntersect, boxFromPoints, unionBoxes, type Box, type Point } from "../math.js";
+import { handleAxes, handlePoint, mapBox, type Handle } from "../resize.js";
 import { defineTool, type CanvasPointer } from "./tool.js";
 
 /** Screen pixels a pointer may wander before a press becomes a drag. */
@@ -14,7 +15,7 @@ export interface SelectData {
   holdTimer: ReturnType<typeof setTimeout> | undefined;
   /** Selection before a shift-marquee started, kept in the result. */
   base: string[];
-  resize: { handle: string; box: Box; items: ItemSnapshot[] } | null;
+  resize: { handle: Handle; box: Box; items: ItemSnapshot[]; bounds: Box[] } | null;
   /** Whether the press selected the item (so a click shouldn't toggle it back). */
   justSelected: boolean;
 }
@@ -51,7 +52,8 @@ export const selectTool = defineTool<
             .filter((x): x is ItemSnapshot => !!x);
           const box = unionBoxes(items.map((i) => editor.store.bounds(i.id) as Box));
           if (box) {
-            ctx.data.resize = { handle: e.handle, box, items };
+            const bounds = items.map((i) => editor.store.bounds(i.id) as Box);
+            ctx.data.resize = { handle: e.handle as Handle, box, items, bounds };
             return "resizing";
           }
         }
@@ -151,9 +153,10 @@ export const selectTool = defineTool<
       },
       exit(ctx) {
         ctx.editor.snapping.end();
-        ctx.editor.history.end();
         ctx.editor.view?.root.classList.remove("cv-dragging");
+        // Inside the undo step, so what listeners change joins the drag.
         ctx.editor.emit("transformEnd", { ids: [...ctx.data.origins.keys()], kind: "move" });
+        ctx.editor.history.end();
       },
     },
     marquee: {
@@ -178,38 +181,85 @@ export const selectTool = defineTool<
     resizing: {
       enter(ctx) {
         ctx.editor.history.begin();
+        const r = ctx.data.resize;
+        if (r) ctx.editor.snapping.begin(r.items.map((i) => i.id));
+        ctx.editor.view?.root.classList.add("cv-dragging");
       },
       pointerMove(e, ctx) {
         const r = ctx.data.resize;
-        if (!r) return;
-        const { box, handle } = r;
-        const ax = handle.includes("w") ? box.x + box.w : box.x;
-        const ay = handle.includes("n") ? box.y + box.h : box.y;
-        const sx = Math.abs(e.world.x - ax) / Math.max(box.w, 1);
-        const sy = Math.abs(e.world.y - ay) / Math.max(box.h, 1);
-        const s = Math.max(0.05, Math.max(sx, sy));
+        const down = ctx.data.down;
+        if (!r || !down) return;
         const { editor } = ctx;
+        const { box, handle, items } = r;
+        const types = items.map((it) => editor.types.get(it.type));
+        // Text and images only scale evenly; a selection of just those keeps its shape.
+        const boxy = types.some((t) => t?.resize === "box");
+        const grab = handlePoint(box, handle);
+        const p = { x: grab.x + e.world.x - down.world.x, y: grab.y + e.world.y - down.world.y };
+        const next = editor.snapping.resize(
+          box,
+          handle,
+          p,
+          { keepAspect: e.shift || !boxy, fromCenter: e.alt },
+          e.mod,
+        );
+        const sx = next.w / Math.max(box.w, 1e-9),
+          sy = next.h / Math.max(box.h, 1e-9);
+        const { hx, hy } = handleAxes(handle);
+        const even = hx && !hy ? sx : hy && !hx ? sy : Math.sqrt(sx * sy);
         editor.store.transact(() => {
-          for (const it of r.items) {
-            const type = editor.types.get(it.type);
-            const mode = type?.resize ?? "scale";
-            const x = ax + (it.x - ax) * s,
-              y = ay + (it.y - ay) * s;
-            if (mode === "scale") editor.store.update(it.id, { x, y, scale: it.scale * s });
-            else if (mode === "box") editor.store.update(it.id, { x, y, w: it.w * s, h: it.h * s });
-            else editor.store.update(it.id, { x, y });
-          }
+          items.forEach((it, i) => {
+            const mode = types[i]?.resize ?? "scale";
+            const x = next.x + (it.x - box.x) * sx,
+              y = next.y + (it.y - box.y) * sy;
+            if (mode === "scale") editor.store.update(it.id, { x, y, scale: it.scale * even });
+            else if (mode === "box") {
+              // Map the item's bounds, then step back in by its margins (an ink pen's
+              // half-width), which don't stretch: the selection edge follows the pointer.
+              const b = r.bounds[i]!;
+              const l = it.x - b.x,
+                t = it.y - b.y;
+              const rr = b.x + b.w - (it.x + it.w * it.scale),
+                bb = b.y + b.h - (it.y + it.h * it.scale);
+              const m = mapBox(b, box, next);
+              const to = {
+                x: m.x + l,
+                y: m.y + t,
+                w: Math.max(0, m.w - l - rr),
+                h: Math.max(0, m.h - t - bb),
+              };
+              const type = types[i]!;
+              editor.store.update(
+                it.id,
+                type.resizeTo
+                  ? type.resizeTo(it, to)
+                  : { x: to.x, y: to.y, w: to.w / it.scale, h: to.h / it.scale },
+              );
+            } else editor.store.update(it.id, { x, y });
+          });
         });
       },
       pointerUp: () => "idle",
-      cancel: () => "idle",
+      cancel(ctx) {
+        const r = ctx.data.resize;
+        if (r)
+          ctx.editor.store.transact(() => {
+            for (const it of r.items) {
+              const { x, y, w, h, scale, data } = it;
+              ctx.editor.store.update(it.id, { x, y, w, h, scale, data });
+            }
+          });
+        return "idle";
+      },
       exit(ctx) {
-        ctx.editor.history.end();
+        ctx.editor.snapping.end();
+        ctx.editor.view?.root.classList.remove("cv-dragging");
         if (ctx.data.resize)
           ctx.editor.emit("transformEnd", {
             ids: ctx.data.resize.items.map((i) => i.id),
             kind: "resize",
           });
+        ctx.editor.history.end();
         ctx.data.resize = null;
       },
     },

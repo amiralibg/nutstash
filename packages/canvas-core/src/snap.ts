@@ -1,7 +1,8 @@
 import type { Camera } from "./camera.js";
 import { Signal } from "./emitter.js";
 import type { ItemSnapshot } from "./item-type.js";
-import { expandBox, type Box } from "./math.js";
+import { expandBox, type Box, type Point } from "./math.js";
+import { handleAxes, resizeBox, type Handle, type ResizeOptions } from "./resize.js";
 import type { Store } from "./store.js";
 
 /**
@@ -90,6 +91,47 @@ export function snapMove(moving: Box, targets: readonly Box[], threshold: number
   };
 }
 
+/**
+ * Resizes `start` by dragging `handle` to `p` (see {@link resizeBox}), snapping the edges
+ * the handle moves to the left, centre and right (top, middle, bottom) of `targets` within
+ * `threshold`. Snapping nudges the pointer, so aspect and centre options still hold.
+ */
+export function snapResize(
+  start: Box,
+  handle: Handle,
+  p: Point,
+  opts: ResizeOptions,
+  targets: readonly Box[],
+  threshold: number,
+): { box: Box; guides: Guide[] } {
+  const box = resizeBox(start, handle, p, opts);
+  if (!targets.length) return { box, guides: [] };
+  const { hx, hy } = handleAxes(handle);
+  // The edge under the pointer.
+  const edge = (h: -1 | 0 | 1, lo: number, len: number) => (h > 0 ? lo + len : lo);
+  const off = (h: -1 | 0 | 1, at: number, anchors: number[][]) =>
+    h === 0 ? 0 : bestOffset([at], anchors, threshold);
+  const dx = off(hx, edge(hx, box.x, box.w), targets.map(xs));
+  const dy = off(hy, edge(hy, box.y, box.h), targets.map(ys));
+  if (!dx && !dy) {
+    const exactX = hx !== 0 && hasExact([edge(hx, box.x, box.w)], targets.map(xs));
+    const exactY = hy !== 0 && hasExact([edge(hy, box.y, box.h)], targets.map(ys));
+    return {
+      box,
+      guides: [...guidesFor("x", box, targets, exactX), ...guidesFor("y", box, targets, exactY)],
+    };
+  }
+  // With fromCenter both edges move by the pointer's offset, so the dragged edge moves by it too.
+  const snapped = resizeBox(start, handle, { x: p.x + dx, y: p.y + dy }, opts);
+  return {
+    box: snapped,
+    guides: [
+      ...guidesFor("x", snapped, targets, dx !== 0),
+      ...guidesFor("y", snapped, targets, dy !== 0),
+    ],
+  };
+}
+
 function hasExact(moving: number[], targets: readonly number[][]): boolean {
   return targets.some((a) => a.some((t) => moving.some((m) => Math.abs(t - m) < EPS)));
 }
@@ -132,7 +174,7 @@ export interface SnappingOptions {
 }
 
 /**
- * Snapping while moving items, with alignment guides. Tools call `begin` when a drag starts,
+ * Snapping while moving and resizing items, with alignment guides. Tools call `begin` when a drag starts,
  * `move` on every step and `end` when it finishes; the renderer draws `guides`.
  */
 export class Snapping {
@@ -190,6 +232,27 @@ export class Snapping {
     const r = snapMove(box, this.targets, this.threshold / this.camera.get().z);
     this.setGuides(r.guides);
     return { dx: r.dx, dy: r.dy };
+  }
+
+  /**
+   * The box a resize lands on, with its moving edges snapped to neighbours and guides set.
+   * `bypass` (the mod key held) skips snapping for this step.
+   */
+  resize(start: Box, handle: Handle, p: Point, opts: ResizeOptions, bypass = false): Box {
+    if (!this.enabled || bypass) {
+      this.setGuides([]);
+      return resizeBox(start, handle, p, opts);
+    }
+    const r = snapResize(
+      start,
+      handle,
+      p,
+      opts,
+      this.targets,
+      this.threshold / this.camera.get().z,
+    );
+    this.setGuides(r.guides);
+    return r.box;
   }
 
   end(): void {

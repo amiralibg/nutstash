@@ -134,7 +134,8 @@
         "<b>⌘K</b> finds any line, even ones you let go",
         "<b>B</b> folds the brief · the margins tell you what's due and what's going quiet",
         "Keys: <b>V</b> move · <b>W</b> write · <b>T</b> task · <b>I</b> draw · <b>E</b> erase · <b>A</b> add · <b>F</b> fit · <b>Space</b>+drag pans",
-        "<b>Alt+arrows</b> step between things · hold <b>⌘</b> while dragging to skip snapping"
+        "<b>Alt+arrows</b> step between things · hold <b>⌘</b> while dragging to skip snapping",
+        "Drag a handle to resize · <b>Shift</b> keeps the shape · <b>Alt</b> resizes from the centre"
       ],
       "done": "Got it"
     },

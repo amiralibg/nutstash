@@ -9,7 +9,9 @@ export type { CameraState, CameraStore, FitOptions } from "./camera.js";
 export { LOCAL_ORIGIN, MIGRATION_ORIGIN, SCHEMA_VERSION, Store } from "./store.js";
 export type { CreateItemInput, ItemGeometry, StoreChange, UpdateItemInput } from "./store.js";
 export { Selection } from "./selection.js";
-export { nearestInDirection, snapMove, Snapping } from "./snap.js";
+export { nearestInDirection, snapMove, snapResize, Snapping } from "./snap.js";
+export { HANDLES, handleAxes, handlePoint, mapBox, resizeBox } from "./resize.js";
+export type { Handle, ResizeOptions } from "./resize.js";
 export type { Direction, Guide, SnapResult, SnappingOptions } from "./snap.js";
 export { CAPTURE_TIMEOUT, History } from "./history.js";
 export { anyObject, defineItemType, validateSync } from "./item-type.js";
@@ -20,10 +22,19 @@ export type {
   ItemSnapshot,
   ItemType,
   Lod,
+  ResizePatch,
   ValidationResult,
   Validator,
 } from "./item-type.js";
-export { hitTestInk, INK_TOLERANCE, inkFromPoints, inkPath, inkPoints, inkType } from "./ink.js";
+export {
+  hitTestInk,
+  INK_TOLERANCE,
+  inkFromPoints,
+  inkPath,
+  inkPoints,
+  inkType,
+  resizeInk,
+} from "./ink.js";
 export type { InkData } from "./ink.js";
 export { decodePoints, encodePoints, pointsBounds, simplify } from "./ink-codec.js";
 export type { InkPoint } from "./ink-codec.js";

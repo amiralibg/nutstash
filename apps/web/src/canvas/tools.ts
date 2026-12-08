@@ -68,9 +68,9 @@ function writeLike(id: "write" | "task", prefix: string) {
         pointerUp: () => "idle",
         cancel: () => "idle",
         exit(ctx) {
-          ctx.editor.history.end();
           const id = ctx.data.down?.itemId;
           if (id) ctx.editor.emit("transformEnd", { ids: [id], kind: "move" });
+          ctx.editor.history.end();
         },
       },
       pointingCanvas: {

@@ -137,6 +137,28 @@ export function hitTestInk(item: ItemSnapshot<InkData>, p: Point, tolerance: num
   return false;
 }
 
+/**
+ * Fits an ink item to a new world box by moving its points, so a stroke stretches without
+ * its pen getting wider or thinner. The item ends at scale 1 with the pen size it showed.
+ */
+export function resizeInk(item: ItemSnapshot<InkData>, to: Box) {
+  const s = item.scale;
+  const sx = item.w > 0 ? to.w / (item.w * s) : 1,
+    sy = item.h > 0 ? to.h / (item.h * s) : 1;
+  const pts = inkPoints(item.data).map((p) => ({ x: p.x * s * sx, y: p.y * s * sy, p: p.p }));
+  return {
+    x: to.x,
+    y: to.y,
+    w: item.w * s * sx,
+    h: item.h * s * sy,
+    scale: 1,
+    data: {
+      points: encodePoints(pts, { x: 0, y: 0 }, item.data.pressure),
+      size: item.data.size * s,
+    },
+  };
+}
+
 /** The built-in ink type. Drawn by the engine in its SVG layer, so `render` is unused. */
 export const inkType = defineItemType<InkData, null>({
   type: "ink",
@@ -154,6 +176,7 @@ export const inkType = defineItemType<InkData, null>({
   render: null,
   label: () => "Drawing",
   hitTest: hitTestInk,
-  resize: "scale",
+  resize: "box",
+  resizeTo: resizeInk,
   clipboard: { toText: () => "" },
 });
