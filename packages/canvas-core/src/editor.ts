@@ -1,4 +1,5 @@
 import { keepArrowsAttached } from "./bindings.js";
+import { Reshape } from "./reshape.js";
 import type { ShapeKind } from "./shapes.js";
 import * as Y from "yjs";
 import type { BlobStore } from "./blobs.js";
@@ -140,6 +141,8 @@ export class Editor {
   readonly selection = new Selection();
   readonly history: History;
   readonly snapping: Snapping;
+  /** Point editing for strokes, loops and shapes (double-click or Enter on one). */
+  readonly reshape: Reshape;
   readonly tools: ToolManager<Editor>;
   readonly blobs: BlobStore | undefined;
   readonly persistence: Persistence | undefined;
@@ -160,6 +163,7 @@ export class Editor {
     this.camera = new Camera(options.camera);
     this.history = new History(this.store.items, this.selection);
     this.snapping = new Snapping(this.store, this.camera, options.snapping);
+    this.reshape = new Reshape(this.store, this.selection);
     this.tools = new ToolManager<Editor>(this);
     this.tools.register(
       ...coreTools,
@@ -198,6 +202,7 @@ export class Editor {
         decorate: this.options.decorate,
         label: (id) => this.label(id),
         snapping: this.snapping,
+        reshape: this.reshape,
       },
       el,
     );
@@ -323,10 +328,14 @@ export class Editor {
     };
   }
 
-  /** Runs the item type's `open` and emits `open`. */
+  /** Runs the item type's `open` and emits `open`. Ink opens into reshaping. */
   open(id: string): void {
     const item = this.store.get(id);
     if (!item) return;
+    if (item.type === "ink") {
+      this.selection.set([id]);
+      this.reshape.start(id);
+    }
     const ctx = this.itemContext(id);
     if (ctx) this.types.get(item.type)?.open?.(ctx);
     this.emit("open", { id });

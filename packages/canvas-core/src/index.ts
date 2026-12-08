@@ -10,6 +10,13 @@ export { LOCAL_ORIGIN, MIGRATION_ORIGIN, SCHEMA_VERSION, Store } from "./store.j
 export type { CreateItemInput, ItemGeometry, StoreChange, UpdateItemInput } from "./store.js";
 export { Selection } from "./selection.js";
 export { nearestInDirection, snapMove, snapResize, Snapping } from "./snap.js";
+export {
+  bendPoints,
+  MAX_RESHAPE_POINTS,
+  Reshape,
+  reshapeHandles,
+  worldInkPoints,
+} from "./reshape.js";
 export { HANDLES, handleAxes, handlePoint, mapBox, resizeBox } from "./resize.js";
 export type { Handle, ResizeOptions } from "./resize.js";
 export type { Direction, Guide, SnapResult, SnappingOptions } from "./snap.js";

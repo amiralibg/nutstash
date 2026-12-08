@@ -25,7 +25,14 @@ const moved = (a: CanvasPointer, b: CanvasPointer) =>
 
 /** Select, move, marquee and resize. Long press emits `hold`. */
 export const selectTool = defineTool<
-  "idle" | "pointingItem" | "pointingCanvas" | "dragging" | "marquee" | "resizing" | "held",
+  | "idle"
+  | "pointingItem"
+  | "pointingCanvas"
+  | "dragging"
+  | "marquee"
+  | "resizing"
+  | "reshaping"
+  | "held",
   SelectData,
   Editor
 >({
@@ -46,6 +53,12 @@ export const selectTool = defineTool<
       pointerDown(e, ctx) {
         const { editor } = ctx;
         ctx.data.down = e;
+        if (e.handle?.startsWith("p:")) {
+          editor.reshape.beginDrag(Number(e.handle.slice(2)));
+          return "reshaping";
+        }
+        // A press anywhere but on the stroke being reshaped leaves reshaping.
+        if (editor.reshape.id && e.itemId !== editor.reshape.id) editor.reshape.stop();
         if (e.handle) {
           const items = editor.selection.ids
             .map((id) => editor.store.get(id))
@@ -176,6 +189,29 @@ export const selectTool = defineTool<
       cancel: () => "idle",
       exit(ctx) {
         ctx.editor.view?.setMarquee(null);
+      },
+    },
+    reshaping: {
+      enter(ctx) {
+        ctx.editor.history.begin();
+        ctx.editor.view?.root.classList.add("cv-dragging");
+      },
+      pointerMove(e, ctx) {
+        const down = ctx.data.down;
+        if (!down) return;
+        ctx.editor.reshape.dragBy({ x: e.world.x - down.world.x, y: e.world.y - down.world.y });
+      },
+      pointerUp: () => "idle",
+      cancel(ctx) {
+        ctx.editor.reshape.dragBy({ x: 0, y: 0 });
+        return "idle";
+      },
+      exit(ctx) {
+        ctx.editor.reshape.endDrag();
+        ctx.editor.view?.root.classList.remove("cv-dragging");
+        const id = ctx.editor.reshape.id;
+        if (id) ctx.editor.emit("transformEnd", { ids: [id], kind: "resize" });
+        ctx.editor.history.end();
       },
     },
     resizing: {
