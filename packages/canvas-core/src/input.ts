@@ -356,6 +356,7 @@ export class InputController {
       if (mod) return false;
       if (e.key === "Escape") {
         if (ed.tools.state !== "idle") ed.tools.cancel();
+        else if (ed.reshape.id) ed.reshape.stop();
         else ed.selection.clear();
         return true;
       }

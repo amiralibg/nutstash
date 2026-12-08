@@ -18,6 +18,8 @@ export interface InkData {
   pressure: boolean;
   /** Set when the stroke is a hand-drawn shape; its points are generated from this. */
   shape?: ShapeData | null;
+  /** Drawn with an even pen (no taper): shapes, and strokes that were shapes. */
+  even?: boolean;
 }
 
 const decoded = new WeakMap<Uint8Array, InkPoint[]>();
@@ -62,7 +64,7 @@ export function inkPath(data: InkData, simplified = false): string {
       d = s.length ? "M" + s.map((p) => `${p.x.toFixed(0)} ${p.y.toFixed(0)}`).join("L") : "";
     } else {
       // Shapes are drawn with a steadier pen: even width, corners that stay corners.
-      const shape = !!data.shape;
+      const shape = !!data.shape || data.even === true;
       const outline = getStroke(
         pts.map((p) => [p.x, p.y, p.p]),
         {
@@ -173,6 +175,7 @@ export function inkFromShape(
       color: opts.color ?? null,
       fill: opts.fill ?? null,
       pressure: false,
+      even: true,
     } as InkData,
   };
   const local = (p: Point) => ({ x: p.x - ink.x, y: p.y - ink.y });
@@ -265,6 +268,7 @@ export const inkType = defineItemType<InkData, null>({
     fill: init.fill ?? null,
     pressure: init.pressure ?? false,
     shape: init.shape ?? null,
+    even: init.even ?? false,
   }),
   bounds: inkBounds,
   render: null,

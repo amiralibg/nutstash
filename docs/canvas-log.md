@@ -220,3 +220,13 @@ The owner tried v0.3.0 and asked for readable glass, hand-drawn shapes, free res
 - Tests: shape geometry, determinism, constraints, the tools, redraw on resize, bindings with undo (`packages/canvas-core/test/shapes.test.ts`); an e2e flow draws all three by key and from the Add menu, checks the rectangle and circle are tinted loops and the arrow isn't, and drags the text an arrow points at.
 
 **Benchmarks** (M4 Air): pan/zoom p95 16.8 ms, main thread 0.63 ms/frame; zoom across every LOD p95 16.8 ms; drag 0.69 ms scripting per frame (the arrow-binding listener is in the path; 0.57 before); open 7,000 items median 89 ms. core + react 28.5 KB gzipped of 40.
+
+**Reshape** (reshape PR).
+
+- Double-click (or Enter on) a loop, a freehand stroke or a shape: points appear along the outline, at most 24, picked by Ramer–Douglas–Peucker with a growing tolerance (ends always kept; a near-perfect rectangle gets extra points so it isn't only corners). The resize handles hide meanwhile.
+- Dragging a point bends the outline smoothly: points between it and the neighbouring handles follow with a cosine falloff by distance along the stroke, so the neighbours stay put and nothing kinks. One undo step per drag. Escape, a press anywhere but the stroke, or selecting something else leaves.
+- A reshaped shape becomes a freehand stroke (its `shape` record goes, since the points no longer come from it) but keeps the even pen it was drawn with (`even`), so it doesn't thin out. A reshaped loop stays a loop.
+- Engine: `editor.reshape` (`start`, `stop`, `points`), `reshapeHandles`, `bendPoints`, `worldInkPoints`; the select tool's `reshaping` state; points drawn in the screen overlay as `data-handle="p:k"`.
+- Tests: handle picking, bending (moves, neighbours fixed, smooth), the editor flow with undo, shapes turning freehand, the ways out (`packages/canvas-core/test/reshape.test.ts`); an e2e flow double-clicks a loop, drags its lowest point down, undoes, and leaves with Escape.
+
+**Benchmarks** (M4 Air): pan/zoom p95 16.8 ms, main thread 0.55 ms/frame; zoom across every LOD p95 16.8 ms; drag 0.36 ms scripting per frame; open 7,000 items median 101 ms. core + react 29.6 KB gzipped of 40.

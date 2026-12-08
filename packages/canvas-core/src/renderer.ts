@@ -1,4 +1,5 @@
 import { HANDLES } from "./resize.js";
+import type { Reshape } from "./reshape.js";
 import type { Camera } from "./camera.js";
 import { inkPath, inkPoints, type InkData } from "./ink.js";
 import type { AnyItemType, ItemSnapshot, Lod } from "./item-type.js";
@@ -32,6 +33,8 @@ export interface RendererHost {
   label(id: string): string;
   /** Alignment guides to draw while moving items. */
   readonly snapping?: Snapping;
+  /** Points to drag while reshaping a stroke. */
+  readonly reshape?: Reshape;
 }
 
 /** Per-frame budget for mounting and unmounting item DOM. */
@@ -80,6 +83,7 @@ export class Renderer {
   readonly liveRegion: HTMLDivElement;
   private readonly marquee: HTMLDivElement;
   private readonly selectionLayer: HTMLDivElement;
+  private readonly reshapeLayer: HTMLDivElement;
   private readonly guidesLayer: HTMLDivElement;
   /** Item to focus as soon as it is mounted. */
   private pendingFocus: string | null = null;
@@ -137,6 +141,7 @@ export class Renderer {
 
     this.overlay = div("cv-overlay");
     this.selectionLayer = div("cv-selection");
+    this.reshapeLayer = div("cv-reshape");
     this.guidesLayer = div("cv-guides");
     this.marquee = div("cv-marquee");
     this.marquee.hidden = true;
@@ -144,7 +149,13 @@ export class Renderer {
     liveSvg.setAttribute("class", "cv-live");
     this.liveStroke = document.createElementNS(SVG_NS, "path");
     liveSvg.append(this.liveStroke);
-    this.overlay.append(this.guidesLayer, this.selectionLayer, this.marquee, liveSvg);
+    this.overlay.append(
+      this.guidesLayer,
+      this.selectionLayer,
+      this.reshapeLayer,
+      this.marquee,
+      liveSvg,
+    );
 
     this.liveRegion = div("cv-sr");
     this.liveRegion.setAttribute("aria-live", "polite");
@@ -187,13 +198,14 @@ export class Renderer {
         this.schedule();
       }),
     );
-    if (host.snapping)
-      this.offs.push(
-        host.snapping.subscribe(() => {
-          this.overlayDirty = true;
-          this.schedule();
-        }),
-      );
+    for (const source of [host.snapping, host.reshape])
+      if (source)
+        this.offs.push(
+          source.subscribe(() => {
+            this.overlayDirty = true;
+            this.schedule();
+          }),
+        );
     this.schedule();
   }
 
@@ -383,6 +395,7 @@ export class Renderer {
     if (this.overlayDirty) {
       this.overlayDirty = false;
       this.drawSelection();
+      this.drawReshape();
       this.drawGuides();
     }
     if (this.mountQueue.size) this.schedule();
@@ -664,6 +677,24 @@ export class Renderer {
     });
   }
 
+  private drawReshape(): void {
+    const r = this.host.reshape;
+    const layer = this.reshapeLayer;
+    const pts = r?.id ? r.points : [];
+    // While reshaping, the points replace the resize handles.
+    this.selectionLayer.classList.toggle("cv-reshaping", pts.length > 0);
+    while (layer.children.length > pts.length) layer.lastChild?.remove();
+    while (layer.children.length < pts.length) {
+      const el = div("cv-point");
+      el.dataset.handle = `p:${layer.children.length}`;
+      layer.append(el);
+    }
+    pts.forEach((p, i) => {
+      const s = this.host.camera.worldToScreen(p);
+      (layer.children[i] as HTMLElement).style.transform = `translate(${s.x}px,${s.y}px)`;
+    });
+  }
+
   private drawSelection(): void {
     const ids = this.host.selection.ids;
     const layer = this.selectionLayer;
@@ -767,6 +798,9 @@ export const CORE_CSS = `
 .cv-sel-box{outline:1px solid color-mix(in srgb,var(--canvas-accent,#8d9aff) 70%,transparent);outline-offset:4px;border-radius:4px}
 .cv-sel-group{outline:1px dashed color-mix(in srgb,var(--canvas-accent,#8d9aff) 45%,transparent);outline-offset:8px}
 .cv-sel-group[hidden]{display:none}
+.cv-reshaping .cv-handle{display:none}
+.cv-point{position:absolute;left:0;top:0;width:11px;height:11px;margin:-5.5px;border-radius:50%;background:var(--canvas-bg,#000);border:1.5px solid var(--canvas-accent,#8d9aff);pointer-events:auto;cursor:move;box-sizing:border-box}
+.cv-point:hover{background:var(--canvas-accent,#8d9aff)}
 .cv-handle{position:absolute;width:10px;height:10px;margin:-5px;border-radius:3px;background:var(--canvas-bg,#000);border:1.5px solid var(--canvas-accent,#8d9aff);pointer-events:auto}
 .cv-no-handles .cv-handle{display:none}
 .cv-handle[data-handle=nw]{left:-8px;top:-8px;cursor:nwse-resize}

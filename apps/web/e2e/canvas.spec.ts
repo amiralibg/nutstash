@@ -492,3 +492,40 @@ test("rectangle, ellipse and arrow: drawn by hand, boxes are loops, arrows follo
     "true",
   );
 });
+
+test("reshape a loop by dragging points along its outline", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Got it" }).click();
+  await drawLoop(page, 640, 400, 200, 120);
+  await page.keyboard.press("v");
+  const loop = page.locator(".cv-stroke").first();
+  const start = (await loop.boundingBox())!;
+  await page.mouse.dblclick(start.x + 2, start.y + start.height / 2);
+  const points = page.locator(".cv-point");
+  await expect(points.first()).toBeVisible();
+  const n = await points.count();
+  expect(n).toBeGreaterThanOrEqual(5);
+  expect(n).toBeLessThanOrEqual(24);
+  await expect(page.locator('.cv-handle[data-handle="se"]')).toBeHidden();
+
+  // Pull the lowest point down: the outline bends there, the top stays.
+  const boxes = await Promise.all(Array.from({ length: n }, (_, i) => points.nth(i).boundingBox()));
+  const low = boxes.reduce((best, b, i) => (b!.y > boxes[best]!.y ? i : best), 0);
+  const p = boxes[low]!;
+  await page.mouse.move(p.x + p.width / 2, p.y + p.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(p.x + p.width / 2, p.y + 140, { steps: 8 });
+  await page.mouse.up();
+  const bent = (await loop.boundingBox())!;
+  expect(bent.height).toBeGreaterThan(start.height + 100);
+  expect(Math.abs(bent.y - start.y)).toBeLessThan(3);
+  expect(Math.abs(bent.width - start.width)).toBeLessThan(20);
+
+  // One undo per drag; Escape leaves.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect
+    .poll(async () => Math.round((await loop.boundingBox())!.height))
+    .toBe(Math.round(start.height));
+  await page.keyboard.press("Escape");
+  await expect(points).toHaveCount(0);
+});

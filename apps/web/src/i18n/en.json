@@ -148,7 +148,8 @@
         "Keys: <b>V</b> move · <b>W</b> write · <b>T</b> task · <b>I</b> draw · <b>R</b> rectangle · <b>O</b> ellipse · <b>L</b> arrow · <b>E</b> erase · <b>A</b> add · <b>F</b> fit · <b>Space</b>+drag pans",
         "Rectangles and ellipses are projects, like a drawn loop · an arrow that ends on something follows it",
         "<b>Alt+arrows</b> step between things · hold <b>⌘</b> while dragging to skip snapping",
-        "Drag a handle to resize · <b>Shift</b> keeps the shape · <b>Alt</b> resizes from the centre"
+        "Drag a handle to resize · <b>Shift</b> keeps the shape · <b>Alt</b> resizes from the centre",
+        "Double-click a loop, drawing or shape (or <b>Enter</b>) to reshape it by its points · <b>Esc</b> when done"
       ],
       "done": "Got it"
     },
