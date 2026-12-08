@@ -3,7 +3,16 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { blobs, notificationsSent } from "@wisp/db";
 import { and, eq } from "drizzle-orm";
-import { ago, blockTouched, buildBrief, type BriefBlock, type LineRecord } from "@wisp/shared";
+import {
+  ago,
+  blockTouched,
+  buildBrief,
+  sectionOf,
+  sectionsOf,
+  type BriefBlock,
+  type LineRecord,
+  type Section,
+} from "@wisp/shared";
 import { Composer, InlineKeyboard } from "grammy";
 import type { Message, PhotoSize } from "grammy/types";
 import type * as Y from "yjs";
@@ -17,6 +26,7 @@ import {
   type CaptureResult,
 } from "../canvas/capture.js";
 import { bareUrl, fetchPreview } from "../canvas/link-preview.js";
+import { docItems, docSections, moveLinesTo } from "../canvas/sections.js";
 import { migrateUser } from "../canvas/migrate-legacy.js";
 import type { BotContext } from "./context.js";
 import { originName, originUrl } from "./forward.js";
@@ -30,6 +40,8 @@ interface Receipt {
   docId: string;
   capture?: Pick<CaptureResult, "itemId" | "lineIds" | "merged">;
   line?: { itemId: string; lineId: string };
+  /** Section ids behind the "move to" buttons, in button order. */
+  sections?: string[];
   expires: number;
 }
 
@@ -172,7 +184,13 @@ async function inputFor(
 function replyFor(r: CaptureResult): string {
   if (r.onlyMemory) return t("canvas.remembered", { fact: r.remembered.join("; ") });
   const parts = [
-    r.merged ? t("canvas.addedToLast") : r.task ? t("canvas.savedTask") : t("canvas.saved"),
+    r.section
+      ? t("canvas.savedIn", { where: esc(r.section.join(" › ")) })
+      : r.merged
+        ? t("canvas.addedToLast")
+        : r.task
+          ? t("canvas.savedTask")
+          : t("canvas.saved"),
   ];
   if (r.remembered.length) parts.push(t("canvas.remembered", { fact: r.remembered.join("; ") }));
   return parts.join("\n");
@@ -278,6 +296,29 @@ canvasBot.command("help", async (ctx, next) => {
   });
 });
 
+/** Up to ten sections to move a capture to, two to a row, the one it's in left out. */
+function sectionButtons(
+  kb: InlineKeyboard,
+  receiptId: string,
+  sections: readonly Section[],
+  here: string | null,
+): string[] {
+  const ids: string[] = [];
+  for (const s of sections) {
+    if (s.id === here || ids.length >= 10) continue;
+    if (ids.length % 2 === 0) kb.row();
+    kb.text(short(s.path.join(" › ")), `wm:${receiptId}:${ids.length}`);
+    ids.push(s.id);
+  }
+  return ids;
+}
+
+/** The section a block sits in. */
+function sectionHolding(doc: Y.Doc, itemId: string): string | null {
+  const its = docItems(doc);
+  return sectionOf(its, sectionsOf(its), itemId)?.id ?? null;
+}
+
 canvasBot.on("message", async (ctx, next) => {
   if (!(await onCanvas(ctx))) return next();
   const message = ctx.message;
@@ -299,6 +340,12 @@ canvasBot.on("message", async (ctx, next) => {
     kb.text(t("canvas.btn.undo"), `wu:${id}`);
     if (input.kind === "text" && !r.task && r.lineIds.length)
       kb.text(t("canvas.btn.task"), `wt:${id}`);
+    // Text can go to any section with one tap.
+    if (r.lineIds.length) {
+      const doc = await canvas.doc(docId);
+      const ids = sectionButtons(kb, id, docSections(doc), sectionHolding(doc, r.itemId));
+      receipts.get(id)!.sections = ids;
+    }
   }
   await ctx.reply(replyFor(r), {
     parse_mode: "HTML",
@@ -326,6 +373,33 @@ canvasBot.callbackQuery(/^wu:(.+)$/, (ctx) =>
     await ctx.deps.canvas!.change(r.docId, (doc) => void undoCapture(doc, r.capture!));
     receipts.delete(String(ctx.match[1]));
     await ctx.editMessageText(t("canvas.undone"));
+    return null;
+  }),
+);
+
+canvasBot.callbackQuery(/^wm:([^:]+):(\d+)$/, (ctx) =>
+  withReceipt(ctx, async (r) => {
+    const sectionId = r.sections?.[Number(ctx.match[2])];
+    if (!r.capture || !sectionId) return null;
+    let where: string[] | null = null;
+    let itemId: string | null = null;
+    await ctx.deps.canvas!.change(r.docId, (doc) => {
+      itemId = moveLinesTo(doc, r.capture!.lineIds, sectionId);
+      where = docSections(doc).find((s) => s.id === sectionId)?.path ?? null;
+    });
+    if (!itemId || !where) return t("canvas.lineGone");
+    r.capture = { ...r.capture, itemId };
+    // Same buttons again, minus where it is now, so it can move on.
+    const kb = new InlineKeyboard().text(t("canvas.btn.undo"), `wu:${ctx.match[1]}`);
+    const doc = await ctx.deps.canvas!.doc(r.docId);
+    r.sections = sectionButtons(kb, String(ctx.match[1]), docSections(doc), sectionId);
+    await ctx.editMessageText(
+      t("canvas.movedTo", { where: esc((where as string[]).join(" › ")) }),
+      {
+        parse_mode: "HTML",
+        reply_markup: openCanvas(ctx, kb),
+      },
+    );
     return null;
   }),
 );

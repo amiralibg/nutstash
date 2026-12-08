@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { fetchPreview } from "../canvas/link-preview.js";
+import { migrateUser } from "../canvas/migrate-legacy.js";
 import { CanvasError } from "../canvas/service.js";
 import { requireUser } from "./session.js";
 import type { AppEnv } from "./types.js";
@@ -32,7 +33,11 @@ const service = (c: { get: (k: "deps") => AppEnv["Variables"]["deps"] }) => {
 };
 
 canvasRoutes.get("/canvas", async (c) => {
-  const id = await service(c).docIdFor(c.get("user").id);
+  const user = c.get("user");
+  // Someone who arrives after the startup migration ran (a new account) gets moved over, or
+  // gets the starter canvas, before their first look.
+  if (!user.canvasMigratedAt) await migrateUser(c.get("deps").db, service(c), user.id);
+  const id = await service(c).docIdFor(user.id);
   return c.json({ id });
 });
 

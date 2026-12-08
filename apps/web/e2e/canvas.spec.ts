@@ -530,17 +530,62 @@ test("reshape a loop by dragging points along its outline", async ({ page }) => 
   await expect(points).toHaveCount(0);
 });
 
-test("fill the canvas with examples, edit one, then remove them", async ({ page }) => {
+test("a task's popover: add a date, change it, move the task to a section", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Fill with examples" }).click();
-  await expect(page.locator(".pop")).toContainText("example lines");
-  // Named loops with tasks inside: Inbox, Work (with two projects), Life, Health, Admin.
-  await expect(page.locator(".cv-stroke")).toHaveCount(7);
-  const tasks = page.locator(".cv-item .text .task, .cv-item .text .sb.task");
-  await expect.poll(() => tasks.count()).toBeGreaterThan(14);
-  // They are ordinary items, and Tips now offers to take them away.
-  await page.keyboard.press("?");
-  await page.getByRole("button", { name: "Remove examples" }).click();
-  await expect(page.locator(".cv-stroke")).toHaveCount(0);
-  await expect(page.locator(".cv-item")).toHaveCount(0);
+  await page.getByRole("button", { name: "Got it" }).click();
+  // A section: a rectangle with a heading inside.
+  await page.keyboard.press("r");
+  await page.mouse.move(700, 160);
+  await page.mouse.down();
+  await page.mouse.move(1100, 420, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.press("w");
+  await page.mouse.click(740, 200);
+  await page.keyboard.type("# Launch");
+  await page.keyboard.press("Escape");
+  // A task outside it.
+  await page.mouse.click(420, 560);
+  await page.keyboard.type("[ ] fix the landing page");
+  await page.keyboard.press("Escape");
+  const task = page.locator(".cv-item .task", { hasText: "fix the landing page" });
+  await expect(task).toHaveCount(1);
+
+  // Add a date from the task's calendar button.
+  await task.hover();
+  await task.getByRole("button", { name: "Add a date" }).click();
+  const menu = page.getByRole("dialog", { name: "Task" });
+  await menu.getByRole("button", { name: "Tomorrow" }).click();
+  await expect(task.locator(".at")).toHaveText("@tomorrow");
+
+  // The chip opens it again: change the date, then move the task into Launch.
+  await task.locator(".at").click();
+  await menu.getByRole("button", { name: "Today" }).click();
+  await expect(task.locator(".at")).toHaveText("@today");
+  await task.locator(".at").click();
+  await menu.getByRole("button", { name: "Launch" }).click();
+  await expect(menu).toHaveCount(0);
+  // It now sits inside the rectangle, under its heading, with its date.
+  const moved = page.locator(".cv-item .task", { hasText: "fix the landing page" });
+  const rect = (await page.locator(".cv-stroke").first().boundingBox())!;
+  await expect
+    .poll(async () => {
+      const box = (await moved.boundingBox())!;
+      return (
+        box.x > rect.x &&
+        box.y > rect.y + 40 &&
+        box.x + box.width < rect.x + rect.width &&
+        box.y + box.height < rect.y + rect.height
+      );
+    })
+    .toBe(true);
+  await expect(moved.locator(".at")).toHaveText("@today");
+  // One undo puts it back where it was.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect
+    .poll(
+      async () =>
+        (await page.locator(".cv-item .task", { hasText: "fix the landing page" }).boundingBox())!
+          .y,
+    )
+    .toBeGreaterThan(rect.y + rect.height);
 });

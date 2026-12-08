@@ -12,6 +12,8 @@ export interface UiState {
   hint: string | null;
   /** An item to flash briefly after flying to it. */
   flashId: string | null;
+  /** The task popover: which line, and where on screen it opened. */
+  taskMenu: { itemId: string; lineId: string; x: number; y: number } | null;
 }
 
 let state: UiState = {
@@ -23,6 +25,7 @@ let state: UiState = {
   briefOpen: true,
   hint: null,
   flashId: null,
+  taskMenu: null,
 };
 const subs = new Set<() => void>();
 

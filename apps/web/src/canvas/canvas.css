@@ -219,12 +219,56 @@
   color: var(--w-soft);
 }
 .at {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
   color: var(--w-accent);
   font-weight: 550;
   font-size: 0.82em;
   padding: 0.05em 0.45em;
   border-radius: 99px;
   background: color-mix(in srgb, var(--w-accent) 12%, transparent);
+  transition: background 0.15s;
+}
+.at:hover {
+  background: color-mix(in srgb, var(--w-accent) 22%, transparent);
+}
+/* "Add a date": a quiet calendar at the end of a task, shown on hover or when selected. */
+.addat {
+  appearance: none;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--w-soft);
+  width: 1.05em;
+  height: 1.05em;
+  padding: 0;
+  margin-inline-start: 0.4em;
+  vertical-align: -0.12em;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.addat svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.task:hover .addat,
+.cv-selected .addat,
+.addat:focus-visible {
+  opacity: 1;
+}
+.addat:hover {
+  color: var(--w-accent);
+}
+@media (hover: none) {
+  .addat {
+    opacity: 0.55;
+  }
 }
 .at.due {
   color: var(--w-hot);
@@ -236,8 +280,6 @@
   background: var(--w-tint);
 }
 .at .pick {
-  all: unset;
-  cursor: pointer;
   margin-inline-start: 0.35em;
   padding: 0 0.4em;
   border-radius: 99px;
@@ -1167,4 +1209,120 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* ---- the task popover ---- */
+.taskmenu {
+  position: fixed;
+  z-index: 25;
+  width: 280px;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  border-radius: 18px;
+  padding: 12px;
+  font-size: 13.5px;
+  animation: rise 0.18s ease-out both;
+}
+/* A light reset for the popover's buttons; specific rules below give them their look. */
+.taskmenu button {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.taskmenu button:focus-visible {
+  outline: 2px solid var(--w-accent);
+  outline-offset: 1px;
+}
+.tm-label {
+  font-weight: 600;
+  padding: 2px 4px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm-cap {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--w-soft);
+  padding: 8px 4px 6px;
+}
+.tm-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tm-dates button,
+.tm-own {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 99px;
+  color: var(--w-accent);
+  background: color-mix(in srgb, var(--w-accent) 13%, transparent);
+}
+.tm-dates button.on {
+  color: #fff;
+  background: var(--w-accent);
+}
+.tm-dates .quiet,
+.tm-foot .quiet {
+  color: var(--w-soft);
+  background: var(--w-tint);
+}
+.tm-own {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+/* The native picker, invisible over the "Pick…" pill, so a tap opens it. */
+.tm-own input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.tm-sections {
+  display: flex;
+  flex-direction: column;
+}
+.tm-sections button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 7px 10px;
+  border-radius: 10px;
+}
+.tm-sections button:hover:not(:disabled) {
+  background: var(--w-tint);
+}
+.tm-sections button.here {
+  cursor: default;
+  color: var(--w-soft);
+}
+.tm-sections small {
+  font-size: 11px;
+}
+.tm-foot {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--w-edge);
+}
+.tm-foot button {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 99px;
+  color: #fff;
+  background: var(--w-accent);
 }

@@ -17,6 +17,7 @@ import {
   type LineRecord,
 } from "@wisp/shared";
 import { randomUUID } from "node:crypto";
+import { addLinesTo, blockWithLine, docSections, routeByHints } from "./sections.js";
 import * as Y from "yjs";
 
 /** Captures arriving this close together from the same chat go into one block. */
@@ -34,6 +35,8 @@ export interface CaptureResult {
   lineIds: string[];
   /** Appended to the previous capture block (a burst). */
   merged: boolean;
+  /** Where it landed when `#area` / `+project` sent it somewhere other than the Inbox. */
+  section?: string[];
   /** Arrived as a task (`[ ]`). */
   task: boolean;
   remembered: string[];
@@ -110,7 +113,7 @@ export function addItem(
   return id;
 }
 
-const linesOf = (y: Y.Map<unknown>): LineRecord[] =>
+export const linesOf = (y: Y.Map<unknown>): LineRecord[] =>
   ((y.get("data") as Y.Map<unknown> | undefined)?.get("lines") as LineRecord[] | undefined) ?? [];
 const setLines = (y: Y.Map<unknown>, lines: LineRecord[]) =>
   (y.get("data") as Y.Map<unknown>).set("lines", lines);
@@ -237,7 +240,7 @@ function inboxList(
 }
 
 /** Size a block takes, estimated (nothing is rendered here), for stacking captures. */
-const sizeOf = (y: Y.Map<unknown>): { w: number; h: number } => {
+export const sizeOf = (y: Y.Map<unknown>): { w: number; h: number } => {
   const t = y.get("type");
   const data = y.get("data") as Y.Map<unknown> | undefined;
   if (t === "text") return estimateTextSize(linesOf(y), Number(y.get("scale") ?? 1));
@@ -248,7 +251,7 @@ const sizeOf = (y: Y.Map<unknown>): { w: number; h: number } => {
 const heightOf = (y: Y.Map<unknown>) => sizeOf(y).h;
 
 /** World points of an ink item's stroke. */
-function inkWorldPoints(y: Y.Map<unknown>): InkPoint[] {
+export function inkWorldPoints(y: Y.Map<unknown>): InkPoint[] {
   const data = y.get("data") as Y.Map<unknown>;
   const x = Number(y.get("x")),
     yy = Number(y.get("y")),
@@ -316,6 +319,18 @@ export function captureInto(
   if (input.kind === "text" && !text)
     return { itemId: "", lineIds: [], merged: false, task: false, remembered, onlyMemory: true };
 
+  // `#area` and `+project` send text straight to that section.
+  let routed: ReturnType<typeof routeByHints>["section"] = null;
+  if (input.kind === "text" && text) {
+    const sections = docSections(doc);
+    const r = routeByHints(sections, text);
+    const inboxSection = sections.find((s) => s.name.toLowerCase() === "inbox");
+    if (r.section && r.section.id !== inboxSection?.id) {
+      routed = r.section;
+      text = r.text;
+    }
+  }
+
   let lines: LineRecord[] = [];
   let task = false;
   if (text) {
@@ -325,6 +340,24 @@ export function captureInto(
       task = true;
     }
     lines = linesFromText(rows.join("\n"), { now, timeZone, newId: newLineId });
+  }
+
+  if (routed) {
+    const itemId = addLinesTo(doc, routed.id, lines, {
+      touched: now,
+      capture: true,
+      capturedAt: now,
+      source: input.source,
+    });
+    return {
+      itemId: itemId ?? "",
+      lineIds: lines.map((l) => l.id),
+      merged: false,
+      section: routed.path,
+      task,
+      remembered,
+      onlyMemory: false,
+    };
   }
 
   // What is stacked in the Inbox now, before anything moves.
@@ -457,10 +490,20 @@ export function captureInto(
 }
 
 /** Undo a capture: drop its lines, or the whole block if nothing else is left. */
+/** The block holding a capture's lines now (they may have been moved to a section since). */
+function captureBlock(doc: Y.Doc, r: Pick<CaptureResult, "itemId" | "lineIds">): string {
+  const first = r.lineIds[0];
+  if (!first) return r.itemId;
+  const here = items(doc).get(r.itemId);
+  if (here && linesOf(here).some((l) => l.id === first)) return r.itemId;
+  return blockWithLine(doc, first) ?? r.itemId;
+}
+
 export function undoCapture(
   doc: Y.Doc,
   r: Pick<CaptureResult, "itemId" | "lineIds" | "merged">,
 ): boolean {
+  r = { ...r, itemId: captureBlock(doc, r) };
   const y = items(doc).get(r.itemId);
   if (!y) return false;
   if (y.get("type") !== "text" || !r.lineIds.length) {
@@ -483,7 +526,7 @@ export function makeTask(
   r: Pick<CaptureResult, "itemId" | "lineIds">,
   opts: { now: number; timeZone: string },
 ): boolean {
-  const y = items(doc).get(r.itemId);
+  const y = items(doc).get(captureBlock(doc, r));
   if (!y || y.get("type") !== "text") return false;
   const lines = linesOf(y);
   const text = blockText(
