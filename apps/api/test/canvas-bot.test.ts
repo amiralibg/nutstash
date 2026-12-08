@@ -1,4 +1,4 @@
-import { users } from "@wisp/db";
+import { notificationsSent, users } from "@wisp/db";
 import type { LineRecord } from "@wisp/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -111,5 +111,46 @@ describe("the bot on the canvas", () => {
     )![1]!;
     await t.press(me, done);
     expect(textBlocks(await doc(me)).flat()).toContain("[x] call the bank @9am");
+  });
+
+  it("Done and +1h on a sent reminder work, but only for its owner", async () => {
+    const [u] = await t.db.select().from(users).where(eq(users.telegramId, me));
+    const docId = await t.canvas!.docIdFor(u!.id);
+    await t.canvas!.change(docId, (x) => {
+      const y = new Y.Map<unknown>();
+      const data = new Y.Map<unknown>();
+      data.set("lines", [
+        { id: "R1", text: "[ ] pay rent", created: 0, touched: 0, due: 1 },
+        { id: "R2", text: "[ ] water plants", created: 0, touched: 0, due: 1 },
+      ]);
+      y.set("type", "text");
+      y.set("data", data);
+      y.set("meta", new Y.Map());
+      x.getMap<Y.Map<unknown>>("items").set("rem-block", y);
+    });
+    const sent = (lineId: string, userId = u!.id) =>
+      t.db
+        .insert(notificationsSent)
+        .values({ userId, itemId: "rem-block", lineId, dueAt: new Date(1), channel: "telegram" })
+        .returning({ id: notificationsSent.id })
+        .then((r) => r[0]!.id);
+
+    await t.press(me, `wrd:${await sent("R1")}`);
+    expect(textBlocks(await doc(me)).flat()).toContain("[x] pay rent");
+
+    await t.press(me, `wrs:${await sent("R2")}`);
+    const lines = (
+      (await doc(me))
+        .getMap<Y.Map<unknown>>("items")
+        .get("rem-block")!
+        .get("data") as Y.Map<unknown>
+    ).get("lines") as LineRecord[];
+    expect(lines[1]!.snoozeUntil).toBeGreaterThan(Date.now());
+
+    // Someone else's reminder id: nothing happens.
+    const [other] = await t.db.select().from(users).where(eq(users.telegramId, ALLOWED[0]!));
+    t.clear();
+    await t.press(me, `wrd:${await sent("R2", other!.id)}`);
+    expect(JSON.stringify(t.lastCall("answerCallbackQuery")?.payload)).toMatch(/Too late/);
   });
 });

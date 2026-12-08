@@ -51,6 +51,15 @@
     "aiOff": "Off on this server",
     "aiNote": "First steps send the task and its block; fuzzy dates send the words after @. The AI brief sends your memory and the text of your blocks with their times. Never images or your name. The provider is set by whoever runs this server.",
     "aiUsage": "Used today: {{used}} of {{cap}}",
+    "notify": {
+      "title": "Reminders",
+      "note": "When a line's @time comes up, and when a focus timer ends. Never during your quiet hours, never twice.",
+      "push": "On this device",
+      "telegram": "In Telegram, with Done and +1h",
+      "pushDenied": "Notifications are blocked for this site. Allow them in the browser settings.",
+      "pushUnsupported": "This browser can't get push reminders here. On iPhone, add Wisp to the home screen first.",
+      "failed": "Couldn't change that. Try again."
+    },
     "data": "Your data",
     "export": "Export everything (JSON)",
     "signOut": "Sign out",

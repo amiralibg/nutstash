@@ -4,6 +4,8 @@ import type { PgBoss } from "pg-boss";
 export const QUEUES = {
   /** Nightly: fold every canvas document's pending updates into its state. */
   compactCanvas: "compact-canvas",
+  /** Every minute: send due reminders by web push and Telegram. */
+  notify: "notify",
 } as const;
 
 /** Old v0.1 queues, removed on start so pg-boss stops scheduling them. */
@@ -15,6 +17,8 @@ export type JobQueue = Record<string, never>;
 /** Idempotent: both processes call it on startup, whichever starts first wins. */
 export async function ensureQueues(boss: PgBoss) {
   await boss.createQueue(QUEUES.compactCanvas, { retryLimit: 1, expireInSeconds: 600 });
+  // No retries: the next minute's run picks up whatever this one missed.
+  await boss.createQueue(QUEUES.notify, { retryLimit: 0, expireInSeconds: 50 });
   for (const q of RETIRED_QUEUES) {
     await boss.unschedule(q).catch(() => {});
   }

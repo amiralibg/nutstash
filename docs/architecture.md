@@ -59,4 +59,4 @@ One Yjs document per user (`canvas_docs`), with updates appended to `canvas_upda
 
 ## Data model
 
-`users`, `canvas_docs`, `canvas_updates`, `devices`, `pairing_codes`, `blobs`, `memory_entries`, `reminders`, `ai_cache`, `ai_usage`. The v0.1 tables (`areas`, `projects`, `project_notes`, `items`, `day_plans`, `ritual_logs`, `wins`, `triage_words`) are read-only since v0.2.0 and will be dropped in a later release.
+`users`, `canvas_docs`, `canvas_updates`, `devices`, `pairing_codes`, `blobs`, `memory_entries`, `reminders`, `ai_cache`, `ai_usage`, `notification_prefs`, `push_subscriptions`, `notifications_sent`. The v0.1 tables (`areas`, `projects`, `project_notes`, `items`, `day_plans`, `ritual_logs`, `wins`, `triage_words`) are read-only since v0.2.0 and will be dropped in a later release.

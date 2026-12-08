@@ -8,6 +8,8 @@ export interface SnapshotLine {
   kind: string;
   done: boolean;
   due: number | null;
+  /** +1h: hidden from Now until then; reminders fire again at this time. */
+  snooze: number | null;
   touched: number;
 }
 
@@ -66,6 +68,7 @@ export function snapshotOf(doc: Y.Doc): CanvasSnapshot {
             kind: p.kind,
             done: p.done,
             due: l.due ?? null,
+            snooze: l.snoozeUntil ?? null,
             touched: l.touched,
           };
         }),
@@ -89,7 +92,8 @@ export function remindersOf(snap: CanvasSnapshot, doc: Y.Doc): DerivedReminder[]
       out.push({
         itemId: it.id,
         lineId: l.id,
-        dueAt: l.due,
+        // A snoozed line is due again when the snooze ends: a new reminder, sent once more.
+        dueAt: l.snooze && l.snooze > l.due ? l.snooze : l.due,
         label: parseLine(l.text)
           .body.replace(/(^|\s)@\S+/g, "")
           .trim(),

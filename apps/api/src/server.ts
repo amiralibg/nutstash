@@ -7,7 +7,7 @@ import { migrateAllUsers } from "./canvas/migrate-legacy.js";
 import { CanvasService } from "./canvas/service.js";
 import { createBot } from "./bot/bot.js";
 import { startPollingMode, startWebhookMode } from "./bot/setup.js";
-import { aiConfig, whisperConfig } from "./env.js";
+import { aiConfig, vapidConfig, whisperConfig } from "./env.js";
 import { createJobQueue, ensureQueues } from "./jobs/queue.js";
 import { createBoss, createLogger, readEnvOrExit } from "./runtime.js";
 
@@ -82,6 +82,7 @@ async function start() {
       aiProvider: aiProvider?.label ?? null,
       ai: aiProvider,
       aiService,
+      vapidPublicKey: vapidConfig(env)?.publicKey ?? null,
       jobs,
       canvas,
     },

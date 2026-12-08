@@ -82,6 +82,9 @@ Every setting is an environment variable, validated at startup. A bad or missing
 | `WHISPER_MODEL`           | no                 |                                   | Turns on voice transcription, e.g. `whisper-1`                                  |
 | `WHISPER_BASE_URL`        | no                 | `OPENAI_BASE_URL`                 | Any OpenAI-compatible `/audio/transcriptions` endpoint                          |
 | `WHISPER_API_KEY`         | no                 | `OPENAI_API_KEY`                  |                                                                                 |
+| `VAPID_PUBLIC_KEY`        | for web push       |                                   | From `npx web-push generate-vapid-keys`. Reminders by push                      |
+| `VAPID_PRIVATE_KEY`       | for web push       |                                   |                                                                                 |
+| `VAPID_SUBJECT`           | no                 | `PUBLIC_URL`                      | `mailto:` or `https:` contact for push services                                 |
 | `ANTHROPIC_API_KEY`       | with anthropic     |                                   |                                                                                 |
 | `OPENAI_BASE_URL`         | no                 | `https://api.openai.com/v1`       | e.g. `http://ollama:11434/v1`                                                   |
 | `OPENAI_API_KEY`          | no                 |                                   | Leave empty for a local Ollama                                                  |

@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { blobs } from "@wisp/db";
+import { blobs, notificationsSent } from "@wisp/db";
+import { and, eq } from "drizzle-orm";
 import { ago, blockTouched, buildBrief, type BriefBlock, type LineRecord } from "@wisp/shared";
 import { Composer, InlineKeyboard } from "grammy";
 import type { Message, PhotoSize } from "grammy/types";
@@ -367,3 +368,41 @@ canvasBot.callbackQuery(/^ws:(.+)$/, (ctx) =>
     return t("canvas.snoozed");
   }),
 );
+
+/**
+ * Done and +1h on reminders the worker sent. The worker can't share in-memory receipts with
+ * the bot, so these buttons carry the notifications_sent row id, checked against the sender.
+ */
+async function onReminder(ctx: BotContext, act: "done" | "later"): Promise<void> {
+  const id = Number(ctx.match?.[1]);
+  const [row] = Number.isSafeInteger(id)
+    ? await ctx.deps.db
+        .select()
+        .from(notificationsSent)
+        .where(and(eq(notificationsSent.id, id), eq(notificationsSent.userId, ctx.user.id)))
+    : [];
+  if (!row || !ctx.deps.canvas) {
+    await ctx.answerCallbackQuery({ text: t("canvas.expired") });
+    return;
+  }
+  const canvas = ctx.deps.canvas;
+  const docId = await canvas.docIdFor(ctx.user.id);
+  let toast = t("canvas.snoozed");
+  await canvas.change(docId, (doc) => {
+    if (act === "later") {
+      if (!snoozeLine(doc, row.itemId, row.lineId, nowMs(ctx))) toast = t("canvas.lineGone");
+      return;
+    }
+    const outcome = tickLine(doc, row.itemId, row.lineId, {
+      now: nowMs(ctx),
+      timeZone: ctx.user.timezone,
+    });
+    toast = outcome === "gone" ? t("canvas.lineGone") : t("canvas.done");
+  });
+  await ctx.answerCallbackQuery({ text: toast });
+  // The buttons did their job; keep the message, drop them.
+  await ctx.editMessageReplyMarkup({ reply_markup: new InlineKeyboard() }).catch(() => {});
+}
+
+canvasBot.callbackQuery(/^wrd:(\d+)$/, (ctx) => onReminder(ctx, "done"));
+canvasBot.callbackQuery(/^wrs:(\d+)$/, (ctx) => onReminder(ctx, "later"));
