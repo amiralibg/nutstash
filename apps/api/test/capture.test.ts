@@ -9,16 +9,21 @@ import pino from "pino";
 
 const ALLOWED = [8_800_001, 8_800_002];
 const t = createTestApi(ALLOWED, new Date("2026-12-04T10:00:00Z"), { canvas: true });
-const svc = new CanvasService(t.db, pino({ level: "silent" }));
 afterAll(async () => {
-  svc.close();
   await t.close();
 });
 
 async function item(tg: number, id: string) {
   const [u] = await t.db.select().from(users).where(eq(users.telegramId, tg));
-  const doc = await svc.doc(await svc.docIdFor(u!.id));
-  return doc.getMap<Y.Map<unknown>>("items").get(id);
+  // A fresh service each time: one keeps its documents in memory, and the API's own writes
+  // would not reach that copy.
+  const fresh = new CanvasService(t.db, pino({ level: "silent" }));
+  try {
+    const doc = await fresh.doc(await fresh.docIdFor(u!.id));
+    return doc.getMap<Y.Map<unknown>>("items").get(id);
+  } finally {
+    fresh.close();
+  }
 }
 const linesOf = (y: Y.Map<unknown> | undefined) =>
   ((y?.get("data") as Y.Map<unknown>).get("lines") as LineRecord[]).map((l) => l.text);
@@ -37,13 +42,18 @@ describe("POST /api/capture", () => {
       "[ ] call the bank @3pm",
       "oat milk",
     ]);
-    // A different source starts its own block.
+    // Another source isn't a burst: it goes on top of the same Inbox list.
     const c = await t.call(cookie, "POST", "/capture", {
       kind: "text",
       text: "from the desktop",
       source: "desktop",
     });
-    expect(c.body.itemId).not.toBe(a.body.itemId);
+    expect(c.body).toMatchObject({ itemId: a.body.itemId, merged: false });
+    expect(linesOf(await item(ALLOWED[0]!, a.body.itemId))).toEqual([
+      "from the desktop",
+      "[ ] call the bank @3pm",
+      "oat milk",
+    ]);
   });
 
   it("places images by their blob keys and sends remember: to memory", async () => {

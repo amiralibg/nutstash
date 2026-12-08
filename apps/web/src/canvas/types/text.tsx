@@ -278,24 +278,29 @@ const TextView: ItemComponent<TextData> = ({ item, lod }) => {
   };
 
   if (lod === "simple") {
-    // Zoomed out: the heading stays readable; other lines become quiet bars as long as the
-    // text, so a full block looks full and keeps its size (nothing spills into neighbours).
-    const heading = lines.find((l) => parseLine(l.text).kind === "heading");
-    const rest = lines.filter((l) => l !== heading && l.text.trim()).slice(0, 12);
+    // Zoomed out: the same lines at the same size and place, without the buttons and chips,
+    // so you can still read what's there and nothing changes shape as you zoom.
     return (
       <div className="text simple" dir="auto">
-        {heading && <div className="sh">{lineLabel(heading.text)}</div>}
-        {rest.map((l) => {
+        {lines.map((l) => {
           const p = parseLine(l.text);
+          const style = { paddingInlineStart: p.indent ? `${p.indent * 1.2}em` : undefined };
+          if (p.kind === "heading")
+            return (
+              <div key={l.id} className="h">
+                {p.body}
+              </div>
+            );
+          if (p.kind === "task")
+            return (
+              <div key={l.id} className={p.done ? "task done" : "task"} style={style}>
+                <i className="ring" aria-hidden />
+                <span className="tt">{p.body}</span>
+              </div>
+            );
           return (
-            <div
-              key={l.id}
-              className={p.kind === "task" ? (p.done ? "sb task done" : "sb task") : "sb"}
-              style={{ paddingInlineStart: p.indent ? `${p.indent * 1.2}em` : undefined }}
-            >
-              <i
-                style={{ width: `${Math.min(24, Math.max(2, lineLabel(l.text).length * 0.56))}em` }}
-              />
+            <div key={l.id} className={p.kind === "step" ? "step" : undefined} style={style}>
+              {p.kind === "step" ? `→ ${p.body}` : p.body || " "}
             </div>
           );
         })}
