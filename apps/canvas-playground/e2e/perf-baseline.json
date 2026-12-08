@@ -14,6 +14,7 @@
     "zoomOutP95FrameMs": 16.8,
     "reactCommitsDuringPanZoom": 0,
     "dragScriptMsPerFrame": 0.29,
-    "openFromIndexedDbMs": 248.3
+    "openFromIndexedDbMs": 248.3,
+    "awarenessResolveP95Ms": 0.4
   }
 }
