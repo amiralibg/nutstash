@@ -230,3 +230,9 @@ The owner tried v0.3.0 and asked for readable glass, hand-drawn shapes, free res
 - Tests: handle picking, bending (moves, neighbours fixed, smooth), the editor flow with undo, shapes turning freehand, the ways out (`packages/canvas-core/test/reshape.test.ts`); an e2e flow double-clicks a loop, drags its lowest point down, undoes, and leaves with Escape.
 
 **Benchmarks** (M4 Air): pan/zoom p95 16.8 ms, main thread 0.55 ms/frame; zoom across every LOD p95 16.8 ms; drag 0.36 ms scripting per frame; open 7,000 items median 101 ms. core + react 29.6 KB gzipped of 40.
+
+**Deployed:** `v0.4.0-alpha.1` (all five slices, #48 to #52) publishes `wisp-api:next` and `wisp-web:next` plus desktop bundles. With `WISP_VERSION=next` in Dokploy it's live. `v0.4.0` (`:latest`) follows once the owner has tried it.
+
+**Demo:** open a busy canvas and press `?`: the Tips panel is readable over loops. `R`, `O` and `L` draw a box, an ellipse and an arrow; write a `# heading` in the box to name the project, end an arrow on a block and drag the block. Select a loop and pull its right edge (Shift on a corner keeps its shape, Alt from the centre). Double-click it to drag points along the outline. Add → Tidy this loop lays out a crowded loop.
+
+**Open questions:** the toolbar now holds eight tools (about 960px on desktop) and wasn't checked on a phone; the M1 Air budget run is still pending.
