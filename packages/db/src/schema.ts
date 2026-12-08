@@ -34,6 +34,8 @@ export const itemSource = pgEnum("item_source", [
   "voice",
   "inline",
 ]);
+/** A task can be done; a note is something to keep. Captures start as tasks. */
+export const itemKind = pgEnum("item_kind", ["task", "note"]);
 export const energyLevel = pgEnum("energy_level", ["low", "med", "high"]);
 export const dueKind = pgEnum("due_kind", ["soft", "deadline"]);
 export const projectStatus = pgEnum("project_status", ["active", "paused", "done"]);
@@ -151,6 +153,7 @@ export const items = pgTable(
     source: itemSource().notNull(),
     sourceRef: jsonb().$type<SourceRef>(),
     status: itemStatus().notNull().default("inbox"),
+    kind: itemKind().notNull().default("task"),
     areaId: integer().references(() => areas.id, { onDelete: "set null" }),
     projectId: integer().references(() => projects.id, { onDelete: "set null" }),
     parentId: integer().references((): AnyPgColumn => items.id, {
@@ -178,6 +181,8 @@ export const items = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
     doneAt: timestamp({ withTimezone: true }),
+    /** Put away: out of every list and the plan, kept as it was until restored. */
+    archivedAt: timestamp({ withTimezone: true }),
   },
   (t) => [
     index("items_user_status_idx").on(t.userId, t.status),

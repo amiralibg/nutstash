@@ -4,6 +4,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- Notes: any item can be a task or a note. Bot captures are tasks; "Make it a note" in the reply flips it. Notes stay out of the plan and `/now`.
+- Archive: put any task or note away and restore it later, untouched. `GET /api/items?view=archived|notes`, `POST /api/items/:id/archive|unarchive`.
+
 ## [0.1.0] - 2026-12-05
 
 ### Added

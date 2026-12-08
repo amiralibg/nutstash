@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "./client.js";
+import { liveTask } from "./items.js";
 import {
   areas,
   items,
@@ -30,7 +31,13 @@ export async function listProjectSummaries(db: Db, userId: number): Promise<Proj
     db
       .select({ projectId: items.projectId, n: sql<number>`count(*)::int` })
       .from(items)
-      .where(and(inArray(items.projectId, ids), inArray(items.status, ["inbox", "next", "doing"])))
+      .where(
+        and(
+          inArray(items.projectId, ids),
+          inArray(items.status, ["inbox", "next", "doing"]),
+          liveTask(),
+        ),
+      )
       .groupBy(items.projectId),
     db
       .selectDistinctOn([projectNotes.projectId], {

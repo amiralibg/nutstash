@@ -36,7 +36,9 @@ async function nowResponse(c: Context<AppEnv>, avoidId?: number) {
     getDayPlan(db, user.id, today(user, now)),
   ]);
   const planned = plan ? await listItemsByIds(db, user.id, plan.itemIds) : [];
-  const plannedLeft = planned.filter((p) => p.status !== "done" && p.id !== pick?.item.id).length;
+  const plannedLeft = planned.filter(
+    (p) => p.status !== "done" && p.kind === "task" && !p.archivedAt && p.id !== pick?.item.id,
+  ).length;
   return nowSchema.parse({
     task: pick ? await toTask(db, user.id, pick.item) : null,
     reasons: pick?.reasons ?? [],

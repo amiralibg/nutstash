@@ -6,7 +6,10 @@ export type PlanUser = UserClock & { dailyPicks: number };
 /** Today's picks, in order, with their current state. */
 export async function loadToday(db: Db, user: PlanUser, now: Date) {
   const plan = await getDayPlan(db, user.id, today(user, now));
-  const picks = plan ? await listItemsByIds(db, user.id, plan.itemIds) : [];
+  // A pick turned into a note or archived since the plan was made is no longer today's.
+  const picks = (plan ? await listItemsByIds(db, user.id, plan.itemIds) : []).filter(
+    (p) => p.kind === "task" && !p.archivedAt,
+  );
   return { plan, picks };
 }
 

@@ -118,6 +118,25 @@ describe("fixing area and project", () => {
   });
 });
 
+describe("task or note", () => {
+  it("saves captures as tasks, and one tap makes it a note and back", async () => {
+    await t.sendText(me, "the name of that cafe in Lisbon");
+    const item = (await lastItem(me))!;
+    expect(item.kind).toBe("task");
+    expect(t.lastCall("sendMessage")!.payload.text).toContain("Task saved");
+    expect(JSON.stringify(t.lastCall("sendMessage")!.payload.reply_markup)).toContain(
+      cb.kind(item.id),
+    );
+
+    await t.press(me, cb.kind(item.id));
+    expect((await lastItem(me))!.kind).toBe("note");
+    expect(t.lastCall("editMessageText")!.payload.text).toContain("Note saved");
+
+    await t.press(me, cb.kind(item.id));
+    expect((await lastItem(me))!.kind).toBe("task");
+  });
+});
+
 describe("undo", () => {
   it("deletes the item within 60 seconds", async () => {
     await t.sendText(me, "oops");

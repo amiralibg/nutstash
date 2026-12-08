@@ -167,6 +167,17 @@ capture.callbackQuery(cbPattern.setProject, async (ctx) => {
   await ctx.answerCallbackQuery();
 });
 
+capture.callbackQuery(cbPattern.kind, async (ctx) => {
+  const item = await itemFromMatch(ctx);
+  if (!item) return;
+  const kind = item.kind === "note" ? "task" : "note";
+  const updated = await updateItem(ctx.deps.db, ctx.user.id, item.id, { kind });
+  if (updated) await showCapture(ctx, updated);
+  await ctx.answerCallbackQuery({
+    text: t(kind === "note" ? "capture.nowNote" : "capture.nowTask"),
+  });
+});
+
 capture.callbackQuery(cbPattern.back, async (ctx) => {
   const item = await itemFromMatch(ctx);
   if (!item) return;

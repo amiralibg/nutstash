@@ -8,6 +8,8 @@ export const cb = {
   setProject: (itemId: number, projectId: number) => `sp:${itemId}:${projectId}`,
   back: (itemId: number) => `bk:${itemId}`,
   undo: (itemId: number) => `un:${itemId}`,
+  /** Flip a capture between task and note. */
+  kind: (itemId: number) => `kn:${itemId}`,
 } as const;
 
 export const cbPattern = {
@@ -17,6 +19,7 @@ export const cbPattern = {
   setProject: /^sp:(\d+):(\d+)$/,
   back: /^bk:(\d+)$/,
   undo: /^un:(\d+)$/,
+  kind: /^kn:(\d+)$/,
 } as const;
 
 // Task card ("/now") actions.

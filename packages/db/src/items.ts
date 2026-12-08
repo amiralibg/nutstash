@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { Db } from "./client.js";
 import { areas, items, projects, type SourceRef } from "./schema.js";
 
@@ -23,11 +23,15 @@ export type CaptureInput = {
       | "dueKind"
       | "tags"
       | "confirmed"
+      | "kind"
     >
   >;
 };
 
 const TITLE_MAX = 200;
+
+/** A task that is still on the board: not a note and not archived. */
+export const liveTask = () => and(eq(items.kind, "task"), isNull(items.archivedAt));
 
 /** First non-empty line, trimmed to a readable length. Triage may replace it later. */
 export function titleFrom(rawText: string): string {
@@ -70,7 +74,7 @@ export async function updateItem(
   db: Db,
   userId: number,
   itemId: number,
-  patch: Partial<Pick<Item, "areaId" | "projectId" | "confirmed" | "botMessageId">>,
+  patch: Partial<Pick<Item, "areaId" | "projectId" | "confirmed" | "botMessageId" | "kind">>,
 ): Promise<Item | undefined> {
   const [item] = await db
     .update(items)
@@ -160,6 +164,7 @@ export async function listUnconfirmed(db: Db, userId: number): Promise<Item[]> {
         eq(items.userId, userId),
         eq(items.confirmed, false),
         inArray(items.status, ["inbox", "next", "doing"]),
+        liveTask(),
       ),
     )
     .orderBy(asc(items.createdAt));
@@ -177,6 +182,8 @@ export type ItemPatch = Partial<
     | "firstStep"
     | "dueAt"
     | "dueKind"
+    | "kind"
+    | "notes"
   >
 >;
 
@@ -185,7 +192,9 @@ export async function listOpenItems(db: Db, userId: number): Promise<Item[]> {
   return db
     .select()
     .from(items)
-    .where(and(eq(items.userId, userId), inArray(items.status, ["inbox", "next", "doing"])))
+    .where(
+      and(eq(items.userId, userId), inArray(items.status, ["inbox", "next", "doing"]), liveTask()),
+    )
     .orderBy(sql`${items.dueAt} asc nulls last`, desc(items.createdAt));
 }
 
@@ -194,9 +203,38 @@ export async function listDoneItems(db: Db, userId: number, limit = 100): Promis
   return db
     .select()
     .from(items)
-    .where(and(eq(items.userId, userId), eq(items.status, "done")))
+    .where(and(eq(items.userId, userId), eq(items.status, "done"), liveTask()))
     .orderBy(desc(items.doneAt))
     .limit(limit);
+}
+
+/** Notes that aren't archived, most recently touched first. */
+export async function listNotes(db: Db, userId: number): Promise<Item[]> {
+  return db
+    .select()
+    .from(items)
+    .where(and(eq(items.userId, userId), eq(items.kind, "note"), isNull(items.archivedAt)))
+    .orderBy(desc(items.updatedAt));
+}
+
+/** Everything put away, tasks and notes, most recent first. */
+export async function listArchived(db: Db, userId: number, limit = 200): Promise<Item[]> {
+  return db
+    .select()
+    .from(items)
+    .where(and(eq(items.userId, userId), isNotNull(items.archivedAt)))
+    .orderBy(desc(items.archivedAt))
+    .limit(limit);
+}
+
+/** Archive (a date) or restore (null). The item keeps its status, kind and fields. */
+export async function setArchived(db: Db, userId: number, itemId: number, at: Date | null) {
+  const [item] = await db
+    .update(items)
+    .set({ archivedAt: at })
+    .where(and(eq(items.id, itemId), eq(items.userId, userId)))
+    .returning();
+  return item;
 }
 
 /** Undo a Done or a Let go: the item is open again. */

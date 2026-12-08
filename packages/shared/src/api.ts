@@ -8,11 +8,18 @@ export const energySchema = z.enum(["low", "med", "high"]);
 export const areaRefSchema = z.object({ id: z.number(), name: z.string(), emoji: z.string() });
 export const projectRefSchema = z.object({ id: z.number(), name: z.string() });
 
+export const itemKindSchema = z.enum(["task", "note"]);
+export type ItemKind = z.infer<typeof itemKindSchema>;
+
 export const taskSchema = z.object({
   id: z.number(),
   title: z.string(),
   rawText: z.string(),
   status: z.enum(["inbox", "next", "doing", "done", "dropped"]),
+  kind: itemKindSchema,
+  /** Free text kept with the item: the body of a note, context for a task. */
+  notes: z.string().nullable(),
+  archivedAt: z.string().nullable(),
   firstStep: z.string().nullable(),
   estimateMin: z.number().nullable(),
   energy: energySchema.nullable(),
@@ -93,6 +100,8 @@ export const itemPatchSchema = z
     firstStep: z.string().trim().max(300).nullable(),
     dueAt: z.iso.datetime({ offset: true }).nullable(),
     dueKind: z.enum(["soft", "deadline"]).nullable(),
+    kind: itemKindSchema,
+    notes: z.string().max(20_000).nullable(),
   })
   .partial();
 export type ItemPatchInput = z.infer<typeof itemPatchSchema>;

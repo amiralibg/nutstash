@@ -161,3 +161,46 @@ describe("tasks screen", () => {
     expect((await call(mine, "DELETE", `/items/${item.body.id}`)).status).toBe(404);
   });
 });
+
+describe("notes and archive", () => {
+  const ids = (list: { items: Array<{ id: number }> }) => list.items.map((i) => i.id);
+
+  it("turns a task into a note, which leaves the task list and today", async () => {
+    const cookie = await login(ALLOWED[1]!);
+    const task = await call(cookie, "POST", "/items", { text: "idea: a garden on the roof" });
+    expect(task.body).toMatchObject({ kind: "task", archivedAt: null });
+
+    const note = await call(cookie, "PATCH", `/items/${task.body.id}`, {
+      kind: "note",
+      notes: "  tomatoes, basil  ",
+    });
+    expect(note.body).toMatchObject({ kind: "note", notes: "tomatoes, basil" });
+    expect(ids((await call(cookie, "GET", "/items")).body)).not.toContain(task.body.id);
+    expect(ids((await call(cookie, "GET", "/items?view=notes")).body)).toContain(task.body.id);
+    const picks = (await call(cookie, "POST", "/today/plan")).body.picks as Array<{ id: number }>;
+    expect(picks.map((p) => p.id)).not.toContain(task.body.id);
+  });
+
+  it("captures a note directly from the web", async () => {
+    const cookie = await login(ALLOWED[1]!);
+    const note = await call(cookie, "POST", "/items", { text: "book list", kind: "note" });
+    expect(note.status).toBe(201);
+    expect(note.body.kind).toBe("note");
+  });
+
+  it("archives and restores an item, for its owner only", async () => {
+    const mine = await login(ALLOWED[0]!);
+    const theirs = await login(ALLOWED[1]!);
+    const task = await call(mine, "POST", "/items", { text: "old plan" });
+
+    expect((await call(theirs, "POST", `/items/${task.body.id}/archive`)).status).toBe(404);
+    const archived = await call(mine, "POST", `/items/${task.body.id}/archive`);
+    expect(archived.body.archivedAt).toBe(now.toISOString());
+    expect(ids((await call(mine, "GET", "/items")).body)).not.toContain(task.body.id);
+    expect(ids((await call(mine, "GET", "/items?view=archived")).body)).toContain(task.body.id);
+
+    const restored = await call(mine, "POST", `/items/${task.body.id}/unarchive`);
+    expect(restored.body).toMatchObject({ archivedAt: null, status: task.body.status });
+    expect(ids((await call(mine, "GET", "/items")).body)).toContain(task.body.id);
+  });
+});

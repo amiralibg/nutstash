@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "./client.js";
-import type { Item } from "./items.js";
+import { liveTask, type Item } from "./items.js";
 import { dayPlanItems, dayPlans, items, users, type PendingAction } from "./schema.js";
 
 const OPEN = ["inbox", "next", "doing"] as const;
@@ -19,6 +19,7 @@ export async function listCandidates(db: Db, userId: number, now: Date): Promise
       and(
         eq(items.userId, userId),
         inArray(items.status, [...OPEN]),
+        liveTask(),
         or(isNull(items.snoozedUntil), lte(items.snoozedUntil, now)),
         notExists(
           db
@@ -34,7 +35,7 @@ export async function countOpen(db: Db, userId: number): Promise<number> {
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(items)
-    .where(and(eq(items.userId, userId), inArray(items.status, [...OPEN])));
+    .where(and(eq(items.userId, userId), inArray(items.status, [...OPEN]), liveTask()));
   return row?.n ?? 0;
 }
 

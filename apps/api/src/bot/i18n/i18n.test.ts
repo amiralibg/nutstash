@@ -4,7 +4,7 @@ import { t } from "./index.js";
 describe("t", () => {
   it("interpolates and escapes values", () => {
     expect(t("capture.saved", { title: "<b>x</b> & y" })).toBe(
-      "📥 Got it: <b>&lt;b&gt;x&lt;/b&gt; &amp; y</b>",
+      "☑️ Task saved: <b>&lt;b&gt;x&lt;/b&gt; &amp; y</b>",
     );
   });
 

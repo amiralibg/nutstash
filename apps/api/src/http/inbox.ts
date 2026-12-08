@@ -4,17 +4,20 @@ import {
   getArea,
   getProject,
   listAreas,
+  listArchived,
   listDoneItems,
+  listNotes,
   listOpenItems,
   listOpenProjects,
   listUnconfirmed,
   patchItem,
   reopenItem,
+  setArchived,
   type Db,
   type Item,
   type ItemPatch,
 } from "@nutstash/db";
-import { inboxSchema, itemPatchSchema, itemsSchema } from "@nutstash/shared";
+import { inboxSchema, itemKindSchema, itemPatchSchema, itemsSchema } from "@nutstash/shared";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { learnFromCorrection, triageText } from "../services/triage.js";
@@ -47,28 +50,37 @@ inboxRoutes.get("/inbox", async (c) => {
   return c.json(inboxSchema.parse(await withRefs(db, user.id, list)));
 });
 
-/** The Tasks screen: every open item, or `?view=done` for recently finished ones. */
+/**
+ * The list: every open task, `?view=done` for recently finished ones,
+ * `?view=notes` for notes, `?view=archived` for everything put away.
+ */
 inboxRoutes.get("/items", async (c) => {
   const { db } = c.get("deps");
   const user = c.get("user");
+  const view = c.req.query("view");
   const list =
-    c.req.query("view") === "done"
+    view === "done"
       ? await listDoneItems(db, user.id)
-      : await listOpenItems(db, user.id);
+      : view === "notes"
+        ? await listNotes(db, user.id)
+        : view === "archived"
+          ? await listArchived(db, user.id)
+          : await listOpenItems(db, user.id);
   return c.json(itemsSchema.parse(await withRefs(db, user.id, list)));
 });
 
 /** Capture from the web panel: same triage as the bot, then AI in the background. */
 inboxRoutes.post("/items", async (c) => {
   const body = z
-    .object({ text: z.string().trim().min(1).max(4000) })
+    .object({ text: z.string().trim().min(1).max(4000), kind: itemKindSchema.optional() })
     .safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: "Write something first" }, 400);
   const { db, jobs, logger } = c.get("deps");
   const user = c.get("user");
   const fields = await triageText(db, user, body.data.text, clock(c));
+  if (body.data.kind) fields.kind = body.data.kind;
   const item = await captureItem(db, user.id, { rawText: body.data.text, source: "web", fields });
-  if (jobs && user.aiEnabled) {
+  if (jobs && user.aiEnabled && item.kind === "task") {
     await jobs.triageItem({ itemId: item.id, userId: user.id }).catch((err: unknown) => {
       logger.error({ err, itemId: item.id }, "could not enqueue triage");
     });
@@ -88,6 +100,7 @@ inboxRoutes.patch("/items/:id", async (c) => {
     Object.entries(rest).filter(([, v]) => v !== undefined),
   ) as ItemPatch;
   if (patch.firstStep === "") patch.firstStep = null;
+  if (patch.notes !== undefined) patch.notes = patch.notes?.trim() || null;
   // A date without a kind is a soft date; clearing the date clears the kind.
   if (dueAt !== undefined) {
     patch.dueAt = dueAt === null ? null : new Date(dueAt);
@@ -136,6 +149,27 @@ inboxRoutes.post("/items/:id/reopen", async (c) => {
   const { db } = c.get("deps");
   const user = c.get("user");
   const item = await reopenItem(db, user.id, id.data);
+  if (!item) return c.json({ error: "That item isn't there anymore." }, 404);
+  return c.json(await toTask(db, user.id, item));
+});
+
+/** Put an item away, out of every list and the plan. Restorable from Archived. */
+inboxRoutes.post("/items/:id/archive", async (c) => {
+  const id = z.coerce.number().int().positive().safeParse(c.req.param("id"));
+  if (!id.success) return c.json({ error: "Invalid item" }, 400);
+  const { db } = c.get("deps");
+  const user = c.get("user");
+  const item = await setArchived(db, user.id, id.data, clock(c));
+  if (!item) return c.json({ error: "That item isn't there anymore." }, 404);
+  return c.json(await toTask(db, user.id, item));
+});
+
+inboxRoutes.post("/items/:id/unarchive", async (c) => {
+  const id = z.coerce.number().int().positive().safeParse(c.req.param("id"));
+  if (!id.success) return c.json({ error: "Invalid item" }, 400);
+  const { db } = c.get("deps");
+  const user = c.get("user");
+  const item = await setArchived(db, user.id, id.data, null);
   if (!item) return c.json({ error: "That item isn't there anymore." }, 404);
   return c.json(await toTask(db, user.id, item));
 });

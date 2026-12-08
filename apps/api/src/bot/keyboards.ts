@@ -30,7 +30,9 @@ export async function loadItemView(
 
 /** Text of the capture confirmation, refreshed whenever the item changes. */
 export function captureText({ item, area, project, timezone, now }: ItemView): string {
-  const lines = [t("capture.saved", { title: item.title })];
+  const lines = [
+    t(item.kind === "note" ? "capture.savedNote" : "capture.saved", { title: item.title }),
+  ];
 
   const where = [];
   if (area) {
@@ -49,7 +51,7 @@ export function captureText({ item, area, project, timezone, now }: ItemView): s
       t(item.dueKind === "deadline" ? "capture.dueDeadline" : "capture.dueSoft", { when }),
     );
   }
-  if (item.estimateMin)
+  if (item.estimateMin && item.kind === "task")
     details.push(t("capture.estimate", { minutes: formatMinutes(item.estimateMin) }));
   if (item.energy) details.push(t("capture.energy", { energy: item.energy }));
   if (item.tags.length > 0)
@@ -83,7 +85,8 @@ export function captureKeyboard(
       project ? t("btn.project", { project: project.name }) : t("btn.noProject"),
       cb.projectMenu(item.id),
     );
-  if (options.showUndo) kb.row().text(t("btn.undo"), cb.undo(item.id));
+  kb.row().text(t(item.kind === "note" ? "btn.makeTask" : "btn.makeNote"), cb.kind(item.id));
+  if (options.showUndo) kb.text(t("btn.undo"), cb.undo(item.id));
   return kb;
 }
 
