@@ -175,6 +175,7 @@ export class InputController {
     else if (
       e.shiftKey &&
       current !== "draw" &&
+      !tools.usesShift &&
       e.pointerType !== "touch" &&
       !p.handle &&
       !(current === "select" && p.itemId)

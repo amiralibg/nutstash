@@ -30,12 +30,18 @@ export {
   hitTestInk,
   INK_TOLERANCE,
   inkFromPoints,
+  inkFromShape,
+  redrawShape,
+  shapeEnds,
   inkPath,
   inkPoints,
   inkType,
   resizeInk,
 } from "./ink.js";
 export type { InkData } from "./ink.js";
+export { constrainShape, seededRandom, shapePoints } from "./shapes.js";
+export type { ShapeBinding, ShapeData, ShapeKind } from "./shapes.js";
+export { bindingAt, keepArrowsAttached } from "./bindings.js";
 export { decodePoints, encodePoints, pointsBounds, simplify } from "./ink-codec.js";
 export type { InkPoint } from "./ink-codec.js";
 export { keyBetween, keysBetween } from "./fractional-index.js";
@@ -48,8 +54,12 @@ export type { DomRender, DomRenderContext, RenderAdapter } from "./render-adapte
 export { memoryBlobStore } from "./blobs.js";
 export type { BlobStore } from "./blobs.js";
 export {
+  arrowTool,
   coreTools,
   defineTool,
+  ellipseTool,
+  rectTool,
+  shapeTool,
   drawTool,
   DRAG_THRESHOLD,
   ERASER_RADIUS,
@@ -58,5 +68,11 @@ export {
   selectTool,
   ToolManager,
 } from "./tools/index.js";
-export type { CanvasPointer, ToolContext, ToolDefinition, ToolState } from "./tools/index.js";
+export type {
+  CanvasPointer,
+  ShapeToolData,
+  ToolContext,
+  ToolDefinition,
+  ToolState,
+} from "./tools/index.js";
 export { Emitter, Signal } from "./emitter.js";

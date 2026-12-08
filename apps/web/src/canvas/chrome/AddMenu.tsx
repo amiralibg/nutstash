@@ -10,6 +10,8 @@ export interface AddActions {
   image(): void;
   link(at: Point): void;
   timer(at: Point): void;
+  /** Picks a shape tool. */
+  tool(id: "rect" | "ellipse" | "arrow"): void;
   /** Tidies the selected loop (or the one at `at`); false when there is none. */
   tidy(at: Point): boolean;
 }
@@ -20,6 +22,9 @@ const ENTRIES = [
   { key: "image", icon: icons.image },
   { key: "timer", icon: icons.timer },
   { key: "link", icon: icons.link },
+  { key: "rect", icon: icons.rect },
+  { key: "ellipse", icon: icons.ellipse },
+  { key: "arrow", icon: icons.arrow },
   { key: "tidy", icon: icons.tidy },
   { key: "voice", icon: icons.voice, soon: true },
   { key: "habit", icon: icons.habit, soon: true },
@@ -60,6 +65,8 @@ export function AddMenu({ actions, center }: { actions: AddActions; center: () =
             else if (e.key === "timer") actions.timer(at);
             else if (e.key === "link") actions.link(at);
             else if (e.key === "tidy") actions.tidy(at);
+            else if (e.key === "rect" || e.key === "ellipse" || e.key === "arrow")
+              actions.tool(e.key);
           }}
         >
           <Icon size={18}>{e.icon}</Icon>

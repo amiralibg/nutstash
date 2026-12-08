@@ -425,3 +425,70 @@ test("resize a loop by its edges and corners; the pen keeps its width", async ({
     .poll(async () => Math.round((await loop.boundingBox())!.width))
     .toBe(Math.round(start.width));
 });
+
+test("rectangle, ellipse and arrow: drawn by hand, boxes are loops, arrows follow", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("button", { name: "Got it" }).click();
+  const drag = async (from: [number, number], to: [number, number], shift = false) => {
+    if (shift) await page.keyboard.down("Shift");
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(to[0], to[1], { steps: 8 });
+    await page.mouse.up();
+    if (shift) await page.keyboard.up("Shift");
+  };
+  const strokes = page.locator(".cv-stroke");
+
+  // R: a rectangle is a loop (tinted); a heading inside names it.
+  await page.keyboard.press("r");
+  await expect(page.getByRole("button", { name: "Rectangle" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await drag([420, 200], [680, 420]);
+  await expect(strokes).toHaveCount(1);
+  const fill = (i: number) =>
+    strokes.nth(i).evaluate((g) => (g.firstChild as SVGPathElement).style.fill);
+  expect(await fill(0)).toMatch(/rgba/);
+
+  // O with Shift: a circle, also a loop.
+  await page.keyboard.press("o");
+  await drag([800, 200], [1000, 300], true);
+  await expect(strokes).toHaveCount(2);
+  const circle = (await strokes.nth(1).boundingBox())!;
+  expect(Math.abs(circle.width - circle.height)).toBeLessThan(8);
+  expect(await fill(1)).toMatch(/rgba/);
+
+  // Text for the arrow to point at, then L: an arrow is never a loop.
+  await page.keyboard.press("w");
+  await page.mouse.click(700, 600);
+  await page.keyboard.type("ship it");
+  await page.keyboard.press("Escape");
+  const target = page.locator(".cv-item:has(.text)").first();
+  const tb = (await target.boundingBox())!;
+  await page.keyboard.press("l");
+  await drag([420, 650], [tb.x + 10, tb.y + tb.height / 2]);
+  await expect(strokes).toHaveCount(3);
+  expect(await fill(2)).toBe("");
+
+  // Drag the text away: the arrow's end follows it.
+  const arrowBefore = (await strokes.nth(2).boundingBox())!;
+  await page.keyboard.press("v");
+  await page.mouse.move(tb.x + 20, tb.y + tb.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(tb.x + 220, tb.y + tb.height / 2 - 150, { steps: 8 });
+  await page.mouse.up();
+  const arrowAfter = (await strokes.nth(2).boundingBox())!;
+  expect(arrowAfter.x + arrowAfter.width).toBeGreaterThan(arrowBefore.x + arrowBefore.width + 150);
+  expect(arrowAfter.y).toBeLessThan(arrowBefore.y - 100);
+
+  // The shapes are in the Add menu too.
+  await page.keyboard.press("a");
+  await page.getByRole("menuitem", { name: /Ellipse/ }).click();
+  await expect(page.getByRole("button", { name: "Ellipse" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});

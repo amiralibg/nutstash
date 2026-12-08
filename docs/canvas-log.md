@@ -208,3 +208,15 @@ The owner tried v0.3.0 and asked for readable glass, hand-drawn shapes, free res
 - Tests: `resizeBox`, `mapBox`, `snapResize` and editor flows (ink stretched by its points with the same pen, Alt from the centre, snapping, undo) in `packages/canvas-core/test/resize.test.ts`; an e2e flow resizes a loop by its right edge (wider, same height, same pen thickness measured on the outline), then by a corner with Shift, then undoes each drag.
 
 **Benchmarks** (M4 Air, production build, same harness): pan/zoom p95 16.8 ms, main thread 0.61 ms/frame; zoom across every LOD p95 16.7 ms; drag 0.57 ms scripting per frame; open 7,000 items median 94 ms. core + react 26.3 KB gzipped of 40.
+
+**Hand-drawn shapes** (shapes PR).
+
+- New tools next to Draw, in the toolbar and the Add menu: **R** rectangle, **O** ellipse, **L** arrow. A stays Add; L follows Figma and Excalidraw ("line"). Tips list them. Drag to size; Shift makes a square or circle, or snaps an arrow to 15°.
+- They look drawn: points come from the shape's geometry with a seeded two-sine wobble (at most a couple of pixels), the rectangle's and ellipse's ends cross, the arrow bows a little and its head is drawn tip-first. The seed lives in the item, so every render and every client draws the same shape. Shapes keep their dense, even points and draw with a steadier pen (little thinning or streamline), so corners stay corners and the tint follows the line.
+- Where they live (recorded in `docs/decisions.md` and plan section 6): in `canvas-core`, as part of the built-in `ink` type, with a `shape` record (`kind`, `seed`, `from`, `to`, arrow bindings) in its data. Being ink, they need no new renderer path, and Wisp's loop rule applies unchanged: a rectangle or ellipse becomes a loop (same hue and tint; a heading inside names it; `isLoop` and `loopName` work), so the brief, the Inbox and the AI see it as a section. An arrow is never a loop.
+- Resizing a shape redraws it from the mapped drag points with the same seed and pen, so the wobble doesn't stretch.
+- **Attached arrows** shipped: an arrow whose end lands on an item stores where on it (0–1 across its bounds), and follows when that item moves (same undo step). Dragging the arrow on its own lets go. Only this client's edits trigger a redraw; other clients get the redrawn arrow through sync.
+- Tools can declare `usesShift`, so Shift+drag in a shape tool constrains the shape instead of switching to Draw.
+- Tests: shape geometry, determinism, constraints, the tools, redraw on resize, bindings with undo (`packages/canvas-core/test/shapes.test.ts`); an e2e flow draws all three by key and from the Add menu, checks the rectangle and circle are tinted loops and the arrow isn't, and drags the text an arrow points at.
+
+**Benchmarks** (M4 Air): pan/zoom p95 16.8 ms, main thread 0.63 ms/frame; zoom across every LOD p95 16.8 ms; drag 0.69 ms scripting per frame (the arrow-binding listener is in the path; 0.57 before); open 7,000 items median 89 ms. core + react 28.5 KB gzipped of 40.

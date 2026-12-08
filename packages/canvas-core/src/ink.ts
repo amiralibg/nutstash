@@ -2,6 +2,7 @@ import { getStroke } from "perfect-freehand";
 import { decodePoints, encodePoints, pointsBounds, simplify, type InkPoint } from "./ink-codec.js";
 import { anyObject, defineItemType, type ItemSnapshot } from "./item-type.js";
 import { distToSegment, type Box, type Point } from "./math.js";
+import { shapePoints, type ShapeData, type ShapeKind } from "./shapes.js";
 
 /** Data of the built-in `ink` item type. Points are relative to the item's x/y. */
 export interface InkData {
@@ -15,6 +16,8 @@ export interface InkData {
   fill: string | null;
   /** Whether points carry real pen pressure. */
   pressure: boolean;
+  /** Set when the stroke is a hand-drawn shape; its points are generated from this. */
+  shape?: ShapeData | null;
 }
 
 const decoded = new WeakMap<Uint8Array, InkPoint[]>();
@@ -58,14 +61,16 @@ export function inkPath(data: InkData, simplified = false): string {
       const s = simplify(pts, data.size);
       d = s.length ? "M" + s.map((p) => `${p.x.toFixed(0)} ${p.y.toFixed(0)}`).join("L") : "";
     } else {
+      // Shapes are drawn with a steadier pen: even width, corners that stay corners.
+      const shape = !!data.shape;
       const outline = getStroke(
         pts.map((p) => [p.x, p.y, p.p]),
         {
           size: data.size,
-          thinning: data.pressure ? 0.6 : 0.5,
-          smoothing: 0.5,
-          streamline: 0.4,
-          simulatePressure: !data.pressure,
+          thinning: shape ? 0.15 : data.pressure ? 0.6 : 0.5,
+          smoothing: shape ? 0.3 : 0.5,
+          streamline: shape ? 0.12 : 0.4,
+          simulatePressure: !data.pressure && !shape,
           last: true,
         },
       );
@@ -138,11 +143,99 @@ export function hitTestInk(item: ItemSnapshot<InkData>, p: Point, tolerance: num
 }
 
 /**
+ * An ink item for a shape dragged from `from` to `to` (world points): jittered points from
+ * {@link shapePoints}, with the shape recorded (item-local) so it can be redrawn at any size.
+ */
+export function inkFromShape(
+  kind: ShapeKind,
+  from: Point,
+  to: Point,
+  opts: {
+    seed: number;
+    size: number;
+    color?: string | null;
+    fill?: string | null;
+    start?: ShapeData["start"];
+    end?: ShapeData["end"];
+  },
+): { x: number; y: number; w: number; h: number; data: InkData } {
+  // Not simplified: the even spacing of the points is what keeps the pen steady.
+  const pts = shapePoints(kind, from, to, opts.seed);
+  const b = pointsBounds(pts);
+  const ink = {
+    x: b.x,
+    y: b.y,
+    w: b.w,
+    h: b.h,
+    data: {
+      points: encodePoints(pts, { x: b.x, y: b.y }, false),
+      size: opts.size,
+      color: opts.color ?? null,
+      fill: opts.fill ?? null,
+      pressure: false,
+    } as InkData,
+  };
+  const local = (p: Point) => ({ x: p.x - ink.x, y: p.y - ink.y });
+  ink.data.shape = {
+    kind,
+    seed: opts.seed,
+    from: local(from),
+    to: local(to),
+    start: opts.start ?? null,
+    end: opts.end ?? null,
+  };
+  return ink;
+}
+
+/** World positions of a shape item's two drag points. */
+export function shapeEnds(item: ItemSnapshot<InkData>): { from: Point; to: Point } | null {
+  const sh = item.data.shape;
+  if (!sh) return null;
+  const s = item.scale;
+  return {
+    from: { x: item.x + sh.from.x * s, y: item.y + sh.from.y * s },
+    to: { x: item.x + sh.to.x * s, y: item.y + sh.to.y * s },
+  };
+}
+
+/** Redraws a shape item between two world points, keeping its seed, pen and colours. */
+export function redrawShape(item: ItemSnapshot<InkData>, from: Point, to: Point) {
+  const d = item.data;
+  const sh = d.shape!;
+  const ink = inkFromShape(sh.kind, from, to, {
+    seed: sh.seed,
+    size: d.size * item.scale,
+    color: d.color,
+    fill: d.fill,
+    start: sh.start,
+    end: sh.end,
+  });
+  return {
+    x: ink.x,
+    y: ink.y,
+    w: ink.w,
+    h: ink.h,
+    scale: 1,
+    data: { points: ink.data.points, size: ink.data.size, shape: ink.data.shape ?? null },
+  };
+}
+
+/**
  * Fits an ink item to a new world box by moving its points, so a stroke stretches without
  * its pen getting wider or thinner. The item ends at scale 1 with the pen size it showed.
  */
 export function resizeInk(item: ItemSnapshot<InkData>, to: Box) {
   const s = item.scale;
+  const ends = shapeEnds(item);
+  if (ends) {
+    // Shapes are redrawn at the new size, so their wobble stays the size of a pen's.
+    const g = { x: item.x, y: item.y, w: item.w * s, h: item.h * s };
+    const map = (p: Point) => ({
+      x: to.x + (g.w ? ((p.x - g.x) * to.w) / g.w : 0),
+      y: to.y + (g.h ? ((p.y - g.y) * to.h) / g.h : 0),
+    });
+    return redrawShape(item, map(ends.from), map(ends.to));
+  }
   const sx = item.w > 0 ? to.w / (item.w * s) : 1,
     sy = item.h > 0 ? to.h / (item.h * s) : 1;
   const pts = inkPoints(item.data).map((p) => ({ x: p.x * s * sx, y: p.y * s * sy, p: p.p }));
@@ -171,6 +264,7 @@ export const inkType = defineItemType<InkData, null>({
     color: init.color ?? null,
     fill: init.fill ?? null,
     pressure: init.pressure ?? false,
+    shape: init.shape ?? null,
   }),
   bounds: inkBounds,
   render: null,
