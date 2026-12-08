@@ -317,4 +317,15 @@ The stress case grows 300 boxes, half on the open 5,000-item grid and half insid
 
 - On the open canvas (no container), a big grow in a dense area can cascade far: in an early version of the stress case a single grow moved ~800 items in ~50 ms. Bounded by real collisions now, but nothing caps it.
 - Text that has never been measured (off screen) counts at the text type's placeholder size, 240 × 30. Pushes happen next to what you changed, which is on screen, so this hasn't shown up.
-- The CI baseline for the awareness metric is filled in after the first CI run (the test itself fails above 2 ms).
+
+## Awareness, stage 2: drag preview
+
+**Done** (PR "feat: awareness, stage 2"): while you drag or resize, each block or loop that would be pushed shows as a dashed outline where it will land, and a loop that would grow shows a dotted outline of its new size. Nothing moves until you let go; then they glide to exactly those places. The preview is the same planner run dry, at most every 80 ms while things are changing, never per frame; the outlines live in the engine's overlay and follow the camera. A drag that ends where it started (or is cancelled with Escape) pushes nothing, even next to things that already overlapped.
+
+**Demo:** write two blocks one above the other, switch to Move (`v`) and drag the top one onto the bottom one: a dashed outline appears below, where the bottom block will go. Let go and it glides there. Drag back to where you started and let go: nothing moves.
+
+**CI numbers for stage 1** (ubuntu-latest, from PR #63): pan/zoom p95 16.7 ms (main thread 0.96 ms/frame), zoom out/in p95 16.8 ms, drag 0.41 ms/frame, open 231 ms, awareness mean 0.14 ms / p95 0.4 ms / worst 1.9 ms. The CI baseline for the awareness metric is now recorded.
+
+**Benchmarks** (same setup as stage 1): drag one item 0.79 ms scripting per frame (budget 4 ms; 0.75 without preview), pan/zoom p95 16.8 ms, open 90 ms, awareness p95 0.2 ms. Gzipped awareness entry 4.2 KB (limit raised to 5 KB).
+
+**Open questions:** none.

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { awareness, awarenessOf, type AwarenessOptions } from "../src/awareness.js";
 import {
@@ -315,5 +315,54 @@ describe("awareness: editing in place", () => {
     editing = null;
     ed.store.update(a, { data: { frame: false } }); // the edit is committed
     expect(b(ed, c).y).toBe(200 + GAP);
+  });
+});
+
+describe("awareness: drag preview", () => {
+  it("shows ghosts of where neighbours will go while dragging, and applies them on drop", () => {
+    vi.useFakeTimers();
+    try {
+      const ed = setup({ previewMs: 50 });
+      const el = document.createElement("div");
+      document.body.append(el);
+      ed.mount(el);
+      const a = add(ed, 0, 0, 100, 100);
+      const c = add(ed, 0, 300, 100, 100);
+      const ghosts = () => el.querySelectorAll(".cv-ghost");
+      ed.history.begin();
+      ed.store.update(a, { y: 260 });
+      expect(ghosts()).toHaveLength(0); // throttled
+      vi.advanceTimersByTime(60);
+      expect(ghosts()).toHaveLength(1);
+      expect(b(ed, c).y).toBe(300); // only a preview
+      // Moving on refreshes it; moving away clears it.
+      ed.store.update(a, { y: 600 });
+      vi.advanceTimersByTime(60);
+      expect(ghosts()).toHaveLength(0);
+      ed.store.update(a, { y: 280 });
+      vi.advanceTimersByTime(60);
+      const g = ghosts()[0] as HTMLElement;
+      const at = ed.worldToScreen({ x: 0, y: 280 + 100 + GAP });
+      expect(g.style.transform.replace(/\s/g, "")).toBe(`translate(${at.x}px,${at.y}px)`);
+      ed.history.end();
+      expect(ghosts()).toHaveLength(0);
+      expect(b(ed, c).y).toBe(280 + 100 + GAP);
+      ed.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a drag put back where it started pushes nothing", () => {
+    const ed = setup();
+    awarenessOf(ed)!.setEnabled(false);
+    const a = add(ed, 0, 0, 100, 100);
+    const c = add(ed, 0, 50, 100, 100); // already overlapping
+    awarenessOf(ed)!.setEnabled(true);
+    ed.history.begin();
+    ed.store.update(a, { x: 300 });
+    ed.store.update(a, { x: 0 }); // cancelled
+    ed.history.end();
+    expect(b(ed, c).y).toBe(50);
   });
 });

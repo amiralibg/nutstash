@@ -431,6 +431,31 @@ test("awareness: Wesend grows, Landing page slides down, Work stretches; one und
   expect(Math.round((await work!.boundingBox())!.height)).toBe(Math.round(before.work.height));
 });
 
+test("awareness: while dragging, the block underneath shows where it will go", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Got it" }).click();
+  await write(page, 500, 300, "[ ] drag me onto the other one");
+  await write(page, 500, 480, "[ ] I make room");
+  await page.keyboard.press("v");
+  const blocks = page.locator(".cv-item:has(.text)");
+  const target = blocks.filter({ hasText: "I make room" });
+  const start = (await target.boundingBox())!;
+  const from = (await blocks.filter({ hasText: "drag me" }).boundingBox())!;
+  await page.mouse.move(from.x + 30, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 30, start.y + 10, { steps: 10 });
+  // A dashed ghost below, the real block still in place.
+  const ghost = page.locator(".cv-ghost");
+  await expect(ghost).toHaveCount(1);
+  const g = (await ghost.boundingBox())!;
+  expect(g.y).toBeGreaterThan(start.y + 10);
+  expect(Math.round((await target.boundingBox())!.y)).toBe(Math.round(start.y));
+  await page.mouse.up();
+  await expect(ghost).toHaveCount(0);
+  // Dropped: it goes where the ghost was.
+  await expect.poll(async () => Math.round((await target.boundingBox())!.y)).toBe(Math.round(g.y));
+});
+
 test("resize a loop by its edges and corners; the pen keeps its width", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Got it" }).click();
