@@ -21,11 +21,21 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ClipboardEvent,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { resolveFuzzyDate } from "../ai.js";
 import { useMinute, useWisp } from "../context.js";
+import {
+  getCaret,
+  insertLines,
+  paintAll,
+  readLines,
+  repaint,
+  setCaret,
+  unmarkAtStart,
+} from "../live-lines.js";
 import { fitLoopAround } from "../tidy.js";
 import { ui, useUi } from "../ui.js";
 
@@ -121,14 +131,10 @@ function TextEditor({ item }: { item: ItemSnapshot<TextData> }) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.textContent = blockText(item.data.lines);
+    paintAll(el, blockText(item.data.lines));
     el.focus({ preventScroll: true });
-    const r = document.createRange();
-    r.selectNodeContents(el);
-    r.collapse(false);
-    const sel = getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(r);
+    // The caret goes to the end of the last line.
+    setCaret(el, el.children.length - 1, Infinity);
     // Only on mount: the editor owns the text while it is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -139,7 +145,7 @@ function TextEditor({ item }: { item: ItemSnapshot<TextData> }) {
     const el = ref.current;
     if (ui.get().editingId === item.id) ui.set({ editingId: null });
     if (!el) return;
-    const raw = el.innerText.replace(/\u00a0/g, " ").replace(/\n+$/, "");
+    const raw = readLines(el).join("\n").replace(/\n+$/, "");
     const { text, facts } = extractRemember(raw);
     if (facts.length) onRemember(facts, el.getBoundingClientRect());
     if (!text.trim()) {
@@ -162,34 +168,38 @@ function TextEditor({ item }: { item: ItemSnapshot<TextData> }) {
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const root = ref.current;
     if (e.key === "Escape") {
       e.preventDefault();
       (e.target as HTMLElement).blur();
       return;
     }
-    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
-    const sel = getSelection();
-    if (!sel?.rangeCount || !ref.current) return;
-    const r = document.createRange();
-    r.selectNodeContents(ref.current);
-    r.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
-    const line = r.toString().split("\n").pop() ?? "";
-    const m = TASK_CONTINUE.exec(line);
-    if (!m) return;
+    if (!root || e.nativeEvent.isComposing) return;
+    if (e.key === "Backspace" && unmarkAtStart(root)) return void e.preventDefault();
+    if (e.key !== "Enter") return;
     e.preventDefault();
-    if (m[3]!.trim()) document.execCommand("insertText", false, `\n${m[1]}[ ] `);
-    else {
-      // Enter on an empty task line ends the list.
-      for (let k = 0; k < line.length; k++) document.execCommand("delete");
-      ref.current.blur();
-    }
+    const caret = getCaret(root);
+    const line = caret ? (readLines(root)[caret.line] ?? "") : "";
+    const m = TASK_CONTINUE.exec(line);
+    if (!m || e.shiftKey) return insertLines(root, []);
+    if (m[3]!.trim()) return insertLines(root, [], `${m[1]}[ ] `);
+    // Enter on an empty task line ends the list.
+    unmarkAtStart(root);
+    root.blur();
+  };
+
+  const onPaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (!ref.current) return;
+    const text = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
+    insertLines(ref.current, text.split("\n"));
   };
 
   return (
     <div
       ref={ref}
-      className="text-edit"
-      contentEditable="plaintext-only"
+      className="text text-edit"
+      contentEditable
       suppressContentEditableWarning
       spellCheck
       dir="auto"
@@ -197,6 +207,8 @@ function TextEditor({ item }: { item: ItemSnapshot<TextData> }) {
       aria-multiline
       aria-label="Edit text"
       onKeyDown={onKeyDown}
+      onInput={(e) => repaint(e.currentTarget)}
+      onPaste={onPaste}
       onBlur={commit}
     />
   );
