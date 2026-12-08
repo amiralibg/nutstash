@@ -183,3 +183,9 @@ Frame times are capped by vsync, so p95 near 16.7 ms means no dropped frames at 
 **Demo:** set the VAPID keys, open Settings → Reminders, turn on "On this device" and/or Telegram. Write `[ ] stretch @` plus a time two minutes ahead and wait.
 
 **Open questions:** none blocking.
+
+## v0.4.0: the owner's feedback on v0.3.0
+
+The owner tried v0.3.0 and asked for readable glass, hand-drawn shapes, free resizing and reshaping, and loops that don't crowd. One PR per slice.
+
+**Glass panels are glass again** (glass PR). The brief, Tips, Add menu, search and the notes beside items showed the canvas straight through: Lightning CSS, Vite's minifier, folded `backdrop-filter` and `-webkit-backdrop-filter` into the prefixed one alone when the prefixed line came second, so Chrome and Firefox got no blur at all (Safari and the desktop app's WebKit were fine). The prefixed line now comes first and both survive the build. The tint went from 4.5 % white to `rgb(18 18 22 / 0.78)` (light: `rgb(248 249 253 / 0.82)`) so loop outlines and headings can't be read through a panel, and the drop shadow is gone: panels keep the hairline and the thin top highlight only. The search scrim follows the theme. An e2e test checks the computed blur, the opacity and that every shadow layer is inset, so a build change can't drop it again.
