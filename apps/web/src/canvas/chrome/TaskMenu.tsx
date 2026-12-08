@@ -8,14 +8,15 @@ import {
   reconcileLines,
   stripAtTime,
 } from "@wisp/shared";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { letGoTask, toggleLine } from "../actions.js";
+import { archiveTask, letGoTask, toggleLine } from "../actions.js";
 import { now as clockNow } from "../clock.js";
 import type { WispDoc } from "../doc.js";
 import { canvasSections, moveTask, sectionOfItem } from "../sections.js";
 import { newLineId, type TextData } from "../types/text.js";
 import { ui, useUi } from "../ui.js";
+import { useGrowFrom, usePresence } from "./motion.js";
 
 /** Quick dates: the `@token` each one writes. */
 const QUICK = [
@@ -69,8 +70,14 @@ export function TaskMenu({
   timeZone: string;
 }) {
   const { t } = useTranslation();
-  const menu = useUi("taskMenu");
+  const current = useUi("taskMenu");
+  // The last menu stays on screen while it plays out.
+  const [kept, setKept] = useState(current);
+  if (current && current !== kept) setKept(current);
+  const { mounted, leaving } = usePresence(current !== null, 160);
+  const menu = mounted ? (current ?? kept) : null;
   const ref = useRef<HTMLDivElement>(null);
+  useGrowFrom(ref, current !== null, current && { x: current.x, y: current.y });
   const close = () => {
     ui.set({ taskMenu: null });
     // Its buttons are going away: the keyboard goes back to the canvas (⌘Z and the rest).
@@ -78,7 +85,7 @@ export function TaskMenu({
   };
 
   useEffect(() => {
-    if (!menu) return;
+    if (!current) return;
     const out = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) close();
     };
@@ -90,7 +97,7 @@ export function TaskMenu({
       document.removeEventListener("pointerdown", out, true);
       document.removeEventListener("keydown", esc);
     };
-  }, [menu]);
+  }, [current]);
 
   const info = useMemo(() => {
     if (!menu) return null;
@@ -124,7 +131,7 @@ export function TaskMenu({
   return (
     <div
       ref={ref}
-      className="wisp-glass taskmenu"
+      className={`wisp-glass taskmenu wisp-pop${leaving ? " leaving" : ""}`}
       role="dialog"
       aria-label={t("canvas.task.title")}
       style={{ left, top: Math.max(12, top) }}
@@ -184,6 +191,15 @@ export function TaskMenu({
           }}
         >
           {info.done ? t("canvas.task.undone") : t("canvas.task.done")}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            archiveTask(editor, wisp, menu.itemId, menu.lineId);
+            close();
+          }}
+        >
+          {t("canvas.task.archive")}
         </button>
         <button
           type="button"

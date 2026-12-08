@@ -95,7 +95,8 @@
       "brief": "Brief",
       "search": "Search",
       "fit": "Fit",
-      "help": "How this works"
+      "help": "How this works",
+      "archive": "Archive"
     },
     "hints": {
       "move": "Drag anything to move it · double-click to edit · Delete lets it go",
@@ -175,7 +176,8 @@
       "here": "here",
       "done": "Done",
       "undone": "Not done",
-      "letGo": "Let go"
+      "letGo": "Let go",
+      "archive": "Archive"
     },
     "import": {
       "button": "Import from Nutstash",
@@ -193,7 +195,7 @@
       "placeholder": "Find any line…",
       "restore": "Restore",
       "none": "Nothing matches.",
-      "foot": "Enter flies there · let-go lines come back with Restore · Esc closes"
+      "foot": "Enter flies there · archived and let-go lines come back with Restore · Esc closes"
     },
     "one": {
       "title": "The one thing",
@@ -229,7 +231,8 @@
       "holdAgain": "Hold it on the canvas again to release",
       "pillNow": "{{count}} now",
       "pillQuiet": "{{count}} going quiet",
-      "allCalm": "all calm"
+      "allCalm": "all calm",
+      "archive": "Archive"
     },
     "ai": {
       "startHere": "Start here",
@@ -251,6 +254,30 @@
       "real": "Real time",
       "reset": "Reset canvas",
       "resetConfirm": "Wipe this canvas, its memory and the Let go archive?"
+    },
+    "archive": {
+      "title": "Archive",
+      "close": "Close the archive",
+      "kept": "Archived",
+      "gone": "Let go",
+      "keptSub": "Put away on purpose. Kept until you restore or delete it.",
+      "goneSub": "Things you let go. Each one is deleted after {{days}} days.",
+      "keptEmpty": "Nothing archived yet. Archive a task from its date chip, or a quiet block from the brief.",
+      "goneEmpty": "Nothing let go in the last month.",
+      "when": "archived {{ago}} ago",
+      "left_one": "gone tomorrow",
+      "left_other": "gone in {{count}} days",
+      "restore": "Restore",
+      "forget": "Delete “{{label}}” for good",
+      "forgetShort": "Delete for good",
+      "kind": {
+        "text": "Empty block",
+        "image": "Image",
+        "voice": "Voice note",
+        "link": "Link",
+        "ink": "Drawing",
+        "timer": "Timer"
+      }
     }
   }
 }

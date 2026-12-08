@@ -2,12 +2,13 @@ import type { Editor } from "@wisp/canvas-core";
 import { ago, type Brief as BriefData, type BriefRow } from "@wisp/shared";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { keepBlock, letGo, snoozeLine, toggleLine } from "../actions.js";
+import { archiveBlock, keepBlock, letGo, snoozeLine, toggleLine } from "../actions.js";
 import { firstOpenTask, useAiBrief } from "../ai.js";
 import { now } from "../clock.js";
 import type { MemoryEntry, WispDoc } from "../doc.js";
 import { ui, useUi } from "../ui.js";
 import { pop } from "./effects.js";
+import { usePresence } from "./motion.js";
 import { StartHere } from "./StartHere.js";
 import { useWisp } from "../context.js";
 import type { TextData } from "../types/text.js";
@@ -82,6 +83,8 @@ export interface BriefProps {
 export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) {
   const { t } = useTranslation();
   const open = useUi("briefOpen");
+  // Folding plays the panel back into the pill before the pill comes back.
+  const { mounted, leaving } = usePresence(open, 240);
   const [memOpen, setMemOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [memSnap] = useState(() => stableMemory(wisp));
@@ -100,7 +103,7 @@ export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) 
     return () => wisp.memory.unobserve(cb);
   }, memSnap);
 
-  if (!open) {
+  if (!mounted) {
     const parts = [
       brief.now.length && t("canvas.brief.pillNow", { count: brief.now.length }),
       brief.quiet.length && t("canvas.brief.pillQuiet", { count: brief.quiet.length }),
@@ -108,7 +111,7 @@ export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) 
     return (
       <button
         type="button"
-        className="wisp-glass brief mini"
+        className="wisp-glass brief mini wisp-pill-in"
         onClick={() => ui.set({ briefOpen: true })}
         aria-expanded={false}
       >
@@ -129,7 +132,10 @@ export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) 
   );
 
   return (
-    <aside className="wisp-glass brief" aria-label={t("canvas.brief.title")}>
+    <aside
+      className={`wisp-glass brief${leaving ? " fold" : ""}`}
+      aria-label={t("canvas.brief.title")}
+    >
       <div className="hd">
         <h2 className="greet">{brief.greeting}</h2>
         <button
@@ -218,6 +224,9 @@ export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) 
             <>
               <button type="button" onClick={() => keepBlock(editor, r.itemId)}>
                 {t("canvas.brief.keep")}
+              </button>
+              <button type="button" onClick={() => archiveBlock(editor, wisp, r.itemId)}>
+                {t("canvas.brief.archive")}
               </button>
               <button type="button" onClick={() => letGo(editor, r.itemId)}>
                 {t("canvas.brief.letGo")}

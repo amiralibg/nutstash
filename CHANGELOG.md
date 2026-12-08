@@ -4,6 +4,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- **Archive**, beside Let go: put a task away from its date chip (or a quiet block from the brief) and it stays until you restore or delete it. Let go still purges after 30 days. The Archive panel (toolbar) has both tabs, with Restore and Delete for good; ⌘K finds both.
+- Motion: the brief unfolds out of its pill and folds back into it (a sheet that rises on phones); Add, Tips, the task popover and the Archive grow out of what opened them and shrink back on close; search drops in over a fading scrim. Reduced motion turns it off.
+
 ## [0.2.0] - 2026-12-07
 
 Wisp: the canvas is the app.

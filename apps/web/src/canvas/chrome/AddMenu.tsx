@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ui, useUi } from "../ui.js";
 import { Icon, icons } from "./icons.js";
+import { useGrowFrom, usePresence } from "./motion.js";
 
 export interface AddActions {
   text(at: Point): void;
@@ -38,6 +39,8 @@ export function AddMenu({ actions, center }: { actions: AddActions; center: () =
   const { t } = useTranslation();
   const open = useUi("addOpen");
   const ref = useRef<HTMLDivElement>(null);
+  const { mounted, leaving } = usePresence(open);
+  useGrowFrom(ref, open);
   useEffect(() => {
     if (!open) return;
     const close = (e: PointerEvent) => {
@@ -47,9 +50,14 @@ export function AddMenu({ actions, center }: { actions: AddActions; center: () =
     ref.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
-  if (!open) return null;
+  if (!mounted) return null;
   return (
-    <div ref={ref} className="wisp-glass addmenu" role="menu" aria-label={t("canvas.add.title")}>
+    <div
+      ref={ref}
+      className={`wisp-glass addmenu wisp-pop${leaving ? " leaving" : ""}`}
+      role="menu"
+      aria-label={t("canvas.add.title")}
+    >
       <div className="cap">{t("canvas.add.title")}</div>
       {ENTRIES.map((e) => (
         <button

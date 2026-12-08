@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { WispDoc } from "../doc.js";
 import type { TextData } from "../types/text.js";
 import { ui, useUi } from "../ui.js";
+import { usePresence } from "./motion.js";
 
 function entries(editor: Editor, wisp: WispDoc): SearchEntry[] {
   const out: SearchEntry[] = [];
@@ -36,18 +37,21 @@ function Highlight({ hit }: { hit: SearchHit }) {
 /** ⌘K: every line on the canvas and in the Let go archive. Enter flies to it. */
 export function Search(props: { editor: Editor; wisp: WispDoc; onGo: (id: string) => void }) {
   const open = useUi("searchOpen");
-  // Mounted only while open, so every open starts empty.
-  return open ? <SearchPanel {...props} /> : null;
+  const { mounted, leaving } = usePresence(open, 160);
+  // Mounted only while open (and while it plays out), so every open starts empty.
+  return mounted ? <SearchPanel {...props} leaving={leaving} /> : null;
 }
 
 function SearchPanel({
   editor,
   wisp,
   onGo,
+  leaving,
 }: {
   editor: Editor;
   wisp: WispDoc;
   onGo: (id: string) => void;
+  leaving: boolean;
 }) {
   const { t } = useTranslation();
   const [q, setQ] = useState("");
@@ -66,7 +70,10 @@ function SearchPanel({
     } else onGo(h.itemId);
   };
   return (
-    <div className="search-scrim" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+    <div
+      className={`search-scrim${leaving ? " leaving" : ""}`}
+      onPointerDown={(e) => e.target === e.currentTarget && close()}
+    >
       <div className="wisp-glass search" role="dialog" aria-label={t("canvas.search.title")}>
         <input
           autoFocus

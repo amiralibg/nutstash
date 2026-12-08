@@ -1,5 +1,7 @@
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ui, useUi } from "../ui.js";
+import { useGrowFrom, usePresence } from "./motion.js";
 
 export function Tips({
   onDone,
@@ -16,10 +18,18 @@ export function Tips({
 }) {
   const { t } = useTranslation();
   const open = useUi("tipsOpen");
-  if (!open) return null;
+  const ref = useRef<HTMLDivElement>(null);
+  const { mounted, leaving } = usePresence(open);
+  useGrowFrom(ref, open);
+  if (!mounted) return null;
   const lines = t("canvas.tips.lines", { returnObjects: true }) as string[];
   return (
-    <div className="wisp-glass tips" role="dialog" aria-label={t("canvas.tips.title")}>
+    <div
+      ref={ref}
+      className={`wisp-glass tips wisp-pop${leaving ? " leaving" : ""}`}
+      role="dialog"
+      aria-label={t("canvas.tips.title")}
+    >
       {lines.map((l) => (
         <div key={l} dangerouslySetInnerHTML={{ __html: l }} />
       ))}
