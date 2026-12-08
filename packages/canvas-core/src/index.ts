@@ -3,11 +3,23 @@
  * A fast, framework-agnostic infinite canvas engine on Yjs. See README.md.
  */
 export { createEditor, Editor } from "./editor.js";
-export type { EditorEvents, EditorOptions, Persistence } from "./editor.js";
+export type {
+  EditorEvents,
+  EditorOptions,
+  EditorPlugin,
+  Persistence,
+  PluginInstance,
+} from "./editor.js";
 export { Camera, localStorageCameraStore, MAX_ZOOM, MIN_ZOOM } from "./camera.js";
 export type { CameraState, CameraStore, FitOptions } from "./camera.js";
 export { LOCAL_ORIGIN, MIGRATION_ORIGIN, SCHEMA_VERSION, Store } from "./store.js";
-export type { CreateItemInput, ItemGeometry, StoreChange, UpdateItemInput } from "./store.js";
+export type {
+  CreateItemInput,
+  ItemGeometry,
+  MeasureChange,
+  StoreChange,
+  UpdateItemInput,
+} from "./store.js";
 export { Selection } from "./selection.js";
 export { nearestInDirection, snapMove, snapResize, Snapping } from "./snap.js";
 export {

@@ -224,6 +224,11 @@ export class Renderer {
     return this.mounted.has(id);
   }
 
+  /** The mounted element of an item (a DOM node, or an SVG group for ink), else null. */
+  itemElement(id: string): HTMLElement | SVGGElement | null {
+    return this.mounted.get(id)?.el ?? null;
+  }
+
   /** Re-applies `decorate` to some or all mounted items on the next frame. */
   redecorate(ids?: Iterable<string>): void {
     if (ids) for (const id of ids) this.dirty.add(id);

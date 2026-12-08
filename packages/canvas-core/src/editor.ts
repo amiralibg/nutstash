@@ -20,6 +20,36 @@ import { Store, type CreateItemInput, type StoreChange, type UpdateItemInput } f
 import { ToolManager, type ToolDefinition } from "./tools/tool.js";
 import { coreTools } from "./tools/index.js";
 
+/**
+ * An opt-in extension of the editor (layout rules, behaviours). Plugins are passed to
+ * {@link createEditor} and set up once, after the editor's own parts exist; each lives in
+ * its own module so apps that don't use it don't ship it.
+ *
+ * @example
+ * const logger: EditorPlugin<{ count(): number }> = {
+ *   name: "logger",
+ *   setup(editor) {
+ *     let n = 0;
+ *     const off = editor.on("change", () => n++);
+ *     return { api: { count: () => n }, dispose: off };
+ *   },
+ * };
+ * const editor = createEditor({ plugins: [logger] });
+ */
+export interface EditorPlugin<Api = unknown> {
+  /** Unique per editor; {@link Editor.plugin} finds the plugin's API by it. */
+  readonly name: string;
+  setup(editor: Editor): PluginInstance<Api>;
+}
+
+/** What a plugin's `setup` returns. */
+export interface PluginInstance<Api = unknown> {
+  /** Methods the host can call, through {@link Editor.plugin} or the plugin's own helper. */
+  readonly api: Api;
+  /** Called by `editor.destroy()`. */
+  dispose?(): void;
+}
+
 /** Keeps a Y.Doc somewhere durable (IndexedDB, a server). */
 export interface Persistence {
   /** Resolves once stored content has been loaded into the doc. */
@@ -49,6 +79,8 @@ export interface EditorOptions {
   snapping?: boolean | SnappingOptions;
   /** Which items the Erase tool removes. Default: everything it touches. */
   erasable?: (item: ItemSnapshot) => boolean;
+  /** Opt-in extensions, set up in order once the editor is built. */
+  plugins?: readonly EditorPlugin<unknown>[];
 }
 
 /** Events the editor emits. */
@@ -152,6 +184,7 @@ export class Editor {
   private input: InputController | null = null;
   private clip: ClipPayload | null = null;
   private pasteCount = 0;
+  private readonly plugins = new Map<string, PluginInstance>();
 
   constructor(options: EditorOptions = {}) {
     this.options = options;
@@ -185,6 +218,15 @@ export class Editor {
     });
     this.store.events.on("unknownType", (t) => this.emitter.emit("unknownType", t));
     keepArrowsAttached(this);
+    for (const p of options.plugins ?? []) {
+      if (this.plugins.has(p.name)) throw new Error(`Plugin "${p.name}" is added twice`);
+      this.plugins.set(p.name, p.setup(this));
+    }
+  }
+
+  /** The API of a plugin by name, or undefined when it isn't installed. */
+  plugin(name: string): unknown {
+    return this.plugins.get(name)?.api;
   }
 
   // ---- lifecycle ----
@@ -221,6 +263,8 @@ export class Editor {
 
   /** Detaches from the DOM and releases everything. */
   destroy(): void {
+    for (const p of this.plugins.values()) p.dispose?.();
+    this.plugins.clear();
     this.unmount();
     this.camera.destroy();
     this.history.destroy();

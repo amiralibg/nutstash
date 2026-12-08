@@ -1,8 +1,13 @@
-import { inkFromPoints, type Editor, type InkData, type ItemSnapshot } from "@wisp/canvas-core";
+import {
+  inkFromPoints,
+  type Editor,
+  type InkData,
+  type ItemSnapshot,
+  type UpdateItemInput,
+} from "@wisp/canvas-core";
 import {
   boxInside,
   estimateTextSize,
-  growOutlineToFit,
   inPolygon,
   LOOP_PAD,
   parseLine,
@@ -68,33 +73,33 @@ function ownerOf(editor: Editor, id: string, loops: ItemSnapshot[]): ItemSnapsho
   return best;
 }
 
-/** Replaces a loop's outline, keeping its pen width, colour and fill. */
-export function setLoopOutline(
-  editor: Editor,
+/** The update that gives a loop a new outline, keeping its pen width, colour and fill. */
+export function loopOutlinePatch(
   loop: ItemSnapshot,
   pts: readonly { x: number; y: number }[],
-): void {
+): UpdateItemInput<InkData> {
   const data = loop.data as unknown as InkData;
   const ink = inkFromPoints(
     pts.map((p) => ({ x: p.x, y: p.y, p: 0.5 })),
     { size: data.size * loop.scale, pressure: false, color: data.color, fill: data.fill },
   );
-  editor.store.update<InkData>(loop.id, {
+  return {
     x: ink.x,
     y: ink.y,
     w: ink.w,
     h: ink.h,
     scale: 1,
     data: { points: ink.data.points, size: ink.data.size },
-  });
+  };
 }
 
-/** Grows a loop just enough to hold `content` with some air, if it doesn't already. */
-export function growLoopTo(editor: Editor, loop: ItemSnapshot, content: Box, pad = 24): boolean {
-  const grown = growOutlineToFit(loopOutline(loop), content, pad);
-  if (!grown) return false;
-  setLoopOutline(editor, loop, grown);
-  return true;
+/** Replaces a loop's outline, keeping its pen width, colour and fill. */
+export function setLoopOutline(
+  editor: Editor,
+  loop: ItemSnapshot,
+  pts: readonly { x: number; y: number }[],
+): void {
+  editor.store.update<InkData>(loop.id, loopOutlinePatch(loop, pts));
 }
 
 /** Smallest loop Tidy will shrink to, so an empty project stays something you can write in. */
@@ -260,21 +265,4 @@ export function loopToTidy(editor: Editor, at: { x: number; y: number }): ItemSn
     }
   }
   return loopAt(editor, at);
-}
-
-/**
- * When a text block has grown past the edge of the loop it starts in, grow the loop around
- * it rather than letting the text spill out. The block is re-measured after it renders, so
- * this checks now and again on each size change for a moment.
- */
-export function fitLoopAround(editor: Editor, itemId: string, watchMs = 1500): void {
-  const check = () => {
-    const b = editor.store.bounds(itemId);
-    if (!b) return;
-    const loop = loopAt(editor, { x: b.x + 8, y: b.y + 8 });
-    if (loop) growLoopTo(editor, loop, b, 16);
-  };
-  check();
-  const off = editor.store.subscribeItem(itemId, check);
-  setTimeout(off, watchMs);
 }

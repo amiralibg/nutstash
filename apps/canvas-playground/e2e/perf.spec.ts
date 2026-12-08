@@ -15,7 +15,8 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const baselinePath = resolve(here, "perf-baseline.json");
 const env = process.env.CI ? "ci" : "local";
-const STRESS = "/?stress=5000&strokes=2000&hud=0";
+// Awareness is on, so the budgets hold with it installed.
+const STRESS = "/?stress=5000&strokes=2000&hud=0&aware=1";
 
 interface Metric {
   value: number;
@@ -217,6 +218,71 @@ test("opening 7,000 items from IndexedDB", async ({ page }) => {
   console.log(
     `open: ${samples.map((s) => s.toFixed(0)).join(", ")} ms (median ${median.toFixed(0)})`,
   );
+});
+
+test("awareness resolves each grow among thousands of items in under 2 ms", async ({ page }) => {
+  await page.goto(STRESS);
+  await ready(page);
+  const r = await page.evaluate(() => {
+    const { editor: ed, aware } = window.__canvas;
+    if (!aware) throw new Error("awareness is off");
+    // 40 frames far from the grid, each holding a 4 × 8 grid of boxes, 30 px apart.
+    const inputs: Parameters<typeof ed.createItems>[0][number][] = [];
+    const frames: string[] = [];
+    for (let f = 0; f < 40; f++) {
+      const fx = 40_000 + (f % 8) * 1200,
+        fy = (f >> 3) * 1600;
+      const id = `frame-${f}`;
+      frames.push(id);
+      inputs.push({
+        id,
+        type: "box",
+        x: fx,
+        y: fy,
+        w: 840,
+        h: 1420,
+        data: { hue: 200, label: "", frame: true },
+      });
+      for (let i = 0; i < 32; i++)
+        inputs.push({
+          id: `in-${f}-${i}`,
+          type: "box",
+          x: fx + 30 + (i % 4) * 200,
+          y: fy + 30 + Math.floor(i / 4) * 170,
+          w: 170,
+          h: 140,
+          data: { hue: 30, label: "" },
+        });
+    }
+    ed.createItems(inputs); // a big batch: left alone
+    const boxes = ed.store.ids().filter((id) => ed.store.get(id)?.type === "box");
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const times: number[] = [];
+    let moved = 0;
+    for (let n = 0; n < 300; n++) {
+      // Half the grows inside frames (cascades and frame growth), half on the open grid.
+      const id =
+        n % 2
+          ? `in-${Math.floor(rnd() * 40)}-${Math.floor(rnd() * 32)}`
+          : boxes[Math.floor(rnd() * boxes.length)]!;
+      const it = ed.store.get(id)!;
+      const before = aware.stats.resolves;
+      ed.store.update(id, { w: it.w + 40, h: it.h + 90 });
+      if (aware.stats.resolves > before) times.push(aware.stats.lastMs);
+      if (aware.stats.resolves > before) moved += aware.stats.lastMoved;
+    }
+    return { times, moved, items: ed.store.size };
+  });
+  const sorted = [...r.times].sort((a, b) => a - b);
+  const mean = r.times.reduce((a, b) => a + b, 0) / r.times.length;
+  const p = sorted[Math.floor(sorted.length * 0.95)] ?? 0;
+  results.awarenessResolveP95Ms = { value: p, budget: 2, floor: 0.3 };
+  console.log(
+    `awareness: ${r.times.length} grows among ${r.items} items (${r.moved} pushes), mean ${mean.toFixed(3)} ms, p95 ${p.toFixed(3)} ms, max ${sorted.at(-1)?.toFixed(3)} ms (${sorted.filter((t) => t > 2).length} over 2 ms)`,
+  );
+  expect(r.times.length).toBeGreaterThan(250);
+  expect(p).toBeLessThan(2);
 });
 
 test.afterAll(() => {

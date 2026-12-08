@@ -46,6 +46,7 @@ A runnable version is in [`examples/basic.ts`](examples/basic.ts). For React, us
 | Clipboard | `editor.clipboard`: `copy`, `cut`, `paste`, `duplicate` (in-app and system)                               |
 | Commands  | `editor.commands`: `nudge`, `bringToFront`, `sendToBack`, `zoomToItem`, `fitContent`, `selectInDirection` |
 | Events    | `strokeCommit`, `itemCreate`, `itemDelete`, `hold`, `open`, `canvasClick`, `paste`, …                     |
+| Plugins   | `createEditor({ plugins })`, `editor.plugin(name)`; awareness in `@wisp/canvas-core/awareness`            |
 
 ### Document
 
@@ -76,6 +77,39 @@ Keys (when the canvas has focus): ⌘/Ctrl+Z, ⇧⌘Z, ⌘A, ⌘D, ⌘C/X/V, Del
 ### Snapping
 
 Moving items snaps their edges and centres to items around the viewport and draws alignment guides (`.cv-guide`, coloured by `--canvas-guide`, else the accent). Hold ⌘/Ctrl while dragging to skip it. `createEditor({ snapping: false })` turns it off; `{ threshold, targets }` sets the distance in screen pixels and which items count (ink strokes don't by default). `editor.snapping.setEnabled()` switches it at runtime.
+
+### Plugins
+
+Opt-in behaviour lives in plugins, passed to `createEditor({ plugins: [...] })`. A plugin is `{ name, setup(editor) }`; `setup` returns `{ api, dispose? }`, and `editor.plugin(name)` returns the API. Each plugin ships in its own entry point, so apps that don't use it don't bundle it.
+
+### Awareness (`@wisp/canvas-core/awareness`)
+
+Keeps items from landing on each other. When this client changes an item (drops it, resizes it, or its content grows and is re-measured), siblings it now overlaps are pushed out of the way and the containers around it grow to hold the result.
+
+```ts
+import { awareness, awarenessOf } from "@wisp/canvas-core/awareness";
+
+const editor = createEditor({
+  types,
+  plugins: [
+    awareness({
+      solid: (it) => it.type !== "ink", // what takes up room (the default)
+      container: (it) => it.type === "frame", // what holds other items
+      gap: 24,
+    }),
+  ],
+});
+awarenessOf(editor)?.preview([id]); // what a change would push, without writing
+```
+
+- **Who reacts:** only the client that made the change. Remote updates, undo and redo are never acted on, so two clients never fight.
+- **When:** at the end of a transaction, when a gesture or `history.group` settles (never mid-drag), and when an item this client just changed is measured at a new size. Items being edited in place (`editing`) wait until the edit lands. `bypass` leaves a change exactly where it was dropped.
+- **What moves:** an item belongs to the smallest bigger container that `contains` it (a container needs another container's whole box, anything else just its centre). Siblings that overlap a changed item are pushed: what was below it goes down, what was beside it goes right, anything else the shorter way. They are handled top to bottom and each clears everything placed before it, cascading up to `maxCascade` (3) items deep; past that, the rest of the column slides as one piece. A pushed container carries everything inside it. Then the container grows to hold the result (`grow`; it never shrinks), which may push its own siblings, and so on up the chain. `pinned` items never move.
+- **Undo:** pushes join the undo step of the change that caused them, so one ⌘Z takes back both.
+- **Feel:** pushed items glide for `glideMs` (200) with the Web Animations API on the CSS `translate` property; off when the user prefers reduced motion.
+- **Cost:** only the changed items' neighbourhood is read, through the store's R-tree; nothing runs per frame. In the playground stress case (8,320 items, 300 grows) a resolution plans in 0.06 ms on average, 0.2 ms at p95. `stats` keeps the totals.
+
+The engine parts it uses are public and generic: `StoreChange.before` (bounds before a change), the store's `measure` event, `history.inGesture`, `history.onSettle`, `history.amend` and `renderer.itemElement`.
 
 ### Accessibility
 

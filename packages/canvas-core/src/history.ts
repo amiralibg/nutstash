@@ -14,6 +14,7 @@ export const CAPTURE_TIMEOUT = 600;
 export class History {
   private readonly um: Y.UndoManager;
   private readonly signal = new Signal();
+  private readonly settle = new Signal();
   private depth = 0;
 
   constructor(
@@ -63,10 +64,47 @@ export class History {
 
   end(all = false): void {
     if (this.depth === 0) return;
+    if (all || this.depth === 1) {
+      // Still inside the step: what settle listeners change joins it.
+      this.depth = 1;
+      this.settle.notify();
+    }
     this.depth = all ? 0 : this.depth - 1;
     if (this.depth === 0) {
       this.um.captureTimeout = CAPTURE_TIMEOUT;
       this.um.stopCapturing();
+    }
+  }
+
+  /** True between `begin()` and the matching `end()`: a gesture or group is in progress. */
+  get inGesture(): boolean {
+    return this.depth > 0;
+  }
+
+  /**
+   * Called when the outermost gesture or group is about to end, while its undo step is
+   * still open: edits made here undo together with the gesture. Layout plugins use it to
+   * react once per drag instead of on every pointer move.
+   */
+  onSettle(cb: () => void): () => void {
+    return this.settle.subscribe(cb);
+  }
+
+  /**
+   * Runs `fn` so that its edits join the most recent undo step, even after the step was
+   * closed (for follow-up layout once a DOM size is measured). Inside a gesture it just
+   * runs `fn`. Call it outside a Yjs transaction, so `fn`'s edits are recorded before it
+   * returns.
+   */
+  amend(fn: () => void): void {
+    if (this.depth > 0 || !this.um.canUndo()) return fn();
+    const closed = this.um.lastChange === 0;
+    this.um.lastChange = Date.now();
+    try {
+      fn();
+    } finally {
+      // A step that was closed stays closed for whatever comes next.
+      if (closed) this.um.stopCapturing();
     }
   }
 

@@ -34,6 +34,8 @@ export const noteType = defineItemType<NoteData, ItemComponent<NoteData>>({
 export interface BoxData {
   hue: number;
   label: string;
+  /** A frame holds what's inside it (with `?aware=1`). */
+  frame?: boolean;
 }
 
 const BoxView: ItemComponent<BoxData> = ({ item }) => (
@@ -53,7 +55,7 @@ export const boxType = defineItemType<BoxData, ItemComponent<BoxData>>({
   type: "box",
   version: 1,
   schema: anyObject<BoxData>(),
-  create: (i) => ({ hue: i.hue ?? 230, label: i.label ?? "" }),
+  create: (i) => ({ hue: i.hue ?? 230, label: i.label ?? "", ...(i.frame ? { frame: true } : {}) }),
   bounds: (it) => ({ x: it.x, y: it.y, w: it.w * it.scale, h: it.h * it.scale }),
   resize: "box",
   render: BoxView,
