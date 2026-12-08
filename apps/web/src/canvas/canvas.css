@@ -102,6 +102,22 @@
 .cv-dragging .cv-selected {
   transition: none;
 }
+/* Pinned: awareness never pushes it. A small accent dot on blocks, a faint glow on loops. */
+.cv-item.is-pinned::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  inset-inline-end: -7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--w-accent);
+  box-shadow: 0 0 0 2px var(--canvas-bg, transparent);
+  pointer-events: none;
+}
+.cv-stroke.is-pinned {
+  filter: drop-shadow(0 0 1.5px color-mix(in srgb, var(--w-accent) 70%, transparent));
+}
 .cv-item.is-dimmed {
   filter: blur(3px);
 }

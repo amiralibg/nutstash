@@ -366,3 +366,43 @@ describe("awareness: drag preview", () => {
     expect(b(ed, c).y).toBe(50);
   });
 });
+
+describe("awareness: pinned items", () => {
+  it("never pushes a pinned item, and moves others past it", () => {
+    const ed = setup({ pinned: (it) => (it.data as BoxData).pin === true });
+    const a = add(ed, 0, 0, 200, 100);
+    const pin = add(ed, 0, 140, 200, 100, { pin: true });
+    ed.store.update(a, { h: 200 });
+    expect(b(ed, pin).y).toBe(140); // stays, overlapping what you grew onto it
+    // Something pushed toward it lands below it instead.
+    const c = add(ed, 300, 0, 200, 100);
+    const d = add(ed, 300, 140, 200, 100);
+    const p2 = add(ed, 300, 300, 200, 100, { pin: true });
+    ed.store.update(c, { h: 220 }); // d would be pushed to 240, onto the pinned one
+    expect(b(ed, p2).y).toBe(300);
+    expect(b(ed, d).y).toBe(300 + 100 + GAP);
+  });
+});
+
+describe("awareness: stack mode", () => {
+  it("keeps a stack container's items as a list, in order, and grows it", () => {
+    const ed = setup({ stack: (it) => (it.data as BoxData).pin === true }); // pin = "stack" here
+    const frame = add(ed, 0, 0, 400, 400, { frame: true, pin: true });
+    const one = add(ed, 20, 20, 200, 80);
+    const two = add(ed, 40, 160, 200, 80);
+    const three = add(ed, 30, 300, 200, 60);
+    awarenessOf(ed)!.arrange(frame);
+    expect(b(ed, one)).toMatchObject({ x: 20, y: 20 });
+    expect(b(ed, two)).toMatchObject({ x: 20, y: 20 + 80 + GAP });
+    expect(b(ed, three)).toMatchObject({ x: 20, y: 20 + 160 + 2 * GAP });
+    // The first grows: the rest follow, and the frame stretches.
+    ed.store.update(one, { h: 300 });
+    expect(b(ed, two).y).toBe(20 + 300 + GAP);
+    expect(b(ed, three).y).toBe(20 + 380 + 2 * GAP);
+    expect(inside(b(ed, frame), b(ed, three))).toBe(true);
+    // Dropping one higher up reorders the list.
+    ed.store.update(three, { y: 10 });
+    expect(b(ed, three).y).toBe(10);
+    expect(b(ed, one).y).toBe(10 + 60 + GAP);
+  });
+});

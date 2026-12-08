@@ -20,6 +20,19 @@ export function Icon({ children, size = 17 }: { children: ReactNode; size?: numb
 }
 
 export const icons = {
+  pin: (
+    <>
+      <path d="M9 3.5h6l-1 5 3.5 3.5h-11L10 8.5z" />
+      <path d="M12 12v8.5" />
+    </>
+  ),
+  stack: (
+    <>
+      <rect x="4" y="4" width="16" height="4" rx="1.5" />
+      <rect x="4" y="10" width="16" height="4" rx="1.5" />
+      <rect x="4" y="16" width="16" height="4" rx="1.5" />
+    </>
+  ),
   tidy: (
     <>
       <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />

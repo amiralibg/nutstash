@@ -43,7 +43,7 @@ import { addLink, linkType } from "./types/link.js";
 import { timerType } from "./types/timer.js";
 import { voiceType } from "./types/voice.js";
 import { ui } from "./ui.js";
-import { wispAwareness } from "./awareness.js";
+import { togglePin, toggleStack, wispAwareness } from "./awareness.js";
 import { linesFromText } from "@wisp/shared";
 
 /** What decorate() reads; updated outside React renders. */
@@ -350,7 +350,14 @@ function WispCanvas({
       if (e.key === "a") ui.set({ addOpen: !ui.get().addOpen });
       else if (e.key === "b") ui.set({ briefOpen: !ui.get().briefOpen });
       else if (e.key === "f") editor.commands.fitContent({ insets: { bottom: 70 } });
-      else if (e.key === "?") ui.set({ tipsOpen: !ui.get().tipsOpen });
+      else if (e.key === "p" && editor.selection.ids.length) {
+        const on = togglePin(editor, editor.selection.ids);
+        pop(
+          innerWidth / 2 - 60,
+          innerHeight / 2,
+          t(on ? "canvas.add.pinned" : "canvas.add.unpinned"),
+        );
+      } else if (e.key === "?") ui.set({ tipsOpen: !ui.get().tipsOpen });
       else if (e.key === "Escape") {
         const s = ui.get();
         if (s.addOpen) ui.set({ addOpen: false });
@@ -530,6 +537,35 @@ function WispCanvas({
                   t(done ? "canvas.add.tidyDone" : "canvas.add.tidyNone"),
                 );
                 return done;
+              },
+              pin: () => {
+                const on = togglePin(editor, editor.selection.ids);
+                pop(
+                  innerWidth / 2 - 60,
+                  innerHeight / 2,
+                  t(
+                    on === null
+                      ? "canvas.add.pinNone"
+                      : on
+                        ? "canvas.add.pinned"
+                        : "canvas.add.unpinned",
+                  ),
+                );
+              },
+              stack: (p) => {
+                const loop = loopToTidy(editor, { x: p.x + 80, y: p.y + 40 });
+                const on = loop ? toggleStack(editor, loop.id) : null;
+                pop(
+                  innerWidth / 2 - 60,
+                  innerHeight / 2,
+                  t(
+                    on === null
+                      ? "canvas.add.stackNone"
+                      : on
+                        ? "canvas.add.stacked"
+                        : "canvas.add.unstacked",
+                  ),
+                );
               },
               timer: (p) =>
                 editor.createItems([

@@ -24,6 +24,7 @@ export function wispDecorate(state: () => DecorateState) {
     const classes: string[] = [];
     if (s.oneThing === id) classes.push("is-one");
     if (s.flashId === id) classes.push("is-flash");
+    if (item.meta.pinned === true) classes.push("is-pinned");
     if (s.spotlight) {
       if (s.spotlight === id) return { className: [...classes, "is-focus"].join(" ") };
       return { opacity: 0.07, className: [...classes, "is-dimmed"].join(" ") };

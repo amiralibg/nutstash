@@ -1,5 +1,5 @@
-import type { ItemSnapshot, Point } from "@wisp/canvas-core";
-import { awareness } from "@wisp/canvas-core/awareness";
+import type { Editor, ItemSnapshot, Point } from "@wisp/canvas-core";
+import { awareness, awarenessOf } from "@wisp/canvas-core/awareness";
 import { boxInside, growOutlineToFit, inPolygon } from "@wisp/shared";
 import { isLoop, loopOutline } from "./loops.js";
 import { loopOutlinePatch } from "./tidy.js";
@@ -32,6 +32,8 @@ function outlineOf(loop: ItemSnapshot): Point[] {
  * bigger loop that holds its whole outline; anything else in the loop around its centre),
  * and a loop grows by stretching its drawn line at the middle, so its corners keep their
  * shape. `editing` tells which block is open for typing. Holding ⌘ while dropping skips it.
+ * A pinned item (`meta.pinned`) is never pushed; a loop with `meta.stack` keeps what's in it
+ * as a list.
  */
 export function wispAwareness(editing: (id: string) => boolean) {
   return awareness({
@@ -46,7 +48,42 @@ export function wispAwareness(editing: (id: string) => boolean) {
       return pts ? loopOutlinePatch(loop, pts) : null;
     },
     editing: (it) => editing(it.id),
+    pinned: (it) => it.meta.pinned === true,
+    stack: (loop) => loop.meta.stack === true,
     bypass: () => modHeld,
     gap: AWARE_GAP,
   });
+}
+
+/**
+ * Pins the items (or unpins them, when they all are pinned already). Returns whether they
+ * are pinned now. One undo step.
+ */
+export function togglePin(editor: Editor, ids: readonly string[]): boolean | null {
+  const items = ids.map((id) => editor.store.get(id)).filter((x): x is ItemSnapshot => !!x);
+  if (!items.length) return null;
+  const pin = !items.every((it) => it.meta.pinned === true);
+  editor.history.group(() =>
+    editor.store.transact(() => {
+      for (const it of items)
+        editor.store.update(it.id, { meta: { pinned: pin ? true : undefined } });
+    }),
+  );
+  editor.redecorate(items.map((it) => it.id));
+  return pin;
+}
+
+/**
+ * Turns a loop's stack mode on (its items become a neat list, now and after every change)
+ * or off. Returns whether it is stacked now. One undo step.
+ */
+export function toggleStack(editor: Editor, loopId: string): boolean | null {
+  const loop = editor.store.get(loopId);
+  if (!loop || !isLoop(loop)) return null;
+  const on = loop.meta.stack !== true;
+  editor.history.group(() => {
+    editor.store.update(loopId, { meta: { stack: on ? true : undefined } });
+    if (on) awarenessOf(editor)?.arrange(loopId);
+  });
+  return on;
 }
