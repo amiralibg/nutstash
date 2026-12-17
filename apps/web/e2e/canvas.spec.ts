@@ -494,7 +494,7 @@ test("awareness: a pinned block stays put; a stacked loop keeps a list", async (
   await page.mouse.click(1200, 760); // nothing selected: the loop at the centre
   await page.keyboard.press("a");
   await page.getByRole("menuitem", { name: /Stack this loop/ }).click();
-  await expect(page.locator(".pop")).toContainText("Stacked");
+  await expect(page.locator(".pop", { hasText: "Stacked" })).toBeVisible();
   const list = ["Errands", "post office", "pharmacy"].map((t) => blocks.filter({ hasText: t }));
   await expect
     .poll(async () => {
@@ -727,8 +727,8 @@ test("a task's popover: add a date, change it, move the task to a section", asyn
   await expect
     .poll(
       async () =>
-        (await page.locator(".cv-item .task", { hasText: "fix the landing page" }).boundingBox())!
-          .y,
+        (await page.locator(".cv-item .task", { hasText: "fix the landing page" }).boundingBox())
+          ?.y ?? 0,
     )
     .toBeGreaterThan(rect.y + rect.height);
 });
