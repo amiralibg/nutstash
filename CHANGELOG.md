@@ -4,17 +4,26 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
 ### Added
 
-- Blocks and loops make room for each other. When a block grows or you drop something, what it now overlaps slides out of the way (down, or right when it sat beside it), a loop carries what's inside it, and the loops around grow to fit. It all glides into place and one ⌘Z takes it back. Hold ⌘ while dropping to place something exactly. While you drag, what will move shows as a dashed outline where it will land. **Pin** something (select it, press P, or Add → Pin or unpin) and it never gets pushed; **Stack this loop** (Add menu) keeps what's in a loop as a neat list as it grows. Only your own edits do this; synced changes from other devices arrive as they are.
-
+- **List / Hub view** (`G` or `Canvas | List` top-right): a fast, zero-panning daily hub over the same canvas document, with quick-add into any section, Today / Inbox / Upcoming / All / Section tabs, Done today count, `Archive done`, and 1-click `↗` jump back to the canvas.
+- **Section jump bar & Settings shortcut** top-right: jump straight to any loop (`Inbox`, `Work`, `Life`…) with live open-task counts, and reach Settings in one click.
+- **Repeating tasks**: `@daily`, `@weekdays`, `@weekly` (with optional weekday), and `@monthly` (with optional clock time) plus quick Repeat presets in the task popover and a live Repeating task entry in Add. Completing a repeating task logs it in Done today and rolls its due time forward across canvas, List view, and Telegram.
+- **Brief upgrades**: surfaces **Inbox** items (with `Done` and `Move`), **This week** (next 7 days), **Done today** count, **Clear done** (archives completed tasks), and task-level **One thing** controls directly in the Brief and task popover.
+- **Upgraded ⌘K palette**: jump to sections, run quick actions (`Switch to List/Canvas`, `Archive completed tasks`, `Tidy all loops`, theme toggle, `Open Settings`), and search all live + archived lines in a frosted glass modal matching the rest of the UI.
+- **Telegram `/inbox`** with inline `✅ Done` buttons, plus section names and Inbox counts in `/now`.
+- **Canvas awareness, pinning & stacked loops**: blocks and loops make room for each other. When a block grows or you drop something, what it now overlaps slides out of the way (down, or right when it sat beside it), a loop carries what's inside it, and the loops around grow to fit. It all glides into place and one ⌘Z takes it back. Hold ⌘ while dropping to place something exactly. While you drag, what will move shows as a dashed outline where it will land. **Pin** something (select it, press P, or Add → Pin or unpin) and it never gets pushed; **Stack this loop** (Add menu) keeps what's in a loop as a neat list as it grows. Only your own edits do this; synced changes from other devices arrive as they are.
+- **Sections, shapes, reshaping, resize handles & inline editing**: hand-drawn rectangles, ellipses, and bound arrows; 8-handle resize with snapping; point reshaping; live-preview inline text editing; loops as nested areas & projects with task movement and a starter canvas.
 - **Archive**, beside Let go: put a task away from its date chip (or a quiet block from the brief) and it stays until you restore or delete it. Let go still purges after 30 days. The Archive panel (toolbar) has both tabs, with Restore and Delete for good; ⌘K finds both.
-- Motion: the brief unfolds out of its pill and folds back into it (a sheet that rises on phones); Add, Tips, the task popover and the Archive grow out of what opened them and shrink back on close; search drops in over a fading scrim. Reduced motion turns it off.
+- Motion: the brief unfolds out of its pill and folds back into it (a sheet that rises on phones); Add, Tips, the task popover and the Archive grow out of what opened them and shrink back on close; search drops in over a blurred scrim. Reduced motion turns it off.
 
 ### Changed
 
+- **Durable items stay crisp**: only text blocks with open tasks fade and tilt; `# headings`, notes, images, links, voice notes, timers, and ink stay sharp. Clicking **Keep** no longer counts postponements on undated tasks.
+- **Click-to-place caret**: clicking a text block places the caret where you clicked instead of jumping to the end of the last line.
 - A loop no longer grows only when the text inside it runs past its edge; that is now part of the canvas making room (above), which also moves the loops below it.
-
 - Bot: text captures arrive as tasks (`[ ]` on the first line; the rest stays as plain lines under it). **Make it a note** under the reply takes the box off, and **Make it a task** puts it back. The reply says which: "☑️ Task in your Inbox." / "📝 Note in Work".
 - New mark: a small flame with a bright heart, on a near-black tile with a faint glow. Every icon is regenerated (web, PWA, macOS, Windows, Linux, menu bar, tray, bot avatar, social and README images), and there's a new Telegram description picture (`brand/out/bot-description.png`). The menu bar and tray use a one-colour version.
 
