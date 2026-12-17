@@ -42,9 +42,12 @@ function writeLike(id: "write" | "task", prefix: string) {
           if (d && Math.hypot(e.screen.x - d.screen.x, e.screen.y - d.screen.y) > DRAG_THRESHOLD)
             return "dragging";
         },
-        pointerUp(_e, ctx) {
+        pointerUp(e, ctx) {
           const id = ctx.data.down?.itemId;
-          if (id) ctx.editor.open(id);
+          if (id) {
+            ui.set({ editClick: e.screen });
+            ctx.editor.open(id);
+          }
           return "idle";
         },
         cancel: () => "idle",

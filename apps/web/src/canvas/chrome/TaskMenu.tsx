@@ -27,6 +27,13 @@ const QUICK = [
   { key: "nextWeek", token: "@mon" },
 ] as const;
 
+const REPEAT = [
+  { key: "daily", token: "@daily" },
+  { key: "weekdays", token: "@weekdays" },
+  { key: "weekly", token: "@weekly" },
+  { key: "monthly", token: "@monthly" },
+] as const;
+
 /** Rewrites a line's `@time` (or adds one, or clears it) and lets the line work out its due. */
 export function setLineDate(
   editor: Editor,
@@ -106,14 +113,18 @@ export function TaskMenu({
     if (!it || !line) return null;
     const p = parseLine(line.text);
     const tok = findAtTime(p.body, line.created, timeZone);
+    const one = wisp.todaysOneThing(timeZone);
+    const isOne =
+      !!one && one.itemId === menu.itemId && (!one.lineId || one.lineId === menu.lineId);
     return {
       label: lineLabel(line.text, tok),
       token: tok?.raw ?? null,
       done: p.done,
+      isOne,
       sections: canvasSections(editor),
       here: sectionOfItem(editor, menu.itemId)?.id ?? null,
     };
-  }, [menu, editor, timeZone]);
+  }, [menu, editor, wisp, timeZone]);
   if (!menu || !info) return null;
 
   const date = (token: string | null) => {
@@ -126,7 +137,7 @@ export function TaskMenu({
   };
   // Keep the popover on screen.
   const left = Math.max(12, Math.min(menu.x, innerWidth - 292));
-  const top = Math.min(menu.y, innerHeight - 380);
+  const top = Math.min(menu.y, innerHeight - 440);
 
   return (
     <div
@@ -159,6 +170,19 @@ export function TaskMenu({
           </button>
         )}
       </div>
+      <div className="tm-cap">{t("canvas.task.repeat")}</div>
+      <div className="tm-dates">
+        {REPEAT.map((q) => (
+          <button
+            key={q.key}
+            type="button"
+            className={info.token === q.token ? "on" : ""}
+            onClick={() => date(q.token)}
+          >
+            ↻ {t(`canvas.task.${q.key}`)}
+          </button>
+        ))}
+      </div>
       {info.sections.length > 0 && (
         <>
           <div className="tm-cap">{t("canvas.task.moveTo")}</div>
@@ -182,6 +206,24 @@ export function TaskMenu({
           </div>
         </>
       )}
+      <div className="tm-one">
+        <button
+          type="button"
+          className={info.isOne ? "on" : ""}
+          onClick={() => {
+            if (info.isOne) {
+              wisp.setOneThing(null);
+              ui.set({ spotlight: false });
+            } else {
+              wisp.setOneThing(menu.itemId, undefined, menu.lineId);
+              editor.store.update(menu.itemId, { meta: { touched: clockNow() } });
+            }
+            close();
+          }}
+        >
+          {info.isOne ? t("canvas.task.releaseOne") : t("canvas.task.makeOne")}
+        </button>
+      </div>
       <div className="tm-foot">
         <button
           type="button"

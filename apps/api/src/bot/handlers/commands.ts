@@ -21,5 +21,6 @@ commands.command("help", (ctx) => ctx.reply(t("canvas.help"), { parse_mode: "HTM
 export const COMMAND_MENU = [
   { command: "start", description: t("commands.start") },
   { command: "now", description: t("commands.now") },
+  { command: "inbox", description: t("commands.inbox") },
   { command: "help", description: t("commands.help") },
 ];

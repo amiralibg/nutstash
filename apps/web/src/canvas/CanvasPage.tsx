@@ -16,16 +16,19 @@ import { isDesktop, setTrayStatus } from "../desktop/bridge.js";
 const DesktopChrome = lazy(() =>
   import("../desktop/Chrome.js").then((m) => ({ default: m.DesktopChrome })),
 );
+import { archiveDoneTasks } from "./actions.js";
 import { idbBlobStore } from "./blobs.js";
 import { useBrief } from "./brief-data.js";
 import { setSkewDays, skewDays } from "./clock.js";
 import { AddMenu } from "./chrome/AddMenu.js";
 import { Brief } from "./chrome/Brief.js";
+import { ListView } from "./chrome/ListView.js";
 import { Notes } from "./chrome/Notes.js";
 import { absorb, pop } from "./chrome/effects.js";
 import { OneThingPill } from "./chrome/OneThing.js";
 import { Archive } from "./chrome/Archive.js";
 import { Search } from "./chrome/Search.js";
+import { TopBar } from "./chrome/SectionsBar.js";
 import { TaskMenu } from "./chrome/TaskMenu.js";
 import { Tips } from "./chrome/Tips.js";
 import { loopToTidy, tidyAll, tidyLoop } from "./tidy.js";
@@ -42,7 +45,7 @@ import { newLineId, textType } from "./types/text.js";
 import { addLink, linkType } from "./types/link.js";
 import { timerType } from "./types/timer.js";
 import { voiceType } from "./types/voice.js";
-import { ui } from "./ui.js";
+import { ui, useUi } from "./ui.js";
 import { togglePin, toggleStack, wispAwareness } from "./awareness.js";
 import { linesFromText } from "@wisp/shared";
 
@@ -108,6 +111,7 @@ function WispCanvas({
     return { key, last, start: clockNow() };
   });
   const [skew, setSkew] = useState(0);
+  const view = useUi("view");
   const dev = import.meta.env.DEV || new URLSearchParams(location.search).has("dev");
 
   const editor = useCanvasEditor({
@@ -349,6 +353,7 @@ function WispCanvas({
       if (tool) return pick(tool.id);
       if (e.key === "a") ui.set({ addOpen: !ui.get().addOpen });
       else if (e.key === "b") ui.set({ briefOpen: !ui.get().briefOpen });
+      else if (e.key === "g") ui.set({ view: ui.get().view === "canvas" ? "list" : "canvas" });
       else if (e.key === "f") editor.commands.fitContent({ insets: { bottom: 70 } });
       else if (e.key === "p" && editor.selection.ids.length) {
         const on = togglePin(editor, editor.selection.ids);
@@ -459,6 +464,35 @@ function WispCanvas({
     }
   };
 
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch {
+      /* private mode */
+    }
+    setTheme(next);
+  };
+
+  const runArchiveDone = () => {
+    const n = archiveDoneTasks(editor, wisp);
+    pop(
+      innerWidth / 2 - 60,
+      innerHeight / 2,
+      n ? t("canvas.add.archiveDoneCount", { count: n }) : t("canvas.add.archiveDoneNone"),
+    );
+  };
+
+  const runTidyAll = () => {
+    const n = tidyAll(editor);
+    pop(innerWidth / 2 - 60, innerHeight / 2, t("canvas.add.tidyAllDone", { count: n }));
+  };
+
+  const jumpFromList = (id: string) => {
+    ui.set({ view: "canvas" });
+    requestAnimationFrame(() => go(id));
+  };
+
   return (
     <WispContext.Provider value={ctx}>
       <main className="wisp" aria-busy={!synced}>
@@ -473,128 +507,150 @@ function WispCanvas({
           label={t("canvas.label")}
           annotations={<Notes editor={editor} wisp={wisp} timeZone={timeZone} />}
         >
-          <Brief
-            brief={brief}
+          <TopBar
             editor={editor}
-            wisp={wisp}
-            timeZone={timeZone}
-            onGo={go}
-            dev={
-              dev
-                ? {
-                    skewDays: skew,
-                    skip: () => {
-                      setSkewDays(skewDays() + 1);
-                      setSkew(skewDays());
-                      tickClock();
-                      refresh();
-                    },
-                    real: () => {
-                      setSkewDays(0);
-                      setSkew(0);
-                      tickClock();
-                      refresh();
-                    },
-                    reset: () => {
-                      if (!confirm(t("canvas.dev.resetConfirm"))) return;
-                      doc.transact(() => {
-                        for (const k of [...editor.store.items.keys()])
-                          editor.store.items.delete(k);
-                        wisp.memory.delete(0, wisp.memory.length);
-                        for (const k of [...wisp.archive.keys()]) wisp.archive.delete(k);
-                        for (const k of [...wisp.state.keys()]) wisp.state.delete(k);
-                      });
-                      editor.history.clear();
-                    },
-                  }
-                : null
-            }
-          />
-          <OneThingPill editor={editor} wisp={wisp} timeZone={timeZone} onGo={go} />
-          <Hint />
-          <AddMenu
-            center={center}
-            actions={{
-              text: (p) => startBlock(editor, p),
-              task: (p) => startBlock(editor, p, "[ ] "),
-              image: () => pickImages(),
-              link: (p) => void addLink(editor, p),
-              tool: (id) => pick(id),
-              tidyAll: () => {
-                const n = tidyAll(editor);
-                pop(
-                  innerWidth / 2 - 60,
-                  innerHeight / 2,
-                  t("canvas.add.tidyAllDone", { count: n }),
-                );
-              },
-              tidy: (p) => {
-                const loop = loopToTidy(editor, { x: p.x + 80, y: p.y + 40 });
-                const done = loop ? tidyLoop(editor, loop.id) : false;
-                pop(
-                  innerWidth / 2 - 60,
-                  innerHeight / 2,
-                  t(done ? "canvas.add.tidyDone" : "canvas.add.tidyNone"),
-                );
-                return done;
-              },
-              pin: () => {
-                const on = togglePin(editor, editor.selection.ids);
-                pop(
-                  innerWidth / 2 - 60,
-                  innerHeight / 2,
-                  t(
-                    on === null
-                      ? "canvas.add.pinNone"
-                      : on
-                        ? "canvas.add.pinned"
-                        : "canvas.add.unpinned",
-                  ),
-                );
-              },
-              stack: (p) => {
-                const loop = loopToTidy(editor, { x: p.x + 80, y: p.y + 40 });
-                const on = loop ? toggleStack(editor, loop.id) : null;
-                pop(
-                  innerWidth / 2 - 60,
-                  innerHeight / 2,
-                  t(
-                    on === null
-                      ? "canvas.add.stackNone"
-                      : on
-                        ? "canvas.add.stacked"
-                        : "canvas.add.unstacked",
-                  ),
-                );
-              },
-              timer: (p) =>
-                editor.createItems([
-                  { type: "timer", x: p.x, y: p.y, data: {}, meta: { touched: clockNow() } },
-                ]),
+            onJumpSection={(id) => {
+              editor.commands.zoomToItem(id);
+              ui.set({ flashId: id });
+              setTimeout(() => ui.get().flashId === id && ui.set({ flashId: null }), 1200);
             }}
           />
+          {view === "canvas" && (
+            <>
+              <Brief
+                brief={brief}
+                editor={editor}
+                wisp={wisp}
+                timeZone={timeZone}
+                onGo={go}
+                dev={
+                  dev
+                    ? {
+                        skewDays: skew,
+                        skip: () => {
+                          setSkewDays(skewDays() + 1);
+                          setSkew(skewDays());
+                          tickClock();
+                          refresh();
+                        },
+                        real: () => {
+                          setSkewDays(0);
+                          setSkew(0);
+                          tickClock();
+                          refresh();
+                        },
+                        reset: () => {
+                          if (!confirm(t("canvas.dev.resetConfirm"))) return;
+                          doc.transact(() => {
+                            for (const k of [...editor.store.items.keys()])
+                              editor.store.items.delete(k);
+                            wisp.memory.delete(0, wisp.memory.length);
+                            for (const k of [...wisp.archive.keys()]) wisp.archive.delete(k);
+                            for (const k of [...wisp.state.keys()]) wisp.state.delete(k);
+                          });
+                          editor.history.clear();
+                        },
+                      }
+                    : null
+                }
+              />
+              <OneThingPill editor={editor} wisp={wisp} timeZone={timeZone} onGo={go} />
+              <Hint />
+              <AddMenu
+                center={center}
+                actions={{
+                  text: (p) => startBlock(editor, p),
+                  task: (p) => startBlock(editor, p, "[ ] "),
+                  habit: (p) => startBlock(editor, p, "[ ] @daily "),
+                  image: () => pickImages(),
+                  link: (p) => void addLink(editor, p),
+                  tool: (id) => pick(id),
+                  tidyAll: runTidyAll,
+                  archiveDone: runArchiveDone,
+                  tidy: (p) => {
+                    const loop = loopToTidy(editor, { x: p.x + 80, y: p.y + 40 });
+                    const done = loop ? tidyLoop(editor, loop.id) : false;
+                    pop(
+                      innerWidth / 2 - 60,
+                      innerHeight / 2,
+                      t(done ? "canvas.add.tidyDone" : "canvas.add.tidyNone"),
+                    );
+                    return done;
+                  },
+                  pin: () => {
+                    const on = togglePin(editor, editor.selection.ids);
+                    pop(
+                      innerWidth / 2 - 60,
+                      innerHeight / 2,
+                      t(
+                        on === null
+                          ? "canvas.add.pinNone"
+                          : on
+                            ? "canvas.add.pinned"
+                            : "canvas.add.unpinned",
+                      ),
+                    );
+                  },
+                  stack: (p) => {
+                    const loop = loopToTidy(editor, { x: p.x + 80, y: p.y + 40 });
+                    const on = loop ? toggleStack(editor, loop.id) : null;
+                    pop(
+                      innerWidth / 2 - 60,
+                      innerHeight / 2,
+                      t(
+                        on === null
+                          ? "canvas.add.stackNone"
+                          : on
+                            ? "canvas.add.stacked"
+                            : "canvas.add.unstacked",
+                      ),
+                    );
+                  },
+                  timer: (p) =>
+                    editor.createItems([
+                      { type: "timer", x: p.x, y: p.y, data: {}, meta: { touched: clockNow() } },
+                    ]),
+                }}
+              />
+              <Toolbar
+                setTool={pick}
+                onFit={() => editor.commands.fitContent({ insets: { bottom: 70 } })}
+              />
+            </>
+          )}
+          {view === "list" && (
+            <ListView
+              editor={editor}
+              wisp={wisp}
+              brief={brief}
+              timeZone={timeZone}
+              onJumpToCanvas={jumpFromList}
+            />
+          )}
           <Tips
             onDone={() => wisp.setPref("tipsSeen", true)}
             onImport={wisp.pref("importedAt", 0) ? null : () => void doImport()}
             importing={importing}
             theme={theme}
-            onTheme={() => {
-              const next = theme === "dark" ? "light" : "dark";
-              try {
-                localStorage.setItem(THEME_KEY, next);
-              } catch {
-                /* private mode */
-              }
-              setTheme(next);
+            onTheme={toggleTheme}
+          />
+          <Search
+            editor={editor}
+            wisp={wisp}
+            theme={theme}
+            onGo={go}
+            actions={{
+              toggleView: () => ui.set({ view: ui.get().view === "canvas" ? "list" : "canvas" }),
+              archiveDone: runArchiveDone,
+              tidyAll: runTidyAll,
+              toggleTheme,
+              openSettings: () => {
+                location.href = "/settings";
+              },
             }}
           />
-          <Search editor={editor} wisp={wisp} onGo={go} />
-          <Archive editor={editor} wisp={wisp} onGo={go} />
+          <Archive editor={editor} wisp={wisp} onGo={jumpFromList} />
           <TaskMenu editor={editor} wisp={wisp} timeZone={timeZone} />
-          <Toolbar
-            setTool={pick}
-            onFit={() => editor.commands.fitContent({ insets: { bottom: 70 } })}
-          />
         </Canvas>
       </main>
     </WispContext.Provider>

@@ -2,7 +2,14 @@ import type { Editor } from "@wisp/canvas-core";
 import { ago, type Brief as BriefData, type BriefRow } from "@wisp/shared";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { archiveBlock, keepBlock, letGo, snoozeLine, toggleLine } from "../actions.js";
+import {
+  archiveBlock,
+  archiveDoneTasks,
+  keepBlock,
+  letGo,
+  snoozeLine,
+  toggleLine,
+} from "../actions.js";
 import { firstOpenTask, useAiBrief } from "../ai.js";
 import { now } from "../clock.js";
 import type { MemoryEntry, WispDoc } from "../doc.js";
@@ -106,6 +113,7 @@ export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) 
   if (!mounted) {
     const parts = [
       brief.now.length && t("canvas.brief.pillNow", { count: brief.now.length }),
+      brief.inbox.length && t("canvas.brief.pillInbox", { count: brief.inbox.length }),
       brief.quiet.length && t("canvas.brief.pillQuiet", { count: brief.quiet.length }),
     ].filter(Boolean);
     return (
@@ -167,6 +175,20 @@ export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) 
             <span className="rt">{brief.oneThing.label}</span>
             <span className="rs">{t("canvas.brief.holdAgain")}</span>
           </button>
+          <div className="ra">
+            <button type="button" onClick={() => ui.set({ spotlight: !ui.get().spotlight })}>
+              {t("canvas.one.focus")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                wisp.setOneThing(null);
+                ui.set({ spotlight: false });
+              }}
+            >
+              ×
+            </button>
+          </div>
         </div>
       ) : (
         <div className="empty">{t("canvas.brief.noOne")}</div>
@@ -203,6 +225,17 @@ export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) 
                   {t("canvas.brief.plus1h")}
                 </button>
               )}
+              {r.lineId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    wisp.setOneThing(r.itemId, undefined, r.lineId);
+                    ui.set({ spotlight: true });
+                  }}
+                >
+                  {t("canvas.brief.focus")}
+                </button>
+              )}
               {r.isTask && startFor(r.itemId, r.lineId)}
             </>,
             "now",
@@ -212,6 +245,71 @@ export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) 
       <Section
         title={t("canvas.brief.later")}
         rows={brief.later}
+        render={(r) =>
+          row(
+            r,
+            timeStr(r.due ?? 0, timeZone),
+            r.isTask && r.lineId ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  if (toggleLine(editor, r.itemId, r.lineId!, timeZone)) pop(e.clientX, e.clientY);
+                }}
+              >
+                {t("canvas.brief.done")}
+              </button>
+            ) : null,
+          )
+        }
+      />
+      <Section
+        title={t("canvas.brief.inbox")}
+        rows={brief.inbox.filter(
+          (r) =>
+            !brief.later.some((x) => x.itemId === r.itemId && x.lineId === r.lineId) &&
+            !brief.upcoming.some((x) => x.itemId === r.itemId && x.lineId === r.lineId),
+        )}
+        render={(r) =>
+          row(
+            r,
+            r.due ? timeStr(r.due, timeZone) : "",
+            <>
+              {r.isTask && r.lineId && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    if (toggleLine(editor, r.itemId, r.lineId!, timeZone))
+                      pop(e.clientX, e.clientY);
+                  }}
+                >
+                  {t("canvas.brief.done")}
+                </button>
+              )}
+              {r.lineId && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    ui.set({
+                      taskMenu: {
+                        itemId: r.itemId,
+                        lineId: r.lineId!,
+                        x: rect.left,
+                        y: rect.bottom + 6,
+                      },
+                    });
+                  }}
+                >
+                  {t("canvas.brief.move")}
+                </button>
+              )}
+            </>,
+          )
+        }
+      />
+      <Section
+        title={t("canvas.brief.upcoming")}
+        rows={brief.upcoming}
         render={(r) => row(r, timeStr(r.due ?? 0, timeZone), null)}
       />
       <Section
@@ -247,6 +345,26 @@ export function Brief({ brief, editor, wisp, timeZone, onGo, dev }: BriefProps) 
         </section>
       )}
       {brief.calm && <div className="calm">{t("canvas.brief.calm")}</div>}
+      {(brief.doneToday > 0 || brief.doneCount > 0) && (
+        <div className="brief-done">
+          {brief.doneToday > 0 && (
+            <span className="bd-cnt">
+              ✓ {t("canvas.brief.doneToday", { count: brief.doneToday })}
+            </span>
+          )}
+          {brief.doneCount > 0 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                const n = archiveDoneTasks(editor, wisp);
+                if (n) pop(e.clientX, e.clientY, t("canvas.add.archiveDoneCount", { count: n }));
+              }}
+            >
+              {t("canvas.brief.archiveDone", { count: brief.doneCount })}
+            </button>
+          )}
+        </div>
+      )}
 
       <h3 className="memh">
         <button type="button" onClick={() => setMemOpen((o) => !o)} aria-expanded={memOpen}>

@@ -1,6 +1,6 @@
 import { now as clockNow } from "./clock.js";
 import type { Editor, ItemSnapshot } from "@wisp/canvas-core";
-import { DAY, sameDay } from "@wisp/shared";
+import { DAY, lineLabel, sameDay, type LineRecord } from "@wisp/shared";
 import type * as Y from "yjs";
 
 /** A fact the canvas remembers about its owner. */
@@ -20,10 +20,22 @@ export interface ArchivedItem {
   kept?: boolean;
 }
 
-/** Today's focus. Clears at 4am local. */
+/** Today's focus: either a whole item (long-press) or one task line inside it. Clears at 4am. */
 export interface OneThing {
   itemId: string;
+  lineId?: string | null;
   setAt: number;
+}
+
+/** Label for today's one thing: the specific task line when set, else the item's label. */
+export function oneThingLabel(editor: Editor, one: OneThing): string {
+  const it = editor.store.get(one.itemId);
+  if (one.lineId && it?.type === "text") {
+    const lines = (it.data as { lines?: LineRecord[] }).lines ?? [];
+    const line = lines.find((l) => l.id === one.lineId);
+    if (line) return lineLabel(line.text).slice(0, 60);
+  }
+  return editor.label(one.itemId);
 }
 
 /** Let-go items older than this are purged on load. */
@@ -124,8 +136,13 @@ export class WispDoc {
     return o && sameDay(timeZone, o.setAt, now) ? o : null;
   }
 
-  setOneThing(itemId: string | null, now = clockNow()): void {
-    if (itemId) this.state.set("oneThing", { itemId, setAt: now } satisfies OneThing);
+  setOneThing(itemId: string | null, now = clockNow(), lineId: string | null = null): void {
+    if (itemId)
+      this.state.set("oneThing", {
+        itemId,
+        ...(lineId ? { lineId } : {}),
+        setAt: now,
+      } satisfies OneThing);
     else this.state.delete("oneThing");
   }
 

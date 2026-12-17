@@ -3,6 +3,8 @@ import { useSyncExternalStore } from "react";
 /** Screen state of the canvas page. Not in the document, not synced. */
 export interface UiState {
   editingId: string | null;
+  /** Screen position of the click that opened a text block, so the caret lands there. */
+  editClick: { x: number; y: number } | null;
   /** The one thing is spotlit: everything else dims. */
   spotlight: boolean;
   addOpen: boolean;
@@ -10,6 +12,8 @@ export interface UiState {
   searchOpen: boolean;
   briefOpen: boolean;
   archiveOpen: boolean;
+  /** Active lens over the same document: the freeform canvas or the fast list hub. */
+  view: "canvas" | "list";
   hint: string | null;
   /** An item to flash briefly after flying to it. */
   flashId: string | null;
@@ -19,12 +23,14 @@ export interface UiState {
 
 let state: UiState = {
   editingId: null,
+  editClick: null,
   spotlight: false,
   addOpen: false,
   tipsOpen: false,
   searchOpen: false,
   briefOpen: true,
   archiveOpen: false,
+  view: "canvas",
   hint: null,
   flashId: null,
   taskMenu: null,

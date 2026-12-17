@@ -1,5 +1,4 @@
-import { localClock } from "./day.js";
-import { DAY, HOUR, MINUTE } from "./day.js";
+import { DAY, HOUR, localClock, MINUTE, sameDay } from "./day.js";
 import { fadeAmount } from "./fade.js";
 import { findAtTime, stripAtTime } from "./at-time.js";
 import { parseLine, type LineRecord } from "./lines.js";
@@ -27,7 +26,7 @@ export interface BriefInput {
   timers: readonly BriefTimer[];
   memory: readonly string[];
   /** Today's one thing, if any. */
-  oneThing: { itemId: string; label: string } | null;
+  oneThing: { itemId: string; lineId?: string | null; label: string } | null;
   /** When the owner was last here before this visit. */
   lastVisit: number | null;
   /** When this visit started. */
@@ -57,16 +56,26 @@ export interface Brief {
   sub: string;
   /** Short lines from memory rules and the clock. */
   says: string[];
-  oneThing: { itemId: string; label: string } | null;
+  oneThing: { itemId: string; lineId?: string | null; label: string } | null;
   now: BriefRow[];
   later: BriefRow[];
+  /** Open lines due between 12 hours and 7 days from now. */
+  upcoming: BriefRow[];
+  /** Open tasks and notes waiting in the Inbox loop (not already in Now). */
+  inbox: BriefRow[];
   quiet: BriefRow[];
+  /** Tasks finished today (4am to 4am, including rolled recurring tasks). */
+  doneToday: number;
+  /** Checked `[x]` tasks still sitting on the canvas. */
+  doneCount: number;
   calm: boolean;
 }
 
 /** Due this long ago still counts as "now"; older dues go quiet instead of nagging. */
 export const NOW_WINDOW = 3 * DAY;
 export const LATER_WINDOW = 12 * HOUR;
+/** Upcoming covers the next 7 days beyond Later today. */
+export const UPCOMING_WINDOW = 7 * DAY;
 /** A block with open tasks shows in Going quiet once it has faded this much. */
 export const QUIET_FADE = 0.2;
 
@@ -95,13 +104,14 @@ const label = (line: LineRecord): string => {
 
 const memHas = (memory: readonly string[], re: RegExp) => memory.some((m) => re.test(m));
 
-/** Whether an open line is due (or due soon) and not snoozed. */
-function dueState(line: LineRecord, now: number): "now" | "later" | null {
+/** Whether an open line is due now, later today, or in the coming week. */
+function dueState(line: LineRecord, now: number): "now" | "later" | "upcoming" | null {
   const p = parseLine(line.text);
   if (!line.due || (p.kind === "task" && p.done)) return null;
   if (line.snoozeUntil && line.snoozeUntil > now) return null;
   if (line.due <= now) return now - line.due < NOW_WINDOW ? "now" : null;
-  return line.due - now < LATER_WINDOW ? "later" : null;
+  if (line.due - now < LATER_WINDOW) return "later";
+  return line.due - now <= UPCOMING_WINDOW ? "upcoming" : null;
 }
 
 /** The rule-based brief: only what needs showing. Works fully without AI. */
@@ -110,24 +120,65 @@ export function buildBrief(input: BriefInput): Brief {
   const hour = localClock(input.timeZone, now).h;
   const nowRows: BriefRow[] = [];
   const later: BriefRow[] = [];
+  const upcoming: BriefRow[] = [];
+  const inbox: BriefRow[] = [];
   const quiet: BriefRow[] = [];
+  let doneToday = 0;
+  let doneCount = 0;
   for (const b of blocks) {
     let hasOpen = false;
+    const inInbox = b.loop?.trim().toLowerCase() === "inbox";
+    let inboxAdded = false;
     for (const l of b.lines) {
       const p = parseLine(l.text);
+      if (p.kind === "task" && p.done) doneCount++;
+      if (l.doneAt && sameDay(input.timeZone, l.doneAt, now)) doneToday++;
       if (p.kind === "task" && !p.done) hasOpen = true;
       const s = dueState(l, now);
-      if (!s) continue;
-      const row: BriefRow = {
-        itemId: b.id,
-        lineId: l.id,
-        label: label(l),
-        loop: b.loop,
-        due: l.due ?? 0,
-        isTask: p.kind === "task",
-        moved: l.postpones ?? 0,
-      };
-      (s === "now" ? nowRows : later).push(row);
+      if (s) {
+        const row: BriefRow = {
+          itemId: b.id,
+          lineId: l.id,
+          label: label(l),
+          loop: b.loop,
+          due: l.due ?? 0,
+          isTask: p.kind === "task",
+          moved: l.postpones ?? 0,
+        };
+        if (s === "now") nowRows.push(row);
+        else if (s === "later") later.push(row);
+        else upcoming.push(row);
+      }
+      if (inInbox && p.kind === "task" && !p.done && s !== "now") {
+        const text = label(l);
+        if (text) {
+          inbox.push({
+            itemId: b.id,
+            lineId: l.id,
+            label: text,
+            loop: b.loop,
+            ...(l.due ? { due: l.due } : {}),
+            isTask: true,
+          });
+          inboxAdded = true;
+        }
+      }
+    }
+    if (inInbox && !inboxAdded && !hasOpen) {
+      const note = b.lines.find((l) => {
+        const p = parseLine(l.text);
+        return p.kind === "text" && p.body.trim().length > 0;
+      });
+      if (note && dueState(note, now) !== "now") {
+        inbox.push({
+          itemId: b.id,
+          lineId: note.id,
+          label: label(note),
+          loop: b.loop,
+          ...(note.due ? { due: note.due } : {}),
+          isTask: false,
+        });
+      }
     }
     if (hasOpen && fadeAmount(b.touched, now) > QUIET_FADE && b.id !== input.oneThing?.itemId) {
       const first = b.lines.find((l) => {
@@ -145,6 +196,7 @@ export function buildBrief(input: BriefInput): Brief {
   }
   nowRows.sort((a, c) => (a.due ?? 0) - (c.due ?? 0));
   later.sort((a, c) => (a.due ?? 0) - (c.due ?? 0));
+  upcoming.sort((a, c) => (a.due ?? 0) - (c.due ?? 0));
   quiet.sort((a, c) => (c.quietFor ?? 0) - (a.quietFor ?? 0));
 
   const says: string[] = [];
@@ -179,7 +231,11 @@ export function buildBrief(input: BriefInput): Brief {
     oneThing: input.oneThing,
     now: nowRows,
     later,
+    upcoming,
+    inbox,
     quiet,
+    doneToday,
+    doneCount,
     calm: !nowRows.length && !quiet.length,
   };
 }

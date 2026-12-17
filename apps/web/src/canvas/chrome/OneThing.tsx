@@ -2,7 +2,7 @@ import type { Editor } from "@wisp/canvas-core";
 import { useItem } from "@wisp/canvas-react";
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import type { WispDoc } from "../doc.js";
+import { oneThingLabel, type WispDoc } from "../doc.js";
 import { useMinute } from "../context.js";
 import { ui, useUi } from "../ui.js";
 
@@ -35,12 +35,12 @@ export function OneThingPill({
   const item = useItem(one?.itemId ?? "", editor);
   if (!one || !item) return null;
   const today = wisp.todaysOneThing(timeZone, now);
-  const label = editor.label(item.id);
+  const label = oneThingLabel(editor, one);
   if (!today) {
     return (
       <div className="wisp-glass onething yesterday" role="status">
         <span>{t("canvas.one.yesterday", { label })}</span>
-        <button type="button" onClick={() => wisp.setOneThing(item.id)}>
+        <button type="button" onClick={() => wisp.setOneThing(item.id, undefined, one.lineId)}>
           {t("canvas.one.again")}
         </button>
         <button type="button" className="quiet" onClick={() => wisp.setOneThing(null)}>

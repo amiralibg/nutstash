@@ -1,4 +1,4 @@
-import { findAtTime, stripAtTime, type AtTime } from "./at-time.js";
+import { findAtTime, nextRecurrence, stripAtTime, type AtTime } from "./at-time.js";
 
 /** How a line reads. */
 export type LineKind = "heading" | "task" | "step" | "text";
@@ -275,4 +275,28 @@ export function extractRemember(text: string): { text: string; facts: string[] }
     else keep.push(line);
   }
   return { text: keep.join("\n"), facts };
+}
+
+/**
+ * If a task line carries a repeating `@daily`/`@weekdays`/`@weekly`/`@monthly` token,
+ * completing it logs `doneAt: now` and rolls `due` forward to the next occurrence while
+ * keeping the task unchecked. Returns null for ordinary one-off tasks.
+ */
+export function completeRecurringLine(
+  line: LineRecord,
+  now: number,
+  timeZone: string,
+): LineRecord | null {
+  const p = parseLine(line.text);
+  if (p.kind !== "task" || p.done) return null;
+  const tok = findAtTime(p.body, line.created, timeZone);
+  if (!tok?.repeat) return null;
+  return {
+    ...line,
+    touched: now,
+    doneAt: now,
+    due: nextRecurrence(tok.repeat, line.due ?? tok.due, now, timeZone),
+    snoozeUntil: null,
+    postpones: 0,
+  };
 }

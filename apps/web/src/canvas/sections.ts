@@ -1,5 +1,7 @@
 import type { Editor } from "@wisp/canvas-core";
 import {
+  linesFromText,
+  planAddLines,
   planMoveLines,
   sectionsOf,
   sectionOf,
@@ -11,7 +13,7 @@ import {
 import { now as clockNow } from "./clock.js";
 import { isLoop, loopOutline } from "./loops.js";
 import { boxOf, setLoopOutline } from "./tidy.js";
-import type { TextData } from "./types/text.js";
+import { newLineId, type TextData } from "./types/text.js";
 
 /**
  * The canvas's side of sections (see `@wisp/shared` sections): the store as the planners
@@ -81,5 +83,44 @@ export function moveTask(editor: Editor, itemId: string, lineId: string, section
     editor.store.transact(() =>
       applyOps(editor, planMoveLines(canvasItems(editor), itemId, ids, sectionId)),
     ),
+  );
+}
+
+/**
+ * Adds a new task line into a named section's list (top of the list), or onto the canvas
+ * center if no section is given. Respects `@time` tokens.
+ */
+export function addTaskToSection(
+  editor: Editor,
+  sectionId: string | null,
+  rawText: string,
+  timeZone: string,
+): void {
+  const t = clockNow();
+  const trimmed = rawText.trim();
+  if (!trimmed) return;
+  const lineText = /^\s*\[[ xX]?\]/.test(trimmed) ? trimmed : `[ ] ${trimmed}`;
+  const lines = linesFromText(lineText, { now: t, timeZone, newId: newLineId });
+  if (!lines.length) return;
+  editor.history.group(() =>
+    editor.store.transact(() => {
+      if (sectionId) {
+        const ops = planAddLines(canvasItems(editor), sectionId, lines, { top: true });
+        if (ops.length) {
+          applyOps(editor, ops);
+          return;
+        }
+      }
+      const c = editor.viewportCenter();
+      editor.createItems([
+        {
+          type: "text",
+          x: c.x - 100,
+          y: c.y - 40,
+          data: { lines },
+          meta: { touched: t, created: t },
+        },
+      ]);
+    }),
   );
 }

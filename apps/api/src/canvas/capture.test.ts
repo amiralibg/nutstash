@@ -295,4 +295,20 @@ describe("actions on captures", () => {
     expect(tickLine(d, r.itemId, id, opts)).toBe("already");
     expect(tickLine(d, "nope", id, opts)).toBe("gone");
   });
+
+  it("ticking a repeating task logs doneAt and advances its due time", () => {
+    const d = new Y.Doc();
+    const r = captureInto(
+      d,
+      { kind: "text", text: "take meds @daily 8am", source: "s" },
+      { ...opts, asTask: true },
+    );
+    const before = lines(d, r.itemId)[0]!;
+    expect(before.due).toBeGreaterThan(0);
+    expect(tickLine(d, r.itemId, before.id, { ...opts, now: before.due! })).toBe("done");
+    const after = lines(d, r.itemId)[0]!;
+    expect(parseLine(after.text).done).toBe(false);
+    expect(after.doneAt).toBe(before.due);
+    expect(after.due).toBeGreaterThan(before.due!);
+  });
 });

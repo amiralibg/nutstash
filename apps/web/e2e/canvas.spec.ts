@@ -765,3 +765,67 @@ test("archive a task from its popover, find it in the Archive, restore it", asyn
   await page.keyboard.press("Escape");
   await expect(archive).toHaveCount(0);
 });
+
+test("daily hub: list view, repeating tasks, task-level one thing, archive done, durable headings", async ({
+  page,
+}) => {
+  await page.route("https://telegram.org/**", (route) => route.fulfill({ body: "" }));
+  await page.route("**/api/me", (route) => route.fulfill({ json: me }));
+  await page.goto("/?dev");
+  await expect(page.getByRole("application", { name: "Your canvas" })).toBeVisible();
+  await page.getByRole("button", { name: "Got it" }).click();
+
+  // Create an Inbox section and a heading + reference note.
+  await page.keyboard.press("r");
+  await page.mouse.move(620, 140);
+  await page.mouse.down();
+  await page.mouse.move(1020, 420, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.press("w");
+  await write(page, 660, 180, "# Inbox");
+  await write(page, 660, 260, "[ ] take vitamins @daily\nsend contract");
+
+  // Top-right section bar shows Inbox with 2 open tasks.
+  const secBar = page.getByRole("navigation", { name: "Sections" });
+  await expect(secBar.getByRole("button", { name: /Inbox/ })).toContainText("2");
+
+  // Switch to List view and add a new task directly into Inbox.
+  await page.getByRole("button", { name: "List" }).click();
+  const list = page.getByRole("region", { name: "Hub" });
+  await expect(list).toBeVisible();
+  await list.getByPlaceholder(/Add a task/).fill("buy coffee");
+  await list.getByRole("button", { name: "Add" }).click();
+  await expect(list).toContainText("buy coffee");
+
+  // Tick the repeating task: it rolls forward (stays open) and counts in "1 done today".
+  const vitamins = list.locator(".lv-row", { hasText: "take vitamins" });
+  await vitamins.getByRole("button", { name: "Done" }).click();
+  await expect(list).toContainText("1 done today");
+  await expect(vitamins).not.toHaveClass(/done/);
+
+  // Set a single task as today's one thing from the task popover.
+  await list.locator(".lv-row", { hasText: "send contract" }).locator(".lv-main").click();
+  await page
+    .getByRole("dialog", { name: "Task" })
+    .getByRole("button", { name: "Make one thing" })
+    .click();
+  await expect(list.locator(".lv-one")).toContainText("send contract");
+
+  // Tick "buy coffee", then archive completed tasks cleanly.
+  await list
+    .locator(".lv-row", { hasText: "buy coffee" })
+    .getByRole("button", { name: "Done" })
+    .click();
+  await list.getByRole("button", { name: "Archive done" }).click();
+  await expect(list.locator(".lv-row", { hasText: "buy coffee" })).toHaveCount(0);
+
+  // Switch back to Canvas: the heading "# Inbox" does not fade even 5 days later.
+  await page.getByRole("button", { name: "Canvas" }).click();
+  const brief = page.getByRole("complementary", { name: "Brief" });
+  for (let i = 0; i < 5; i++) await brief.getByRole("button", { name: "Skip ahead a day" }).click();
+  const headingOpacity = await page
+    .locator(".cv-item", { hasText: "Inbox" })
+    .first()
+    .evaluate((el) => Number(getComputedStyle(el).opacity));
+  expect(headingOpacity).toBe(1);
+});

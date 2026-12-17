@@ -204,30 +204,42 @@ function replyFor(r: CaptureResult): string {
   return parts.join("\n");
 }
 
-/** Text blocks of a canvas doc in brief form. Loops are not named here. */
+/** Text blocks of a canvas doc in brief form, tagged with their innermost section name. */
 function blocksOf(doc: Y.Doc): BriefBlock[] {
+  const its = docItems(doc);
+  const secs = sectionsOf(its);
   const out: BriefBlock[] = [];
   for (const [id, y] of doc.getMap<Y.Map<unknown>>("items").entries()) {
     if (y.get("type") !== "text") continue;
     const lines =
       ((y.get("data") as Y.Map<unknown>).get("lines") as LineRecord[] | undefined) ?? [];
     const own = Number((y.get("meta") as Y.Map<unknown> | undefined)?.get("touched") ?? 0);
-    out.push({ id, lines, touched: blockTouched(lines, own), loop: null });
+    const sec = sectionOf(its, secs, id);
+    out.push({
+      id,
+      lines,
+      touched: blockTouched(lines, own),
+      loop: sec ? sec.path.join(" › ") : null,
+    });
   }
   return out;
 }
 
-/** The pocket brief for /now: the one thing, what's due, later today, how much is going quiet. */
+/** The pocket brief for /now: the one thing, what's due, later today, inbox, and going quiet. */
 async function pocketBrief(ctx: BotContext): Promise<{ text: string; keyboard: InlineKeyboard }> {
   const canvas = ctx.deps.canvas!;
   const docId = await canvas.docIdFor(ctx.user.id);
   const doc = await canvas.doc(docId);
   const now = nowMs(ctx);
   const blocks = blocksOf(doc);
-  const one = doc.getMap("wisp").get("oneThing") as { itemId: string; setAt: number } | undefined;
-  const label = (id: string) => {
+  const one = doc.getMap("wisp").get("oneThing") as
+    { itemId: string; lineId?: string | null; setAt: number } | undefined;
+  const label = (id: string, lineId?: string | null) => {
     const b = blocks.find((x) => x.id === id);
-    return b?.lines.find((l) => l.text.trim())?.text.replace(/^\s*(\[[ xX]?\]|#)\s*/, "") ?? "";
+    const chosen =
+      (lineId ? b?.lines.find((l) => l.id === lineId) : undefined) ??
+      b?.lines.find((l) => l.text.trim());
+    return chosen?.text.replace(/^\s*(\[[ xX]?\]|#)\s*/, "") ?? "";
   };
   const brief = buildBrief({
     now,
@@ -237,7 +249,11 @@ async function pocketBrief(ctx: BotContext): Promise<{ text: string; keyboard: I
     memory: [],
     oneThing:
       one && blocks.some((b) => b.id === one.itemId) && now - one.setAt < 24 * 3600_000
-        ? { itemId: one.itemId, label: label(one.itemId) }
+        ? {
+            itemId: one.itemId,
+            ...(one.lineId ? { lineId: one.lineId } : {}),
+            label: label(one.itemId, one.lineId),
+          }
         : null,
     lastVisit: null,
     sessionStart: now,
@@ -245,13 +261,13 @@ async function pocketBrief(ctx: BotContext): Promise<{ text: string; keyboard: I
   });
   const lines: string[] = [];
   const kb = new InlineKeyboard();
-  if (brief.oneThing) lines.push(t("canvas.now.one", { label: brief.oneThing.label }));
+  if (brief.oneThing) lines.push(t("canvas.now.one", { label: esc(brief.oneThing.label) }));
   if (brief.now.length) {
     lines.push(t("canvas.now.due"));
     for (const r of brief.now.slice(0, 5)) {
-      lines.push(
-        `• ${esc(r.label)}${r.moved ? ` <i>(${t("canvas.now.moved", { n: r.moved })})</i>` : ""}`,
-      );
+      const where = r.loop ? ` <i>· ${esc(r.loop)}</i>` : "";
+      const moved = r.moved ? ` <i>(${t("canvas.now.moved", { n: r.moved })})</i>` : "";
+      lines.push(`• ${esc(r.label)}${where}${moved}`);
       const id = receipt(
         { userId: ctx.user.id, docId, line: { itemId: r.itemId, lineId: r.lineId! } },
         now,
@@ -268,14 +284,52 @@ async function pocketBrief(ctx: BotContext): Promise<{ text: string; keyboard: I
         minute: "2-digit",
         timeZone: ctx.user.timezone,
       });
-      lines.push(`• ${time} ${esc(r.label)}`);
+      const where = r.loop ? ` <i>· ${esc(r.loop)}</i>` : "";
+      lines.push(`• ${time} ${esc(r.label)}${where}`);
     }
   }
+  if (brief.inbox.length) lines.push(t("canvas.now.inbox", { n: brief.inbox.length }));
   if (brief.quiet.length)
     lines.push(
       t("canvas.now.quiet", { n: brief.quiet.length, oldest: ago(brief.quiet[0]?.quietFor ?? 0) }),
     );
   if (!lines.length) lines.push(t("canvas.now.calm"));
+  return { text: lines.join("\n"), keyboard: openCanvas(ctx, kb) };
+}
+
+/** Pocket Inbox list for /inbox with quick Done buttons. */
+async function pocketInbox(ctx: BotContext): Promise<{ text: string; keyboard: InlineKeyboard }> {
+  const canvas = ctx.deps.canvas!;
+  const docId = await canvas.docIdFor(ctx.user.id);
+  const doc = await canvas.doc(docId);
+  const now = nowMs(ctx);
+  const blocks = blocksOf(doc);
+  const brief = buildBrief({
+    now,
+    timeZone: ctx.user.timezone,
+    blocks,
+    timers: [],
+    memory: [],
+    oneThing: null,
+    lastVisit: null,
+    sessionStart: now,
+    changedSince: 0,
+  });
+  const kb = new InlineKeyboard();
+  if (!brief.inbox.length) {
+    return { text: t("canvas.inbox.empty"), keyboard: openCanvas(ctx, kb) };
+  }
+  const lines = [t("canvas.inbox.title", { n: brief.inbox.length })];
+  for (const r of brief.inbox.slice(0, 8)) {
+    lines.push(`• ${esc(r.label)}`);
+    if (r.isTask && r.lineId) {
+      const id = receipt(
+        { userId: ctx.user.id, docId, line: { itemId: r.itemId, lineId: r.lineId } },
+        now,
+      );
+      kb.text(`✅ ${short(r.label)}`, `wd:${id}`).row();
+    }
+  }
   return { text: lines.join("\n"), keyboard: openCanvas(ctx, kb) };
 }
 
@@ -293,6 +347,12 @@ export const canvasBot = new Composer<BotContext>();
 canvasBot.command("now", async (ctx, next) => {
   if (!(await onCanvas(ctx))) return next();
   const { text, keyboard } = await pocketBrief(ctx);
+  await ctx.reply(text, { parse_mode: "HTML", reply_markup: keyboard });
+});
+
+canvasBot.command("inbox", async (ctx, next) => {
+  if (!(await onCanvas(ctx))) return next();
+  const { text, keyboard } = await pocketInbox(ctx);
   await ctx.reply(text, { parse_mode: "HTML", reply_markup: keyboard });
 });
 

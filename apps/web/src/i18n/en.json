@@ -96,7 +96,10 @@
       "search": "Search",
       "fit": "Fit",
       "help": "How this works",
-      "archive": "Archive"
+      "archive": "Archive",
+      "settings": "Settings",
+      "list": "List",
+      "canvas": "Canvas"
     },
     "hints": {
       "move": "Drag anything to move it · double-click to edit · Delete lets it go",
@@ -120,7 +123,8 @@
       "timerDesc": "See time passing",
       "link": "Link",
       "voice": "Voice note",
-      "habit": "Habit streak",
+      "habit": "Repeating task",
+      "habitDesc": "Daily, weekly or monthly (@daily)",
       "calendar": "Today's calendar",
       "soon": "Coming soon",
       "linkDesc": "Paste a URL, get a preview",
@@ -146,7 +150,12 @@
       "stackDesc": "What's inside stays a neat list",
       "stacked": "Stacked: this loop keeps a list",
       "unstacked": "Free layout again",
-      "stackNone": "Select a loop first"
+      "stackNone": "Select a loop first",
+      "archiveDone": "Archive done tasks",
+      "archiveDoneDesc": "Clear checked tasks into Archive",
+      "archiveDoneCount_one": "Archived 1 done task",
+      "archiveDoneCount_other": "Archived {{count}} done tasks",
+      "archiveDoneNone": "No completed tasks to archive"
     },
     "tips": {
       "title": "How this works",
@@ -175,6 +184,11 @@
     "task": {
       "title": "Task",
       "when": "When",
+      "repeat": "Repeat",
+      "daily": "Daily",
+      "weekdays": "Weekdays",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
       "today": "Today",
       "tonight": "Tonight",
       "tomorrow": "Tomorrow",
@@ -184,6 +198,8 @@
       "clear": "Clear",
       "moveTo": "Move to",
       "here": "here",
+      "makeOne": "Make one thing",
+      "releaseOne": "Release one thing",
       "done": "Done",
       "undone": "Not done",
       "letGo": "Let go",
@@ -202,10 +218,19 @@
     "settings": "Settings",
     "search": {
       "title": "Search the canvas",
-      "placeholder": "Find any line…",
+      "placeholder": "Find a line, section, or action…",
       "restore": "Restore",
+      "section": "Section",
+      "action": "Action",
       "none": "Nothing matches.",
-      "foot": "Enter flies there · archived and let-go lines come back with Restore · Esc closes"
+      "foot": "Enter jumps or runs · archived and let-go lines come back with Restore · Esc closes",
+      "actList": "Switch to List view",
+      "actCanvas": "Switch to Canvas view",
+      "actArchiveDone": "Archive completed tasks",
+      "actTidyAll": "Tidy all loops",
+      "actThemeLight": "Switch to Light theme",
+      "actThemeDark": "Switch to Dark theme",
+      "actSettings": "Open Settings"
     },
     "one": {
       "title": "The one thing",
@@ -221,6 +246,8 @@
       "fold": "Fold",
       "now": "Now",
       "later": "Later today",
+      "upcoming": "This week",
+      "inbox": "Inbox",
       "quiet": "Going quiet",
       "due": "Due {{time}}",
       "moved_one": "Moved once",
@@ -237,12 +264,38 @@
       "forget": "forget",
       "teach": "Teach me something…",
       "more": "+{{count}} more",
-      "noOne": "Nothing picked. Press and hold anything on the canvas: just one.",
-      "holdAgain": "Hold it on the canvas again to release",
+      "noOne": "Nothing picked. Pick any task from its menu, or press and hold on the canvas.",
+      "holdAgain": "Focus to dim everything else, or release",
       "pillNow": "{{count}} now",
+      "pillInbox": "{{count}} inbox",
       "pillQuiet": "{{count}} going quiet",
       "allCalm": "all calm",
-      "archive": "Archive"
+      "archive": "Archive",
+      "move": "Move",
+      "focus": "One thing",
+      "doneToday_one": "1 done today",
+      "doneToday_other": "{{count}} done today",
+      "archiveDone": "Clear done ({{count}})"
+    },
+    "sections": {
+      "nav": "Sections",
+      "all": "Fit all"
+    },
+    "list": {
+      "title": "Hub",
+      "today": "Today",
+      "inbox": "Inbox",
+      "upcoming": "Upcoming",
+      "all": "All open",
+      "addPlaceholder": "Add a task… (@tomorrow, @daily work here)",
+      "addButton": "Add",
+      "inSection": "in {{name}}",
+      "showOnCanvas": "Canvas",
+      "noTasks": "Nothing open here. Enjoy the quiet.",
+      "doneSection": "Completed ({{count}})",
+      "archiveDone": "Archive done",
+      "other": "Loose on canvas",
+      "settings": "Settings"
     },
     "ai": {
       "startHere": "Start here",

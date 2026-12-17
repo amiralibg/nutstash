@@ -8,6 +8,7 @@ import { useGrowFrom, usePresence } from "./motion.js";
 export interface AddActions {
   text(at: Point): void;
   task(at: Point): void;
+  habit(at: Point): void;
   image(): void;
   link(at: Point): void;
   timer(at: Point): void;
@@ -21,11 +22,14 @@ export interface AddActions {
   pin(): void;
   /** Turns the selected loop (or the one at `at`) into a list, or back. */
   stack(at: Point): void;
+  /** Archives all checked `[x]` tasks. */
+  archiveDone(): void;
 }
 
 const ENTRIES = [
   { key: "text", icon: icons.text },
   { key: "task", icon: icons.task },
+  { key: "habit", icon: icons.habit },
   { key: "image", icon: icons.image },
   { key: "timer", icon: icons.timer },
   { key: "link", icon: icons.link },
@@ -36,8 +40,8 @@ const ENTRIES = [
   { key: "tidyAll", icon: icons.tidy },
   { key: "pin", icon: icons.pin },
   { key: "stack", icon: icons.stack },
+  { key: "archiveDone", icon: icons.archive },
   { key: "voice", icon: icons.voice, soon: true },
-  { key: "habit", icon: icons.habit, soon: true },
   { key: "calendar", icon: icons.calendar, soon: true },
 ] as const;
 
@@ -78,6 +82,7 @@ export function AddMenu({ actions, center }: { actions: AddActions; center: () =
             const at = center();
             if (e.key === "text") actions.text(at);
             else if (e.key === "task") actions.task(at);
+            else if (e.key === "habit") actions.habit(at);
             else if (e.key === "image") actions.image();
             else if (e.key === "timer") actions.timer(at);
             else if (e.key === "link") actions.link(at);
@@ -85,6 +90,7 @@ export function AddMenu({ actions, center }: { actions: AddActions; center: () =
             else if (e.key === "tidyAll") actions.tidyAll();
             else if (e.key === "pin") actions.pin();
             else if (e.key === "stack") actions.stack(at);
+            else if (e.key === "archiveDone") actions.archiveDone();
             else if (e.key === "rect" || e.key === "ellipse" || e.key === "arrow")
               actions.tool(e.key);
           }}

@@ -2,6 +2,7 @@ import type { Editor } from "@wisp/canvas-core";
 import {
   taskWithChildren,
   blockText,
+  completeRecurringLine,
   HOUR,
   parseLine,
   reconcileLines,
@@ -22,7 +23,7 @@ function save(editor: Editor, itemId: string, next: LineRecord[], meta?: Record<
   editor.store.update<TextData>(itemId, { data: { lines: next }, ...(meta ? { meta } : {}) });
 }
 
-/** Ticks a task line (or unticks it). Returns true when it became done. */
+/** Ticks a task line (or unticks it). Repeating tasks roll to their next due time. Returns true when completed. */
 export function toggleLine(
   editor: Editor,
   itemId: string,
@@ -33,6 +34,16 @@ export function toggleLine(
   const i = ls?.findIndex((l) => l.id === lineId) ?? -1;
   if (!ls || i < 0) return false;
   const line = ls[i]!;
+  const rolled = completeRecurringLine(line, now(), timeZone);
+  if (rolled) {
+    save(
+      editor,
+      itemId,
+      ls.map((l, k) => (k === i ? rolled : l)),
+      { touched: rolled.touched },
+    );
+    return true;
+  }
   const wasDone = parseLine(line.text).done;
   const text = toggleTaskText(line.text);
   const next = reconcileLines(ls, blockText(ls.map((l, k) => (k === i ? { ...l, text } : l))), {
@@ -58,7 +69,7 @@ export function snoozeLine(editor: Editor, itemId: string, lineId: string): void
   );
 }
 
-/** "Keep": the block is fresh again; each open task counts a postponement. */
+/** "Keep": the block is fresh again; only dated open tasks count a postponement. */
 export function keepBlock(editor: Editor, itemId: string): void {
   const ls = lines(editor, itemId);
   const t = now();
@@ -69,7 +80,7 @@ export function keepBlock(editor: Editor, itemId: string): void {
   const next = ls.map((l) => {
     const p = parseLine(l.text);
     return p.kind === "task" && !p.done
-      ? { ...l, touched: t, postpones: (l.postpones ?? 0) + 1 }
+      ? { ...l, touched: t, postpones: l.due ? (l.postpones ?? 0) + 1 : (l.postpones ?? 0) }
       : l;
   });
   save(editor, itemId, next, { touched: t });
@@ -153,4 +164,42 @@ export function letGoTask(
 /** "Archive" one task (and its steps): like Let go, but kept until restored. */
 export function archiveTask(editor: Editor, wisp: WispDoc, itemId: string, lineId: string): void {
   letGoTask(editor, wisp, itemId, lineId, true);
+}
+
+/**
+ * Moves every checked `[x]` task (and its indented steps) off the canvas into Archive so
+ * lists stay clear without losing anything. Returns how many tasks were archived.
+ */
+export function archiveDoneTasks(editor: Editor, wisp: WispDoc): number {
+  let count = 0;
+  editor.history.group(() => {
+    for (const it of editor.store.all()) {
+      if (it.type !== "text") continue;
+      const ls = (it.data as unknown as TextData).lines ?? [];
+      const drop = new Set<string>();
+      for (const l of ls) {
+        if (drop.has(l.id)) continue;
+        const p = parseLine(l.text);
+        if (p.kind === "task" && p.done) {
+          count++;
+          for (const id of taskWithChildren(ls, l.id)) drop.add(id);
+        }
+      }
+      if (!drop.size) continue;
+      const keep = ls.filter((l) => !drop.has(l.id));
+      const gone = ls.filter((l) => drop.has(l.id));
+      if (!keep.some((l) => l.text.trim())) {
+        wisp.keepOnDelete([it.id]);
+        editor.deleteItems([it.id]);
+      } else {
+        wisp.archiveItems(
+          [{ ...it, id: `${it.id}:done:${now()}`, data: { lines: gone } }],
+          undefined,
+          true,
+        );
+        save(editor, it.id, keep);
+      }
+    }
+  });
+  return count;
 }

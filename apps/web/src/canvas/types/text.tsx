@@ -3,6 +3,7 @@ import { defineItemType, type ItemSnapshot, type Validator } from "@wisp/canvas-
 import type { ItemComponent } from "@wisp/canvas-react";
 import {
   blockText,
+  completeRecurringLine,
   extractRemember,
   fadeAmount,
   findAtTime,
@@ -127,6 +128,11 @@ function Body({
       aria-label={`${tok.raw}: change the date`}
       onClick={open}
     >
+      {tok.repeat && (
+        <span className="rep" aria-hidden>
+          ↻
+        </span>
+      )}
       {tok.raw}
       {unknown && <span className="pick">?</span>}
     </button>
@@ -140,6 +146,37 @@ function Body({
   );
 }
 
+/** Places the caret at a viewport point inside `root`, returning false if unavailable. */
+function placeCaretAtPoint(root: HTMLElement, x: number, y: number): boolean {
+  const doc = root.ownerDocument as Document & {
+    caretPositionFromPoint?: (
+      cx: number,
+      cy: number,
+    ) => { offsetNode: Node; offset: number } | null;
+    caretRangeFromPoint?: (cx: number, cy: number) => Range | null;
+  };
+  let range: Range | null = null;
+  if (typeof doc.caretPositionFromPoint === "function") {
+    const pos = doc.caretPositionFromPoint(x, y);
+    if (pos && root.contains(pos.offsetNode)) {
+      range = doc.createRange();
+      range.setStart(pos.offsetNode, pos.offset);
+      range.collapse(true);
+    }
+  } else if (typeof doc.caretRangeFromPoint === "function") {
+    const r = doc.caretRangeFromPoint(x, y);
+    if (r && root.contains(r.startContainer)) {
+      range = r;
+      range.collapse(true);
+    }
+  }
+  if (!range) return false;
+  const sel = doc.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(range);
+  return true;
+}
+
 function TextEditor({ item }: { item: ItemSnapshot<TextData> }) {
   const { editor, timeZone, onRemember } = useWisp();
   const ref = useRef<HTMLDivElement>(null);
@@ -150,8 +187,12 @@ function TextEditor({ item }: { item: ItemSnapshot<TextData> }) {
     if (!el) return;
     paintAll(el, blockText(item.data.lines));
     el.focus({ preventScroll: true });
-    // The caret goes to the end of the last line.
-    setCaret(el, el.children.length - 1, Infinity);
+    const click = ui.get().editClick;
+    if (click) ui.set({ editClick: null });
+    const rect = editor.view?.root.getBoundingClientRect();
+    const placed =
+      click && rect ? placeCaretAtPoint(el, click.x + rect.left, click.y + rect.top) : false;
+    if (!placed) setCaret(el, el.children.length - 1, Infinity);
     // Only on mount: the editor owns the text while it is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -250,6 +291,15 @@ const TextView: ItemComponent<TextData> = ({ item, lod }) => {
 
   const toggle = (i: number, x: number, y: number) => {
     const line = lines[i]!;
+    const rolled = completeRecurringLine(line, clockNow(), timeZone);
+    if (rolled) {
+      editor.store.update<TextData>(item.id, {
+        data: { lines: lines.map((l, k) => (k === i ? rolled : l)) },
+        meta: { touched: rolled.touched },
+      });
+      onTick(x, y);
+      return;
+    }
     const text = toggleTaskText(line.text);
     const next = reconcileLines(
       lines,

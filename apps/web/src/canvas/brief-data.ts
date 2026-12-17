@@ -3,7 +3,7 @@ import type { Editor, ItemSnapshot } from "@wisp/canvas-core";
 import { blockTouched, buildBrief, inPolygon, type Brief, type BriefBlock } from "@wisp/shared";
 import { useEffect, useState } from "react";
 import { now } from "./clock.js";
-import type { WispDoc } from "./doc.js";
+import { oneThingLabel, type WispDoc } from "./doc.js";
 import { isLoop, loopName, loopOutline } from "./loops.js";
 import type { TextData } from "./types/text.js";
 import type { TimerData } from "./types/timer.js";
@@ -74,7 +74,11 @@ export function useBrief(ctx: BriefContext): Brief {
       memory: ctx.wisp.memory.toArray().map((m) => m.text),
       oneThing:
         one && ctx.editor.store.has(one.itemId)
-          ? { itemId: one.itemId, label: ctx.editor.label(one.itemId) }
+          ? {
+              itemId: one.itemId,
+              ...(one.lineId ? { lineId: one.lineId } : {}),
+              label: oneThingLabel(ctx.editor, one),
+            }
           : null,
       lastVisit: ctx.lastVisit,
       sessionStart: ctx.sessionStart,

@@ -1,5 +1,5 @@
 import type { Decoration, ItemSnapshot } from "@wisp/canvas-core";
-import { blockTouched, fadeAmount, fadeStyle, type LineRecord } from "@wisp/shared";
+import { blockTouched, fadeAmount, fadeStyle, isOpenTask, type LineRecord } from "@wisp/shared";
 
 export interface DecorateState {
   now: number;
@@ -17,6 +17,17 @@ export function touchedOf(item: ItemSnapshot): number {
   return own;
 }
 
+/**
+ * Only text blocks with open tasks fade by neglect. Loops, section headings, reference notes,
+ * images, links, voice notes, timers and ink stay crisp so durable life-hub material doesn't rot.
+ */
+function canFade(item: ItemSnapshot): boolean {
+  if (item.meta.loop === true || item.meta.pinned === true) return false;
+  if (item.type !== "text") return false;
+  const lines = (item.data as { lines?: LineRecord[] }).lines ?? [];
+  return lines.some(isOpenTask);
+}
+
 /** Fading by neglect, the spotlight on the one thing, and a flash after flying to an item. */
 export function wispDecorate(state: () => DecorateState) {
   return (id: string, item: ItemSnapshot): Decoration | null => {
@@ -29,8 +40,7 @@ export function wispDecorate(state: () => DecorateState) {
       if (s.spotlight === id) return { className: [...classes, "is-focus"].join(" ") };
       return { opacity: 0.07, className: [...classes, "is-dimmed"].join(" ") };
     }
-    // Loops are places, not things: they don't fade.
-    if (item.meta.loop === true) return classes.length ? { className: classes.join(" ") } : null;
+    if (!canFade(item)) return classes.length ? { className: classes.join(" ") } : null;
     const touched = touchedOf(item);
     const k = touched ? fadeAmount(touched, s.now) : 0;
     if (!k && !classes.length) return null;

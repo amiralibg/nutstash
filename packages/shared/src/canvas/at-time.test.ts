@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findAtTime, stripAtTime } from "./at-time.js";
+import { findAtTime, nextRecurrence, stripAtTime } from "./at-time.js";
 import { at } from "./day.js";
 
 const TZ = "Europe/Berlin";
@@ -54,5 +54,25 @@ describe("findAtTime", () => {
   it("strips the token for labels", () => {
     const tok = findAtTime("send invoice @3pm to Sam", NOW, TZ);
     expect(stripAtTime("send invoice @3pm to Sam", tok)).toBe("send invoice to Sam");
+  });
+
+  it("reads repeating schedules and advances them cleanly", () => {
+    const d = findAtTime("take meds @daily 8am", NOW, TZ)!;
+    expect(d).toMatchObject({ kind: "fixed", repeat: "daily", raw: "@daily 8am" });
+    expect(d.due).toBe(at(TZ, "2026-12-10", 8));
+    expect(nextRecurrence("daily", d.due, d.due!, TZ)).toBe(at(TZ, "2026-12-11", 8));
+
+    const w = findAtTime("standup @weekdays 9:30", NOW, TZ)!;
+    expect(w.repeat).toBe("weekdays");
+    // Friday Dec 11 → Monday Dec 14
+    const fri = at(TZ, "2026-12-11", 9, 30);
+    expect(nextRecurrence("weekdays", fri, fri, TZ)).toBe(at(TZ, "2026-12-14", 9, 30));
+
+    const wk = findAtTime("review @weekly fri 4pm", NOW, TZ)!;
+    expect(wk).toMatchObject({ repeat: "weekly", due: at(TZ, "2026-12-11", 16) });
+    expect(nextRecurrence("weekly", wk.due, wk.due!, TZ)).toBe(at(TZ, "2026-12-18", 16));
+
+    const jan31 = at(TZ, "2027-01-31", 9);
+    expect(nextRecurrence("monthly", jan31, jan31, TZ)).toBe(at(TZ, "2027-02-28", 9));
   });
 });

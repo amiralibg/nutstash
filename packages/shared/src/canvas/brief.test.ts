@@ -103,6 +103,40 @@ describe("buildBrief", () => {
       "50 min in. Water? Stand up?",
     ]);
   });
+
+  it("surfaces upcoming (12h-7d), Inbox items, and done-today counts", () => {
+    const b = buildBrief(
+      input([
+        block(
+          "inb",
+          [
+            line("1", "# Inbox"),
+            line("2", "[ ] sort receipts"),
+            line("3", "[ ] urgent @9am", { due: NOW - HOUR }),
+            line("4", "[x] sent email", { doneAt: NOW - 2 * HOUR }),
+          ],
+          NOW,
+          "Inbox",
+        ),
+        block("inb-note", [line("5", "idea for weekend trip")], NOW, "Inbox"),
+        block(
+          "wrk",
+          [
+            line("6", "[ ] ship beta @fri", { due: NOW + 2 * DAY }),
+            line("7", "[ ] far out @dec 25", { due: NOW + 16 * DAY }),
+            line("8", "[x] yesterday win", { doneAt: NOW - 2 * DAY }),
+          ],
+          NOW,
+          "Work",
+        ),
+      ]),
+    );
+    expect(b.now.map((r) => r.lineId)).toEqual(["3"]);
+    expect(b.upcoming.map((r) => r.lineId)).toEqual(["6"]);
+    expect(b.inbox.map((r) => r.lineId)).toEqual(["2", "5"]);
+    expect(b.doneToday).toBe(1);
+    expect(b.doneCount).toBe(2);
+  });
 });
 
 describe("notesFor", () => {

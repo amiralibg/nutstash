@@ -1,6 +1,7 @@
 import { decodePoints, inkFromPoints, keyBetween, type InkPoint } from "@wisp/canvas-core/headless";
 import {
   blockText,
+  completeRecurringLine,
   estimateTextSize,
   growOutlineToFit,
   inPolygon,
@@ -568,7 +569,7 @@ export function makeNote(
   return true;
 }
 
-/** Ticks a task line (Done from the bot or a reminder). */
+/** Ticks a task line (Done from the bot or a reminder). Repeating tasks roll to next due. */
 export function tickLine(
   doc: Y.Doc,
   itemId: string,
@@ -579,6 +580,14 @@ export function tickLine(
   const lines = y ? linesOf(y) : [];
   const i = lines.findIndex((l) => l.id === lineId);
   if (!y || i < 0) return "gone";
+  const rolled = completeRecurringLine(lines[i]!, opts.now, opts.timeZone);
+  if (rolled) {
+    setLines(
+      y,
+      lines.map((l, k) => (k === i ? rolled : l)),
+    );
+    return "done";
+  }
   if (parseLine(lines[i]!.text).done) return "already";
   const text = blockText(
     lines.map((l, k) => (k === i ? { ...l, text: toggleTaskText(l.text) } : l)),

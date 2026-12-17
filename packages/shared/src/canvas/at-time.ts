@@ -1,6 +1,9 @@
 import { parseDate } from "chrono-node";
 import { localDate } from "../triage/time.js";
-import { addDays, at, HOUR, localClock, weekday } from "./day.js";
+import { addDays, addMonths, at, HOUR, localClock, weekday } from "./day.js";
+
+/** A repeating schedule carried by `@daily`, `@weekdays`, `@weekly` or `@monthly`. */
+export type Recurrence = "daily" | "weekdays" | "weekly" | "monthly";
 
 /** A parsed `@token` on a line. */
 export interface AtTime {
@@ -12,6 +15,8 @@ export interface AtTime {
   readonly due: number | null;
   /** "fixed": one of the known forms; "chrono": read by chrono-node; "unknown": needs a pick. */
   readonly kind: "fixed" | "chrono" | "unknown";
+  /** Repeating cadence, when the token repeats (`@daily`, `@weekdays`, `@weekly`, `@monthly`). */
+  readonly repeat?: Recurrence | null;
 }
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -22,7 +27,17 @@ const DAY_WORD = String.raw`(sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday
 const MONTH_WORD = String.raw`(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)`;
 
 // Longest forms first. Each alternative is anchored right after "@".
-const FORMS: { re: RegExp; kind: "weekdayTime" | "monthDay" | "time" | "word" | "weekday" }[] = [
+const FORMS: {
+  re: RegExp;
+  kind: "repeat" | "weekdayTime" | "monthDay" | "time" | "word" | "weekday";
+}[] = [
+  {
+    re: new RegExp(
+      String.raw`^(?:(weekly)(?:\s+${DAY_WORD})?|(daily|weekdays|monthly))(?:\s+${TIME}(?![\w:]))?(?!\w)`,
+      "i",
+    ),
+    kind: "repeat",
+  },
   { re: new RegExp(String.raw`^${DAY_WORD}\s+${TIME}(?![\w:])`, "i"), kind: "weekdayTime" },
   {
     re: new RegExp(String.raw`^${MONTH_WORD}\s+(\d{1,2})(?!\d)(?:\s+${TIME}(?![\w:]))?`, "i"),
@@ -77,7 +92,44 @@ export function findAtTime(line: string, now: number, timeZone: string): AtTime 
       if (!f) continue;
       const raw = "@" + f[0];
       let due: number;
-      if (form.kind === "time") {
+      let repeat: Recurrence | null = null;
+      if (form.kind === "repeat") {
+        repeat = (f[1] ?? f[3])!.toLowerCase() as Recurrence;
+        let c: { h: number; m: number } = { h: DEFAULT_TIMES.morning, m: 0 };
+        if (f[4]) {
+          const cc = clock(f[4], f[5], f[6]);
+          if (!cc) continue;
+          c = cc;
+        }
+        if (repeat === "daily") {
+          due = at(timeZone, today, c.h, c.m);
+          if (due < now - HOUR) due = at(timeZone, addDays(today, 1), c.h, c.m);
+        } else if (repeat === "weekdays") {
+          let date = today;
+          due = at(timeZone, date, c.h, c.m);
+          if (due < now - HOUR) {
+            date = addDays(date, 1);
+            due = at(timeZone, date, c.h, c.m);
+          }
+          while (weekday(date) === 0 || weekday(date) === 6) {
+            date = addDays(date, 1);
+            due = at(timeZone, date, c.h, c.m);
+          }
+        } else if (repeat === "weekly") {
+          if (f[2]) {
+            const target = DAYS.indexOf(f[2].toLowerCase().slice(0, 3));
+            let ahead = (target - weekday(today) + 7) % 7;
+            if (ahead === 0 && at(timeZone, today, c.h, c.m) < now - HOUR) ahead = 7;
+            due = at(timeZone, addDays(today, ahead), c.h, c.m);
+          } else {
+            due = at(timeZone, today, c.h, c.m);
+            if (due < now - HOUR) due = at(timeZone, addDays(today, 7), c.h, c.m);
+          }
+        } else {
+          due = at(timeZone, today, c.h, c.m);
+          if (due < now - HOUR) due = at(timeZone, addMonths(today, 1), c.h, c.m);
+        }
+      } else if (form.kind === "time") {
         const c = clock(f[1]!, f[2], f[3]);
         if (!c) continue;
         due = at(timeZone, today, c.h, c.m);
@@ -114,7 +166,9 @@ export function findAtTime(line: string, now: number, timeZone: string): AtTime 
         if (mk(year) < today) year++;
         due = at(timeZone, mk(year), c.h, c.m);
       }
-      return { raw, index, due, kind: "fixed" };
+      return repeat
+        ? { raw, index, due, kind: "fixed", repeat }
+        : { raw, index, due, kind: "fixed" };
     }
     // Not a known form: let chrono-node try the word after "@".
     const word = /^\S+/.exec(rest)?.[0] ?? "";
@@ -145,4 +199,34 @@ export function stripAtTime(line: string, token: AtTime | null): string {
   return (line.slice(0, token.index) + line.slice(token.index + token.raw.length))
     .replace(/\s{2,}/g, " ")
     .trim();
+}
+
+/**
+ * The next occurrence of a repeating task after `now`, preserving the local clock time of
+ * `baseDue` (or 9:00 if none). Always strictly in the future relative to both `baseDue` and `now`.
+ */
+export function nextRecurrence(
+  repeat: Recurrence,
+  baseDue: number | null,
+  now: number,
+  timeZone: string,
+): number {
+  const ref = baseDue ?? now;
+  const c = baseDue ? localClock(timeZone, baseDue) : { h: DEFAULT_TIMES.morning, m: 0 };
+  let date = localDate(timeZone, new Date(ref));
+  const step = () => {
+    if (repeat === "daily") date = addDays(date, 1);
+    else if (repeat === "weekdays") {
+      date = addDays(date, 1);
+      while (weekday(date) === 0 || weekday(date) === 6) date = addDays(date, 1);
+    } else if (repeat === "weekly") date = addDays(date, 7);
+    else date = addMonths(date, 1);
+  };
+  step();
+  let next = at(timeZone, date, c.h, c.m);
+  while (next <= now) {
+    step();
+    next = at(timeZone, date, c.h, c.m);
+  }
+  return next;
 }
